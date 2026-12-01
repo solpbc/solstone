@@ -60,7 +60,7 @@ class TestInstallerStrings(unittest.TestCase):
     def test_production_refuses_draft_locale(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
             path = Path(tmp) / "install.sh"
-            for loc in ("es-419", "de", "it", "te"):
+            for loc in ("es-419", "de", "it", "te", "th"):
                 with self.assertRaisesRegex(Refusal, "production installer must use en-US"):
                     build_installer(REPO_ROOT, path, is_production=True, locale=loc)
                 self.assertFalse(path.exists())
@@ -79,13 +79,19 @@ class TestInstallerStrings(unittest.TestCase):
             (tr_dir / "es-419.ftl").write_text("installer-hello = hola { $arg1 }\n", encoding="utf-8")
             (tr_dir / "de.ftl").write_text("installer-hello = hallo { $arg1 }\n", encoding="utf-8")
             (tr_dir / "it.ftl").write_text("installer-hello = ciao { $arg1 }\n", encoding="utf-8")
+            (tr_dir / "th.ftl").write_text("installer-hello = เปิด{ $arg1 }แล้ว\n", encoding="utf-8")
 
-            for loc in ("es-419", "de", "it"):
+            for loc in ("es-419", "de", "it", "th"):
                 update_source_lock(root, acknowledge_locale=loc)
 
-            for loc, word in (("es-419", "hola "), ("de", "hallo "), ("it", "ciao ")):
+            for loc, expected in (
+                ("es-419", ["hola ", 1]),
+                ("de", ["hallo ", 1]),
+                ("it", ["ciao ", 1]),
+                ("th", ["เปิด", 1, "แล้ว"]),
+            ):
                 merged = read_locale_catalog(root, locale=loc)
-                self.assertEqual(merged["installer-hello"], [word, 1])
+                self.assertEqual(merged["installer-hello"], expected)
                 self.assertEqual(merged["installer-keep"], ["keep English"])
                 st = locale_status(root, loc)
                 self.assertEqual(st["fresh"], ["installer-hello"])
@@ -102,16 +108,17 @@ class TestInstallerStrings(unittest.TestCase):
                 encoding="utf-8",
             )
             update_source_lock(root)
-            for loc in ("es-419", "de", "it"):
+            for loc in ("es-419", "de", "it", "th"):
                 st_after = locale_status(root, loc)
                 self.assertEqual(st_after["fresh"], [])
                 self.assertEqual(st_after["stale"], ["installer-hello"])
 
-            # Re-acknowledging only `de` leaves `es-419` and `it` stale.
+            # Re-acknowledging only `de` leaves `es-419`, `it`, and `th` stale.
             update_source_lock(root, acknowledge_locale="de")
             self.assertEqual(locale_status(root, "de")["fresh"], ["installer-hello"])
             self.assertEqual(locale_status(root, "es-419")["stale"], ["installer-hello"])
             self.assertEqual(locale_status(root, "it")["stale"], ["installer-hello"])
+            self.assertEqual(locale_status(root, "th")["stale"], ["installer-hello"])
 
     def test_draft_locale_overlays_translations_falls_back_and_tracks_staleness(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
