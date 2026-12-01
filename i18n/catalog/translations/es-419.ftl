@@ -634,7 +634,7 @@ installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } requiere {
 
 installer-never-open-the-component-menu-select-components = omite el menú de componentes y exige que indiques qué componentes instalar
 
-installer-next-open-solstone-from-your-app-menu = siguiente: abre solstone desde el menú de apps. su pestaña de diario encuentra un diario en esta computadora, o recibe un enlace de vinculación de uno en otra computadora.
+installer-next-open-solstone-from-your-app-menu = siguiente: abre solstone desde el menú de apps. la pestaña del diario encuentra un diario en esta computadora o acepta un enlace de vinculación de uno en otra computadora.
 
 installer-no-component-selection-was-made = No se eligió ningún componente
 
@@ -648,7 +648,7 @@ installer-noncanonical-release-line = línea de versión no canónica
 
 installer-nor = { $arg1 } { $arg2 } ni { $arg3 }
 
-installer-notarized-app-bundles-in-app-updates-remain = paquetes de app notarizados en { $arg1 }; las actualizaciones de las apps se quedan dentro de cada app.
+installer-notarized-app-bundles-in-app-updates-remain = paquetes de app notarizados en { $arg1 }. Las actualizaciones de cada app se hacen dentro de la propia app.
 
 installer-nothing-in-your-journal-was-removed-the = { $arg1 }. No se quitó nada de tu diario. { $arg2 } el mismo comando { $arg3 }, y terminará de instalar el diario.
 
@@ -670,7 +670,7 @@ installer-one-of-them-is-needed-to-download = se necesita uno de ellos para desc
 
 installer-operating-system-is-not-supported-by-solstone = El sistema operativo { $arg1 } no es compatible con solstone
 
-installer-or-open-solstone-from-your-app-menu = o abre solstone desde el menú de apps: su pestaña de diario encuentra tu diario, y una pulsación conecta.
+installer-or-open-solstone-from-your-app-menu = o abre solstone desde el menú de apps: la pestaña del diario encuentra tu diario y puedes conectarte con un clic.
 
 installer-origin-is-not-approved = El origen no está aprobado: { $arg1 }
 
@@ -680,15 +680,15 @@ installer-package-command-plan-was-not-usable = el plan del comando de paquete n
 
 installer-package-command-was-not-approved = el comando de paquete no fue aprobado
 
-installer-package-database-does-not-confirm-payload-receipt = La base de datos de paquetes no confirma el recibo de la carga de { $arg1 }
+installer-package-database-does-not-confirm-payload-receipt = La base de datos de paquetes no confirma la instalación de { $arg1 } que figura en el recibo
 
-installer-package-database-identity-for-does-not-match = La identidad en la base de datos de paquetes de { $arg1 } no coincide con su recibo
+installer-package-database-identity-for-does-not-match = La identidad de { $arg1 } en la base de datos de paquetes no coincide con la de su recibo
 
-installer-package-helper-failed-to-plan-package = No se pudo planear el paquete { $arg1 } con el ayudante del paquete
+installer-package-helper-failed-to-plan-package = El asistente de paquetes no pudo preparar la operación para { $arg1 }
 
-installer-package-helper-ping-failed = Falló el PING del ayudante del paquete
+installer-package-helper-ping-failed = Falló el PING del asistente de paquetes
 
-installer-package-helper-script-not-found-at = No se encontró el script del ayudante del paquete en { $arg1 }
+installer-package-helper-script-not-found-at = No se encontró el script del asistente de paquetes en { $arg1 }
 
 installer-package-identity-for-is-malformed = La identidad del paquete de { $arg1 } está malformada
 
@@ -698,19 +698,19 @@ installer-package-operations-need-sudo-install-it-or = las operaciones de paquet
 
 installer-package-owned-journal-launcher-is-unavailable = El lanzador del diario que pertenece al paquete no está disponible
 
-installer-package-owned-launcher-is-unavailable = el lanzador { $arg1 } que pertenece al paquete no está disponible
+installer-package-owned-launcher-is-unavailable = el lanzador { $arg1 } que administra el paquete no está disponible
 
 installer-package-query-returned-an-unsupported-state = La consulta del paquete devolvió un estado no compatible
 
-installer-package-query-returned-malformed-absence = La consulta del paquete devolvió una ausencia malformada
+installer-package-query-returned-malformed-absence = La consulta del paquete devolvió una respuesta de ausencia con formato incorrecto
 
-installer-package-query-returned-malformed-identity = La consulta del paquete devolvió una identidad malformada
+installer-package-query-returned-malformed-identity = La consulta devolvió una identidad de paquete con formato incorrecto
 
-installer-package-query-returned-malformed-output = La consulta del paquete devolvió una salida malformada
+installer-package-query-returned-malformed-output = La consulta del paquete devolvió una salida con formato incorrecto
 
 installer-package-receipt-for-does-not-match-this = El recibo del paquete de { $arg1 } no coincide con la ruta de este host
 
-installer-package-receipt-for-is-malformed = El recibo del paquete de { $arg1 } está malformado
+installer-package-receipt-for-is-malformed = El recibo del paquete de { $arg1 } tiene un formato incorrecto
 
 installer-package-receipt-for-is-not-confirmed-by = El recibo del paquete de { $arg1 } no está confirmado por la base de datos de paquetes
 
@@ -722,9 +722,9 @@ installer-package-route-requires-install-it-or-use = la ruta de paquete requiere
 
 installer-package-state-for-has-no-ownership-receipt = El estado del paquete de { $arg1 } no tiene recibo de propiedad
 
-installer-package-state-for-needs-inspection-with = el estado del paquete de { $arg1 } necesita inspección con { $arg2 }
+installer-package-state-for-needs-inspection-with = revisa el estado del paquete de { $arg1 } con { $arg2 }
 
-installer-payload-directory-for-is-not-owned = El directorio de la carga de { $arg1 } no tiene dueño
+installer-payload-directory-for-is-not-owned = El directorio de archivos de { $arg1 } no pertenece a la instalación
 
 installer-platform-catalogue = catálogo de la plataforma
 
@@ -742,15 +742,15 @@ installer-production-installer-origin-must-be = El origen del instalador de prod
 
 installer-public-path-exists-but-is-not-a = La ruta pública { $arg1 } existe, pero no es un enlace simbólico administrado por la plataforma
 
-installer-public-pointer-for-does-not-match-its = El puntero público de { $arg1 } no coincide con su recibo
+installer-public-pointer-for-does-not-match-its = El enlace público de { $arg1 } no coincide con su recibo
 
-installer-recovery-is-incomplete-preserve-the-payload-and = { $arg1 }; la recuperación está incompleta; preserva la carga y los recibos para inspeccionarlos
+installer-recovery-is-incomplete-preserve-the-payload-and = { $arg1 }. La recuperación está incompleta. Conserva los archivos y los recibos para que se puedan revisar
 
-installer-redirect-response-missing-location-header-from = A la respuesta de redirección le falta el encabezado Location desde { $arg1 }
+installer-redirect-response-missing-location-header-from = La respuesta de redirección de { $arg1 } no incluye el encabezado Location
 
 installer-redirect-scheme-or-authority-change-forbidden = Cambio de esquema o de autoridad en la redirección prohibido
 
-installer-remove-selected-owned-software-keep-your-journal = quitar el software propio seleccionado; conservar tu diario y tus datos
+installer-remove-selected-owned-software-keep-your-journal = quitar el software seleccionado que administra este instalador y conservar tu diario y tus datos
 
 installer-replace-and-with-this-computer-s-login = reemplaza { $arg1 } y { $arg2 } con el usuario { $arg3 } y la dirección de esta computadora, y deja esa terminal abierta. el segundo puerto deja que un agente en esta computadora termine de conectarse desde el navegador de tu otra computadora.
 
@@ -758,7 +758,7 @@ installer-replace-and-with-this-computer-s-login-2 = reemplaza { $arg1 } y { $ar
 
 installer-response-exceeds-bytes = la respuesta de { $arg1 } supera { $arg2 } bytes
 
-installer-rpm-is-required-to-detect-package-ownership = { $arg1 } hace falta para detectar la propiedad del paquete
+installer-rpm-is-required-to-detect-package-ownership = Se necesita { $arg1 } para saber a qué paquete pertenecen los archivos
 
 installer-run = Ejecuta
 
@@ -812,7 +812,7 @@ installer-solstone-for-mac = { "\u000asolstone para mac:\u000a" }
 
 installer-solstone-for-tmux-was-not-moved-a = solstone para tmux no se movió: no se pudo guardar una configuración que necesita
 
-installer-solstone-for-tmux-was-not-moved-into = solstone para tmux no se movió a la app de solstone. para moverlo, ejecuta este instalador como tú, no como root.
+installer-solstone-for-tmux-was-not-moved-into = solstone para tmux no se trasladó a la app de solstone. para trasladarlo, ejecuta este instalador con tu cuenta, no como root.
 
 installer-solstone-for-tmux-was-not-moved-into-2 = solstone para tmux no se movió a la app de solstone: el traslado todavía no está disponible en esta computadora.
 
@@ -828,9 +828,9 @@ installer-solstone-requires-macos-15-or-later = solstone requiere macos 15 o pos
 
 installer-sudo-authentication-failed = falló la autenticación de { $arg1 }
 
-installer-terminal-is-part-of-the-solstone-app = la terminal es parte de la app de solstone; elige escritorio
+installer-terminal-is-part-of-the-solstone-app = la terminal forma parte de la app de solstone. elige desktop
 
-installer-test-seam-forced-package-global-refresh-failure = la costura de prueba forzó un fallo de actualización global del paquete
+installer-test-seam-forced-package-global-refresh-failure = el mecanismo de prueba provocó un error al actualizar el recibo global de paquetes
 
 installer-that-option-applies-only-to-linux-installs = Esa opción solo aplica a instalaciones de linux
 
@@ -848,7 +848,7 @@ installer-the-desktop-app-isn-t-available-for-4 = la app de escritorio no está 
 
 installer-the-downloaded-disk-image-has-an-invalid = La imagen de disco descargada de { $arg1 } tiene una firma no válida
 
-installer-the-files-the-package-installed-are-not = Los archivos que instaló el paquete { $arg1 } no son los archivos de la versión firmada.
+installer-the-files-the-package-installed-are-not = Los archivos instalados por el paquete { $arg1 } no corresponden a la versión firmada.
 
 installer-the-has-an-invalid-code-signature = La firma de código de { $arg1 } { $arg2 } no es válida
 
@@ -858,7 +858,7 @@ installer-the-has-the-wrong-signing-team = El equipo de firma de { $arg1 } { $ar
 
 installer-the-installed-journal-does-not-declare-this = el diario instalado no declara que esta versión más antigua pueda leer su estado. no se cambió nada. vuelve a ejecutar el instalador sin { $arg1 } para instalar la versión más reciente.
 
-installer-the-installer-uses-from-or-downloads-a = El instalador usa { $arg1 } desde { $arg2 } o descarga una copia anclada.
+installer-the-installer-uses-from-or-downloads-a = El instalador usa { $arg1 } de { $arg2 } o descarga una copia de una versión fijada.
 
 installer-the-journal-in-could-not-be-identified = no se pudo identificar el diario en { $arg1 }, así que este instalador no se hizo cargo: { $arg2 }. No se cambió nada. Para obtener ayuda, consulta { $arg3 }
 
@@ -868,7 +868,7 @@ installer-the-journal-in-is-installed-as-to = el diario en { $arg1 } está insta
 
 installer-the-journal-in-was-installed-by-the = el diario en { $arg1 } lo instaló el instalador propio del diario. Para quitarlo con este instalador, ejecuta primero este instalador con { $arg2 }, que se hace cargo del diario donde está, y luego quítalo. No se cambió nada.
 
-installer-the-journal-installed-and-is-ready-to = { $arg1 }; el diario se instaló y está listo para usarse, pero no se pudo registrar que este instalador lo hizo. Cuando se corrija el problema de arriba, vuelve a ejecutar el mismo comando { $arg2 } para registrarlo.
+installer-the-journal-installed-and-is-ready-to = { $arg1 }. El diario se instaló y está listo para usarse, pero este instalador no pudo registrar la instalación. Cuando se corrija el problema de arriba, vuelve a ejecutar el mismo comando { $arg2 } para registrarla.
 
 installer-the-journal-installer-did-not-verify-the = El instalador del diario no verificó los archivos existentes.
 
@@ -882,7 +882,7 @@ installer-the-mac-app-installer-uses-the-current = El instalador de apps de mac 
 
 installer-the-mac-apps-update-themselves-open-each = Las apps de mac se actualizan solas; abre cada app para actualizarla
 
-installer-the-mac-download-redirect-is-malformed = La redirección de la descarga de mac está malformada
+installer-the-mac-download-redirect-is-malformed = La redirección de la descarga para mac tiene un formato incorrecto
 
 installer-the-mac-download-redirected-outside-its-approved = La descarga de mac se redirigió fuera de su canal de publicación aprobado
 
@@ -904,7 +904,7 @@ installer-the-solstone-app-can-t-start-on = la app de solstone todavía no se pu
 
 installer-the-solstone-app-could-not-take-over = la app de solstone no pudo hacerse cargo de solstone para tmux: { $arg1 }
 
-installer-the-solstone-app-could-not-take-over-2 = la app de solstone no pudo hacerse cargo de solstone para tmux (salida { $arg1 })
+installer-the-solstone-app-could-not-take-over-2 = la app de solstone no pudo hacerse cargo de solstone para tmux (código de salida { $arg1 })
 
 installer-the-solstone-app-includes-terminal = { $arg1 } (la app de solstone, incluye la terminal)
 
@@ -918,21 +918,21 @@ installer-the-version-it-selects-has-no-record = la versión que selecciona no t
 
 installer-the-version-it-selects-is-not-a = la versión que selecciona no es un directorio real
 
-installer-then-open-solstone-from-your-app-menu = luego abre solstone desde el menú de apps: su pestaña de diario encuentra tu diario, y una pulsación conecta.
+installer-then-open-solstone-from-your-app-menu = luego abre solstone desde el menú de apps: la pestaña del diario encuentra tu diario y puedes conectarte con un clic.
 
 installer-then-run-on-this-computer-and-open = luego ejecuta { $arg1 } { $arg2 } en esta computadora, y abre el enlace que imprime en la otra computadora en menos de un minuto.
 
 installer-this-computer-has-a-second-journal-installation = esta computadora tiene una segunda instalación del diario en { $arg1 }, del instalador propio del diario, así que este instalador no va a cambiar ninguna de las dos. No se cambió nada. Para obtener ayuda, consulta { $arg2 }
 
-installer-this-installer-could-not-put-back-its = { $arg1 }; no se pudo volver a poner su recibo de instalación en { $arg2 }
+installer-this-installer-could-not-put-back-its = { $arg1 }. Este instalador no pudo restaurar su recibo de instalación en { $arg2 }
 
 installer-this-installer-did-not-take-it-over = { $arg1 } Este instalador no se hizo cargo. No se cambió nada.
 
 installer-this-installer-did-not-take-over-your = { $arg1 }. Este instalador no se hizo cargo de tu diario, y funciona como antes, en { $arg2 }. { $arg3 } el mismo comando { $arg4 } para volver a intentarlo.
 
-installer-this-installs-the-solstone-app-moves-solstone = esto instala la app de solstone, mueve solstone para tmux adentro y quita solstone para tmux. lo que todavía tiene en espera entra en tu diario a través de la app de solstone, y lo que no puede entrar se queda en esta computadora.
+installer-this-installs-the-solstone-app-moves-solstone = esto instala la app de solstone, traslada solstone para tmux a la app y quita solstone para tmux. lo que tenga en espera llega a tu diario a través de la app de solstone. lo que no se pueda enviar se queda en esta computadora.
 
-installer-this-moves-solstone-for-tmux-into-the = esto mueve solstone para tmux a la app de solstone y quita solstone para tmux. lo que todavía tiene en espera entra en tu diario a través de la app de solstone, y lo que no puede entrar se queda en esta computadora. si la app de solstone todavía no está vinculada, se vincula con el diario que usa solstone para tmux.
+installer-this-moves-solstone-for-tmux-into-the = esto traslada solstone para tmux a la app de solstone y quita solstone para tmux. lo que tenga en espera llega a tu diario a través de la app de solstone. lo que no se pueda enviar se queda en esta computadora. si la app de solstone todavía no está vinculada, se vincula con el diario que usa solstone para tmux.
 
 installer-this-older-journal-cannot-be-safely-installed = este diario más antiguo no se puede instalar aquí de forma segura. no se cambió nada. vuelve a ejecutar el instalador sin { $arg1 } para instalar la versión más reciente.
 
@@ -948,9 +948,9 @@ installer-tmux-artifact-digest-is-invalid = El resumen del artefacto de tmux no 
 
 installer-tmux-artifact-field-must-be-a-string = { "el campo del artefacto de tmux debe ser una cadena: " }
 
-installer-tmux-artifact-member-is-missing = Al miembro del artefacto de tmux le falta { $arg1 }
+installer-tmux-artifact-member-is-missing = A una entrada de los artefactos de tmux le falta { $arg1 }
 
-installer-tmux-artifact-member-must-be-an-object = el miembro del artefacto de tmux debe ser un objeto
+installer-tmux-artifact-member-must-be-an-object = cada entrada de los artefactos de tmux debe ser un objeto
 
 installer-tmux-artifacts-array-is-invalid = El arreglo de artefactos de tmux no es válido
 
@@ -1000,7 +1000,7 @@ installer-tmux-target-manifest-is-missing = Al manifiesto de destino de tmux le 
 
 installer-tmux-target-manifest-is-missing-the-selected = Al manifiesto de destino de tmux le falta el artefacto seleccionado
 
-installer-tmux-target-schema-version-is-unsupported = No es compatible { $arg1 } de destino de tmux
+installer-tmux-target-schema-version-is-unsupported = El valor de { $arg1 } del manifiesto de destino de tmux no es compatible
 
 installer-to-add-the-solstone-app-on-this = para agregar la app de solstone en esta computadora, ejecuta:
 
@@ -1024,7 +1024,7 @@ installer-tree-receipt-for-is-incomplete = El recibo del árbol de { $arg1 } est
 
 installer-tree-receipt-for-is-missing-service-policy = al recibo del árbol de { $arg1 } le falta la política de servicio
 
-installer-tree-receipt-for-leaves-its-owned-paths = El recibo del árbol de { $arg1 } sale de las rutas de las que es dueño
+installer-tree-receipt-for-leaves-its-owned-paths = El recibo de instalación en árbol de { $arg1 } apunta fuera de las rutas que administra
 
 installer-tree-receipt-path-is-not-a-readable = La ruta del recibo del árbol no es un archivo regular legible
 
@@ -1038,7 +1038,7 @@ installer-tree-state-for-is-incomplete = El estado del árbol de { $arg1 } está
 
 installer-unconfigured-package-does-not-match-the-pending = el paquete sin configurar { $arg1 } no coincide con la instalación pendiente
 
-installer-unconfigured-package-has-no-matching-pending-installation = el paquete sin configurar { $arg1 } no tiene una instalación pendiente que coincida; inspecciona { $arg2 }
+installer-unconfigured-package-has-no-matching-pending-installation = el paquete { $arg1 } está sin configurar y no tiene una instalación pendiente que coincida. revisa el estado con { $arg2 }
 
 installer-unexpected-token = { "token inesperado: " }
 
@@ -1062,17 +1062,17 @@ installer-unrecognized-mac-component = Componente de mac no reconocido: { $arg1 
 
 installer-unsafe-native-manifest-key = { "clave de manifiesto nativo no segura: " }
 
-installer-unsupported-architecture-for-desktop = Arquitectura no compatible para escritorio: { $arg1 }
+installer-unsupported-architecture-for-desktop = Arquitectura no compatible con la app de escritorio: { $arg1 }
 
 installer-unsupported-architecture-for-tmux = Arquitectura no compatible para tmux: { $arg1 }
 
-installer-unsupported-schema-version = no compatible { $arg1 }: { $arg2 }
+installer-unsupported-schema-version = valor de { $arg1 } no compatible: { $arg2 }
 
 installer-unsupported-url-scheme = Esquema de URL no compatible: { $arg1 }
 
 installer-unterminated-string = cadena sin terminar
 
-installer-update-only-components-already-owned-by-this = actualizar solo los componentes que ya son de este instalador
+installer-update-only-components-already-owned-by-this = actualizar solo los componentes que ya administra este instalador
 
 installer-url-contains-forbidden-fragment = La URL contiene un fragmento prohibido: { $arg1 }
 
@@ -1080,7 +1080,7 @@ installer-url-contains-forbidden-userinfo = La URL contiene userinfo prohibido: 
 
 installer-usage = uso: { $arg1 }
 
-installer-variant-for-on-is-missing-in-manifest = Falta la variante { $arg1 } para { $arg2 } en { $arg3 } en el manifiesto
+installer-variant-for-on-is-missing-in-manifest = El manifiesto no incluye la variante { $arg1 } de { $arg2 } para { $arg3 }
 
 installer-verify-and-preview-without-changing-the-installation = verificar y previsualizar sin cambiar la instalación
 
@@ -1090,9 +1090,9 @@ installer-was-found = se encontró
 
 installer-was-not-found = no se encontró
 
-installer-was-not-moved-into-place = { $arg1 } no se movió a su lugar
+installer-was-not-moved-into-place = No se pudo mover { $arg1 } a su ubicación final
 
-installer-without-a-selection-an-interactive-terminal-shows = sin una selección, una terminal interactiva muestra el menú de componentes.
+installer-without-a-selection-an-interactive-terminal-shows = si no eliges ningún componente, una terminal interactiva muestra el menú de componentes.
 
 installer-without-this-installer-s-record-so-this = sin el registro de este instalador, así que este instalador no lo va a cambiar. No se cambió nada.
 
@@ -1102,7 +1102,7 @@ installer-your-journal-now-updates-with-this-installer = tu diario ahora se actu
 
 installer-your-journal-updates-itself-once-a-day = tu diario se actualiza por su cuenta: una vez al día busca una versión nueva y la instala en segundo plano. la versión nueva arranca la próxima vez que tu diario se inicia. para desactivar esto: { $arg1 }
 
-installer-your-journal-was-updated-where-it-is = { $arg1 }. Tu diario se actualizó donde está, en { $arg2 }, pero este instalador no se hizo cargo. Cuando se corrija el problema de arriba, vuelve a ejecutar el mismo comando { $arg3 }.
+installer-your-journal-was-updated-where-it-is = { $arg1 }. Tu diario se actualizó en su ubicación actual, { $arg2 }, pero el instalador no se hizo cargo de él. Cuando se corrija el problema de arriba, vuelve a ejecutar el mismo comando { $arg3 }.
 
 installer-your-package-manager = tu administrador de paquetes
 
