@@ -640,9 +640,9 @@ installer-never-open-the-component-menu-select-components = das Komponentenmenü
 
 installer-next-open-solstone-from-your-app-menu = als Nächstes: öffne solstone über dein App-Menü. ihr Journal-Tab findet ein Journal auf diesem Computer oder nimmt einen Kopplungslink von einem auf einem anderen Computer.
 
-installer-no-component-selection-was-made = Es wurde keine Komponentenauswahl getroffen
+installer-no-component-selection-was-made = Es wurden keine Komponenten ausgewählt
 
-installer-no-component-selection-was-made-to-skip = Es wurde keine Komponentenauswahl getroffen (um das Menü zu überspringen, ausführen: { $arg1 }; Möglichkeiten: { $arg2 })
+installer-no-component-selection-was-made-to-skip = Es wurden keine Komponenten ausgewählt (um das Menü zu überspringen, führe { $arg1 } aus. Optionen: { $arg2 })
 
 installer-no-installed-components-were-detected-for-upgrade = Es wurden keine installierten Komponenten für die Aktualisierung erkannt
 
@@ -654,7 +654,7 @@ installer-nor = { $arg1 } { $arg2 } noch { $arg3 }
 
 installer-notarized-app-bundles-in-app-updates-remain = notarisierte App-Bundles in { $arg1 }; App-Aktualisierungen bleiben in jeder App.
 
-installer-nothing-in-your-journal-was-removed-the = { $arg1 }. Nichts in deinem Journal wurde entfernt. { $arg2 } denselben { $arg3 }-Befehl erneut, und die Installation von journal wird abgeschlossen.
+installer-nothing-in-your-journal-was-removed-the = { $arg1 }. Nichts in deinem Journal wurde entfernt. { $arg2 } denselben { $arg3 }-Befehl erneut aus, um die Installation des Journals abzuschließen.
 
 installer-notice = Hinweis: { $arg1 }
 
@@ -664,21 +664,21 @@ installer-on-linux-without-a-terminal-choose-components = unter Linux ohne Termi
 
 installer-on-this-computer-the-solstone-app-won = auf diesem Computer nimmt die solstone-App deinen Bildschirm, dein Audio oder deine Schreibtischaktivität nicht entgegen, bis du sie in der App einschaltest.
 
-installer-once-the-problem-above-is-fixed-run = Sobald das Problem oben behoben ist, führe aus
+installer-once-the-problem-above-is-fixed-run = Sobald das oben genannte Problem behoben ist, führe
 
-installer-once-the-problem-above-is-fixed-run-2 = sobald das Problem oben behoben ist, führe aus
+installer-once-the-problem-above-is-fixed-run-2 = Sobald das oben genannte Problem behoben ist, führe
 
-installer-one-json-result-on-stdout-diagnostics-on = ein { $arg1 }-Ergebnis auf stdout; Diagnose auf stderr
+installer-one-json-result-on-stdout-diagnostics-on = ein { $arg1 }-Ergebnis auf stdout, Diagnosemeldungen auf stderr
 
 installer-one-of-them-is-needed-to-download = eines davon ist erforderlich, um solstone herunterzuladen
 
 installer-operating-system-is-not-supported-by-solstone = Betriebssystem { $arg1 } wird von solstone nicht unterstützt
 
-installer-or-open-solstone-from-your-app-menu = oder öffne solstone über dein App-Menü: ihr Journal-Tab findet dein Journal, und einmal drücken verbindet.
+installer-or-open-solstone-from-your-app-menu = oder öffne solstone über dein App-Menü: im Journal-Tab findest du dein Journal und kannst es mit einem Klick verbinden.
 
 installer-origin-is-not-approved = Ursprung ist nicht genehmigt: { $arg1 }
 
-installer-package-command-needs-approval-before-it-can = Paketbefehl braucht eine Genehmigung, bevor er laufen kann
+installer-package-command-needs-approval-before-it-can = der Paketbefehl muss vor der Ausführung genehmigt werden
 
 installer-package-command-plan-was-not-usable = Plan des Paketbefehls war nicht verwendbar
 
@@ -688,25 +688,25 @@ installer-package-database-does-not-confirm-payload-receipt = Paketdatenbank bes
 
 installer-package-database-identity-for-does-not-match = Identität der Paketdatenbank für { $arg1 } stimmt nicht mit ihrem Beleg überein
 
-installer-package-helper-failed-to-plan-package = Planen des Pakets { $arg1 } durch den Pakethelfer ist nicht gelungen
+installer-package-helper-failed-to-plan-package = Der Pakethelfer konnte die Paketoperation für { $arg1 } nicht vorbereiten
 
-installer-package-helper-ping-failed = PING des Pakethelfers ist nicht gelungen
+installer-package-helper-ping-failed = PING beim Pakethelfer fehlgeschlagen
 
 installer-package-helper-script-not-found-at = Skript des Pakethelfers unter { $arg1 } nicht gefunden
 
 installer-package-identity-for-is-malformed = Paketidentität für { $arg1 } ist fehlerhaft
 
-installer-package-operations-need-sudo-access-run-then = Paketoperationen brauchen { $arg1 }-Zugriff; führe { $arg2 } aus, versuche es dann erneut, oder nutze die Baumroute
+installer-package-operations-need-sudo-access-run-then = Paketoperationen brauchen { $arg1 }-Zugriff. Führe { $arg2 } aus und versuche es erneut oder verwende --route tree
 
 installer-package-operations-need-sudo-install-it-or = Paketoperationen brauchen { $arg1 }; installieren oder die Baumroute nutzen
 
-installer-package-owned-journal-launcher-is-unavailable = Paketzugehöriger journal-Starter ist nicht verfügbar
+installer-package-owned-journal-launcher-is-unavailable = Das von der Paketverwaltung verwaltete Journal-Startprogramm ist nicht verfügbar
 
 installer-package-owned-launcher-is-unavailable = paketzugehöriger Starter { $arg1 } ist nicht verfügbar
 
 installer-package-query-returned-an-unsupported-state = Paketabfrage lieferte einen nicht unterstützten Zustand
 
-installer-package-query-returned-malformed-absence = Paketabfrage lieferte eine fehlerhafte Abwesenheit
+installer-package-query-returned-malformed-absence = Die Paketabfrage meldete das Fehlen des Pakets in einem ungültigen Format
 
 installer-package-query-returned-malformed-identity = Paketabfrage lieferte eine fehlerhafte Identität
 
@@ -726,9 +726,9 @@ installer-package-route-requires-install-it-or-use = Paketroute erfordert { $arg
 
 installer-package-state-for-has-no-ownership-receipt = Paketzustand für { $arg1 } hat keinen Zugehörigkeitsbeleg
 
-installer-package-state-for-needs-inspection-with = Paketzustand für { $arg1 } braucht eine Inspektion mit { $arg2 }
+installer-package-state-for-needs-inspection-with = prüfe den Paketzustand von { $arg1 } mit { $arg2 }
 
-installer-payload-directory-for-is-not-owned = Nutzdatenverzeichnis für { $arg1 } ist nicht zugehörig
+installer-payload-directory-for-is-not-owned = Das Nutzdatenverzeichnis für { $arg1 } gehört nicht zur Installation
 
 installer-platform-catalogue = Plattformkatalog
 
@@ -746,11 +746,11 @@ installer-production-installer-origin-must-be = Der Ursprung des Produktions-Ins
 
 installer-public-path-exists-but-is-not-a = Öffentlicher Pfad { $arg1 } existiert, ist aber kein plattformverwalteter symbolischer Link
 
-installer-public-pointer-for-does-not-match-its = Öffentlicher Zeiger für { $arg1 } stimmt nicht mit seinem Beleg überein
+installer-public-pointer-for-does-not-match-its = Der öffentliche Link für { $arg1 } stimmt nicht mit dem Beleg überein
 
 installer-recovery-is-incomplete-preserve-the-payload-and = { $arg1 }; die Wiederherstellung ist unvollständig; bewahre die Nutzdaten und die Belege zur Prüfung auf
 
-installer-redirect-response-missing-location-header-from = Weiterleitungsantwort ohne Location-Header von { $arg1 }
+installer-redirect-response-missing-location-header-from = In der Weiterleitungsantwort von { $arg1 } fehlt der Location-Header
 
 installer-redirect-scheme-or-authority-change-forbidden = Änderung von Schema oder Authority bei einer Weiterleitung verboten
 
@@ -764,9 +764,9 @@ installer-response-exceeds-bytes = { $arg1 }-Antwort überschreitet { $arg2 } By
 
 installer-rpm-is-required-to-detect-package-ownership = { $arg1 } ist erforderlich, um die Paketzugehörigkeit zu erkennen.
 
-installer-run = Ausführen
+installer-run = Führe
 
-installer-run-2 = ausführen
+installer-run-2 = Führe
 
 installer-run-the-installer-as-the-person-who = führe das Installationsprogramm als die Person aus, die solstone nutzen wird, oder übergib { $arg1 } und richte die Dienste als diese Person ein
 
@@ -782,13 +782,13 @@ installer-schema-2-manifest-version-must-equal-components = Schema-2-Manifestver
 
 installer-select-1-3-or-press-for-the = Wähle 1-3 oder drücke { $arg1 }{ " nur für die Journal-App: " }
 
-installer-select-a-platform-default-in-the-lane = eine Plattform { $arg1 } auswählen (Standard: { $arg2 } in der Lane)
+installer-select-a-platform-default-in-the-lane = ein { $arg1 } der Plattform auswählen (Standard im Kanal: { $arg2 })
 
 installer-select-all-available-components = alle verfügbaren Komponenten auswählen
 
-installer-select-components-by-number-1-3-or = Wähle Komponenten nach Nummer (1-3) oder drücke { $arg1 }{ " nur für journal: " }
+installer-select-components-by-number-1-3-or = Wähle Komponenten nach Nummer (1-3) oder drücke { $arg1 }{ " nur für das Journal: " }
 
-installer-select-components-by-number-1-4-or = Wähle Komponenten nach Nummer (1-4) oder drücke { $arg1 }{ " nur für journal: " }
+installer-select-components-by-number-1-4-or = Wähle Komponenten nach Nummer (1-4) oder drücke { $arg1 }{ " nur für das Journal: " }
 
 installer-selected-binary-is-unavailable-for-service-removal = ausgewählte Binärdatei ist für das Entfernen des Dienstes { $arg1 } nicht verfügbar
 
@@ -796,13 +796,13 @@ installer-selected-components-uninstalled-successfully = Ausgewählte Komponente
 
 installer-selected-mac-apps-installed-successfully-open-them = Ausgewählte Mac-Apps erfolgreich installiert. Öffne sie, um die Ersteinrichtung abzuschließen und Aktualisierungen zu erhalten.
 
-installer-selects-the-supported-app-set-for-this = { $arg1 } wählt den unterstützten App-Satz für diesen Computer
+installer-selects-the-supported-app-set-for-this = { $arg1 } wählt die Apps aus, die auf diesem Computer unterstützt werden
 
-installer-service-operation-failed-see-diagnostics-above = { $arg1 }-Dienstvorgang ist nicht gelungen; siehe die Diagnosen oben
+installer-service-operation-failed-see-diagnostics-above = der Vorgang für den Dienst { $arg1 } ist fehlgeschlagen. Beachte die Diagnosemeldungen oben
 
-installer-service-removal-failed-for = Entfernen des Dienstes ist für { $arg1 } nicht gelungen
+installer-service-removal-failed-for = Der Dienst für { $arg1 } konnte nicht entfernt werden
 
-installer-service-setup-start-was-skipped = Einrichten/Start des Dienstes wurde übersprungen ({ $arg1 }).
+installer-service-setup-start-was-skipped = Einrichtung und Start des Dienstes wurden übersprungen ({ $arg1 }).
 
 installer-sha256-mismatch-for-expected-got = { $arg1 }-Abweichung für { $arg2 } (erwartet { $arg3 }, erhalten { $arg4 })
 
@@ -816,11 +816,11 @@ installer-solstone-for-mac = { "\u000asolstone für den Mac:\u000a" }
 
 installer-solstone-for-tmux-was-not-moved-a = solstone für tmux wurde nicht verschoben: eine Einstellung, die es braucht, konnte nicht gespeichert werden
 
-installer-solstone-for-tmux-was-not-moved-into = solstone für tmux wurde nicht in die solstone-App verschoben. um es zu verschieben, führe dieses Installationsprogramm als du selbst aus, nicht als root.
+installer-solstone-for-tmux-was-not-moved-into = solstone für tmux wurde nicht in die solstone-App verschoben. um es zu verschieben, führe dieses Installationsprogramm unter deinem eigenen Konto aus, nicht als root.
 
 installer-solstone-for-tmux-was-not-moved-into-2 = solstone für tmux wurde nicht in die solstone-App verschoben: das Verschieben ist auf diesem Computer noch nicht verfügbar.
 
-installer-solstone-for-tmux-was-not-moved-into-3 = solstone für tmux wurde nicht in die solstone-App verschoben: anlegen von { $arg1 }{ $arg2 } ist nicht gelungen
+installer-solstone-for-tmux-was-not-moved-into-3 = solstone für tmux wurde nicht in die solstone-App verschoben: { $arg1 }{ $arg2 } konnte nicht angelegt werden
 
 installer-solstone-installer-for-linux-and-macos = solstone-Installationsprogramm für Linux und macOS
 
@@ -832,9 +832,9 @@ installer-solstone-requires-macos-15-or-later = solstone erfordert macOS 15 oder
 
 installer-sudo-authentication-failed = { $arg1 }-Authentifizierung ist nicht gelungen
 
-installer-terminal-is-part-of-the-solstone-app = Terminal ist Teil der solstone-App; wähle Schreibtisch
+installer-terminal-is-part-of-the-solstone-app = das Terminal ist Teil der solstone-App. Wähle desktop
 
-installer-test-seam-forced-package-global-refresh-failure = Testnaht hat den Fehlschlag der globalen Paketaktualisierung erzwungen
+installer-test-seam-forced-package-global-refresh-failure = der Testmechanismus hat die Aktualisierung des globalen Paketbelegs absichtlich fehlschlagen lassen
 
 installer-that-option-applies-only-to-linux-installs = Diese Option gilt nur für Linux-Installationen
 
@@ -852,7 +852,7 @@ installer-the-desktop-app-isn-t-available-for-4 = die Schreibtisch-App ist für 
 
 installer-the-downloaded-disk-image-has-an-invalid = Das heruntergeladene { $arg1 }-Disk-Image hat eine ungültige Signatur
 
-installer-the-files-the-package-installed-are-not = Die Dateien, die das Paket { $arg1 } installiert hat, sind nicht die Dateien des signierten Releases.
+installer-the-files-the-package-installed-are-not = Die vom Paket { $arg1 } installierten Dateien stimmen nicht mit denen des signierten Releases überein.
 
 installer-the-has-an-invalid-code-signature = { $arg1 } { $arg2 } hat eine ungültige Code-Signatur
 
@@ -860,7 +860,7 @@ installer-the-has-the-wrong-bundle-identifier = { $arg1 } { $arg2 } hat die fals
 
 installer-the-has-the-wrong-signing-team = { $arg1 } { $arg2 } hat das falsche Signaturteam
 
-installer-the-installed-journal-does-not-declare-this = das installierte Journal erklärt diese ältere Version nicht für fähig, seinen Zustand zu lesen. nichts wurde geändert. führe das Installationsprogramm erneut ohne { $arg1 } aus, um das neueste Release zu installieren.
+installer-the-installed-journal-does-not-declare-this = das installierte Journal gibt nicht an, ob diese ältere Version seinen Zustand lesen kann. es wurde nichts geändert. führe das Installationsprogramm erneut ohne { $arg1 } aus, um das neueste Release zu installieren.
 
 installer-the-installer-uses-from-or-downloads-a = Das Installationsprogramm verwendet { $arg1 } aus { $arg2 } oder lädt eine an einen Pin gebundene Kopie herunter.
 
@@ -872,13 +872,13 @@ installer-the-journal-in-is-installed-as-to = das Journal in { $arg1 } ist als {
 
 installer-the-journal-in-was-installed-by-the = das Journal in { $arg1 } wurde vom eigenen Installationsprogramm des Journals installiert. Um es mit diesem Installationsprogramm zu entfernen, führe dieses Installationsprogramm zuerst mit { $arg2 } aus, wodurch das Journal dort übernommen wird, wo es ist, und entferne es dann. Nichts wurde geändert.
 
-installer-the-journal-installed-and-is-ready-to = { $arg1 }; das Journal wurde installiert und ist bereit zur Nutzung, aber dieses Installationsprogramm konnte nicht vermerken, dass es das getan hat. Sobald das Problem oben behoben ist, führe denselben { $arg2 }-Befehl erneut aus, um es zu vermerken.
+installer-the-journal-installed-and-is-ready-to = { $arg1 }. Das Journal wurde installiert und ist einsatzbereit. Das Installationsprogramm konnte die Installation jedoch nicht vermerken. Sobald das oben genannte Problem behoben ist, führe denselben { $arg2 }-Befehl erneut aus, um die Installation zu vermerken.
 
 installer-the-journal-installer-did-not-verify-the = Das Journal-Installationsprogramm hat die vorhandenen Dateien nicht überprüft.
 
 installer-the-journal-is-installed-but-its-model = Das Journal ist installiert, aber die Installation seines Modells wurde nicht abgeschlossen. Nichts in deinem Journal wurde entfernt. Um sie abzuschließen, führe aus: { $arg1 } { $arg2 }, dann { $arg3 }
 
-installer-the-journal-was-not-installed-so-the = { $arg1 }. Das Journal wurde nicht installiert, also { $arg2 } denselben { $arg3 }-Befehl erneut.
+installer-the-journal-was-not-installed-so-the = { $arg1 }. Das Journal wurde nicht installiert. { $arg2 } denselben { $arg3 }-Befehl erneut aus.
 
 installer-the-mac-app-installer-does-not-remove = Das Mac-App-Installationsprogramm entfernt keine Apps
 
@@ -922,7 +922,7 @@ installer-the-version-it-selects-has-no-record = die Version, die es auswählt, 
 
 installer-the-version-it-selects-is-not-a = die Version, die es auswählt, ist kein echtes Verzeichnis
 
-installer-then-open-solstone-from-your-app-menu = öffne dann solstone aus deinem App-Menü: sein Journal-Tab findet dein Journal, und ein Druck verbindet.
+installer-then-open-solstone-from-your-app-menu = öffne dann solstone über dein App-Menü: im Journal-Tab findest du dein Journal und kannst es mit einem Klick verbinden.
 
 installer-then-run-on-this-computer-and-open = führe dann { $arg1 } { $arg2 } auf diesem Computer aus und öffne den Link, den es ausgibt, auf dem anderen Computer innerhalb einer Minute.
 
@@ -932,11 +932,11 @@ installer-this-installer-could-not-put-back-its = { $arg1 }; dieses Installation
 
 installer-this-installer-did-not-take-it-over = { $arg1 } Dieses Installationsprogramm hat es nicht übernommen. Nichts wurde geändert.
 
-installer-this-installer-did-not-take-over-your = { $arg1 }. Dieses Installationsprogramm hat dein Journal nicht übernommen, und es funktioniert wie zuvor, in { $arg2 }. { $arg3 } denselben { $arg4 }-Befehl, um es noch einmal zu versuchen.
+installer-this-installer-did-not-take-over-your = { $arg1 }. Dieses Installationsprogramm hat dein Journal nicht übernommen. Es funktioniert unter { $arg2 } wie zuvor. { $arg3 } denselben { $arg4 }-Befehl aus, um es erneut zu versuchen.
 
-installer-this-installs-the-solstone-app-moves-solstone = dies installiert die solstone-App, verschiebt solstone für tmux in sie und entfernt solstone für tmux. was es noch wartend hat, geht durch die solstone-App in dein Journal, und alles, was nicht gehen kann, bleibt auf diesem Computer.
+installer-this-installs-the-solstone-app-moves-solstone = dabei wird die solstone-App installiert, solstone für tmux in die App verschoben und solstone für tmux entfernt. Was noch auf die Übertragung wartet, gelangt über die solstone-App in dein Journal. Was nicht übertragen werden kann, bleibt auf diesem Computer.
 
-installer-this-moves-solstone-for-tmux-into-the = dies verschiebt solstone für tmux in die solstone-App und entfernt solstone für tmux. was es noch wartend hat, geht durch die solstone-App in dein Journal, und alles, was nicht gehen kann, bleibt auf diesem Computer. wenn die solstone-App noch nicht gekoppelt ist, koppelt sie sich mit dem Journal, das solstone für tmux nutzt.
+installer-this-moves-solstone-for-tmux-into-the = dabei wird solstone für tmux in die solstone-App verschoben und solstone für tmux entfernt. Was noch auf die Übertragung wartet, gelangt über die solstone-App in dein Journal. Was nicht übertragen werden kann, bleibt auf diesem Computer. Wenn die solstone-App noch nicht gekoppelt ist, koppelt sie sich mit dem Journal, das solstone für tmux nutzt.
 
 installer-this-older-journal-cannot-be-safely-installed = dieses ältere Journal kann hier nicht sicher installiert werden. nichts wurde geändert. führe das Installationsprogramm erneut ohne { $arg1 } aus, um das neueste Release zu installieren.
 
@@ -952,9 +952,9 @@ installer-tmux-artifact-digest-is-invalid = Der Digest des tmux-Artefakts ist un
 
 installer-tmux-artifact-field-must-be-a-string = { "tmux-Artefaktfeld muss ein String sein: " }
 
-installer-tmux-artifact-member-is-missing = Im tmux-Artefaktmitglied fehlt { $arg1 }
+installer-tmux-artifact-member-is-missing = In einem tmux-Artefakteintrag fehlt { $arg1 }
 
-installer-tmux-artifact-member-must-be-an-object = tmux-Artefaktmitglied muss ein Objekt sein
+installer-tmux-artifact-member-must-be-an-object = ein tmux-Artefakteintrag muss ein Objekt sein
 
 installer-tmux-artifacts-array-is-invalid = Das Array der tmux-Artefakte ist ungültig
 
@@ -986,7 +986,7 @@ installer-tmux-selected-filename-does-not-match-its = Der ausgewählte tmux-Date
 
 installer-tmux-selected-route-is-invalid = Die ausgewählte tmux-Route ist ungültig
 
-installer-tmux-solstone-tmux-integration-role-tmux-version = { "  - tmux: solstone-tmux-Integration (Rolle: tmux, Version: " }{ $arg1 }{ ")\u000a" }
+installer-tmux-solstone-tmux-integration-role-tmux-version = { "  - tmux: tmux-Integration von solstone (Rolle: tmux, Version: " }{ $arg1 }{ ")\u000a" }
 
 installer-tmux-source-commit-is-invalid = Der Quell-Commit von tmux ist ungültig
 
@@ -1004,7 +1004,7 @@ installer-tmux-target-manifest-is-missing = Im tmux-Zielmanifest fehlt { $arg1 }
 
 installer-tmux-target-manifest-is-missing-the-selected = Im tmux-Zielmanifest fehlt das ausgewählte Artefakt
 
-installer-tmux-target-schema-version-is-unsupported = Das tmux-Ziel { $arg1 } wird nicht unterstützt
+installer-tmux-target-schema-version-is-unsupported = der Wert von { $arg1 } im tmux-Zielmanifest wird nicht unterstützt
 
 installer-to-add-the-solstone-app-on-this = um die solstone-App auf diesem Computer hinzuzufügen, führe aus:
 
@@ -1028,7 +1028,7 @@ installer-tree-receipt-for-is-incomplete = Baumbeleg für { $arg1 } ist unvollst
 
 installer-tree-receipt-for-is-missing-service-policy = im Baumbeleg für { $arg1 } fehlt die Dienstrichtlinie
 
-installer-tree-receipt-for-leaves-its-owned-paths = Baumbeleg für { $arg1 } verlässt seine zugehörigen Pfade
+installer-tree-receipt-for-leaves-its-owned-paths = Der Beleg für die tree-Installation von { $arg1 } verweist auf Pfade außerhalb des verwalteten Bereichs
 
 installer-tree-receipt-path-is-not-a-readable = Baumbelegpfad ist keine lesbare reguläre Datei
 
@@ -1042,7 +1042,7 @@ installer-tree-state-for-is-incomplete = Baumzustand für { $arg1 } ist unvollst
 
 installer-unconfigured-package-does-not-match-the-pending = unkonfiguriertes Paket { $arg1 } stimmt nicht mit der ausstehenden Installation überein
 
-installer-unconfigured-package-has-no-matching-pending-installation = unkonfiguriertes Paket { $arg1 } hat keine passende ausstehende Installation; untersuche { $arg2 }
+installer-unconfigured-package-has-no-matching-pending-installation = das unkonfigurierte Paket { $arg1 } hat keine passende ausstehende Installation. Prüfe den Zustand mit { $arg2 }
 
 installer-unexpected-token = { "unerwartetes Token: " }
 
@@ -1066,17 +1066,17 @@ installer-unrecognized-mac-component = Nicht erkannte Mac-Komponente: { $arg1 }
 
 installer-unsafe-native-manifest-key = { "unsicherer nativer Manifestschlüssel: " }
 
-installer-unsupported-architecture-for-desktop = Nicht unterstützte Architektur für Schreibtisch: { $arg1 }
+installer-unsupported-architecture-for-desktop = Nicht unterstützte Architektur für die solstone-App: { $arg1 }
 
 installer-unsupported-architecture-for-tmux = Nicht unterstützte Architektur für tmux: { $arg1 }
 
-installer-unsupported-schema-version = nicht unterstützt { $arg1 }: { $arg2 }
+installer-unsupported-schema-version = nicht unterstützter Wert für { $arg1 }: { $arg2 }
 
 installer-unsupported-url-scheme = Nicht unterstütztes URL-Schema: { $arg1 }
 
 installer-unterminated-string = nicht abgeschlossener String
 
-installer-update-only-components-already-owned-by-this = nur Komponenten aktualisieren, die diesem Installationsprogramm schon gehören
+installer-update-only-components-already-owned-by-this = nur Komponenten aktualisieren, die dieses Installationsprogramm bereits verwaltet
 
 installer-url-contains-forbidden-fragment = URL enthält ein verbotenes Fragment: { $arg1 }
 
@@ -1094,17 +1094,17 @@ installer-was-found = wurde gefunden
 
 installer-was-not-found = wurde nicht gefunden
 
-installer-was-not-moved-into-place = { $arg1 } wurde nicht an Ort und Stelle verschoben
+installer-was-not-moved-into-place = { $arg1 } wurde nicht an den vorgesehenen Ort verschoben
 
 installer-without-a-selection-an-interactive-terminal-shows = ohne eine Auswahl zeigt ein interaktives Terminal das Komponentenmenü.
 
 installer-without-this-installer-s-record-so-this = ohne den Datensatz dieses Installationsprogramms, daher ändert dieses Installationsprogramm es nicht. Nichts wurde geändert.
 
-installer-your-journal-and-the-solstone-app-update = dein Journal und die solstone-App aktualisieren sich selbst: einmal am Tag suchen sie nach einer neuen Version und installieren sie im Hintergrund. dein Journal startet nie von selbst neu; die neue Version startet beim nächsten Mal, wenn es das tut. um das auszuschalten: { $arg1 }
+installer-your-journal-and-the-solstone-app-update = dein Journal und die solstone-App aktualisieren sich selbst. Einmal am Tag suchen sie nach einer neuen Version und installieren sie im Hintergrund. Dein Journal startet nie von selbst neu. Die neue Version läuft beim nächsten Start deines Journals. So schaltest du das aus: { $arg1 }
 
-installer-your-journal-now-updates-with-this-installer = dein Journal wird jetzt mit diesem Installationsprogramm aktualisiert, von dort, wo es ist: { $arg1 }
+installer-your-journal-now-updates-with-this-installer = dein Journal wird jetzt mit diesem Installationsprogramm an seinem bisherigen Ort aktualisiert: { $arg1 }
 
-installer-your-journal-updates-itself-once-a-day = dein Journal aktualisiert sich selbst: einmal am Tag sucht es nach einer neuen Version und installiert sie im Hintergrund. die neue Version startet beim nächsten Mal, wenn dein Journal es tut. um das auszuschalten: { $arg1 }
+installer-your-journal-updates-itself-once-a-day = dein Journal aktualisiert sich selbst. Einmal am Tag sucht es nach einer neuen Version und installiert sie im Hintergrund. Die neue Version läuft beim nächsten Start deines Journals. So schaltest du das aus: { $arg1 }
 
 installer-your-journal-was-updated-where-it-is = { $arg1 }. Dein Journal wurde dort aktualisiert, wo es ist, in { $arg2 }, aber dieses Installationsprogramm hat es nicht übernommen. Sobald das Problem oben behoben ist, führe denselben { $arg3 }-Befehl erneut aus.
 
