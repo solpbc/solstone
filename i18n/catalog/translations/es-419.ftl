@@ -1,6 +1,6 @@
-installer-1-everything-available-journal-desktop = { "  1) todo lo disponible (diario, escritorio)\u000a" }
+installer-1-everything-available-journal-desktop = { "  1) todo lo disponible (diario, app de escritorio)\u000a" }
 
-installer-1-everything-available-journal-desktop-tmux = { "  1) todo lo disponible (diario, escritorio, tmux)\u000a" }
+installer-1-everything-available-journal-desktop-tmux = { "  1) todo lo disponible (diario, app de escritorio, tmux)\u000a" }
 
 installer-1-journal-app-and-solstone-app = { "  1) app del diario y app de solstone\u000a" }
 
@@ -8,7 +8,7 @@ installer-2-journal-app-only = { "  2) solo app del diario\u000a" }
 
 installer-2-journal-only = { "  2) solo el diario\u000a" }
 
-installer-3-desktop-only = { "  3) solo escritorio\u000a" }
+installer-3-desktop-only = { "  3) solo la app de escritorio\u000a" }
 
 installer-3-solstone-app-only = { "  3) solo app de solstone\u000a" }
 
@@ -20,7 +20,7 @@ installer-a-home-directory-is-required-to-check = Se requiere un directorio de i
 
 installer-a-journal-is-already-installed-for-help = Ya hay un diario instalado { $arg1 } Para ayuda, mira { $arg2 }
 
-installer-a-journal-is-already-installed-from-a = Ya hay un diario instalado desde un paquete { $arg1 } o { $arg2 } { $arg3 } Para quitarlo con este instalador, ejecuta primero este instalador con { $arg4 }, que lo registra, y luego quítalo.
+installer-a-journal-is-already-installed-from-a = Ya hay un diario instalado desde un paquete { $arg1 } o { $arg2 } { $arg3 } Para desinstalarlo con este instalador, ejecútalo primero con { $arg4 } para registrar la instalación y luego desinstálalo.
 
 installer-a-journal-is-already-installed-from-a-2 = Ya hay un diario instalado desde un paquete { $arg1 } o { $arg2 } { $arg3 } Para actualizarlo con este instalador, ejecútalo con { $arg4 } en su lugar.
 
@@ -30,9 +30,9 @@ installer-a-journal-is-already-installed-in-to = Ya hay un diario instalado en {
 
 installer-a-journal-package-is-installed-on-this = también hay un paquete del diario instalado en esta computadora
 
-installer-absolute-install-directory-default = directorio de instalación absoluto (por defecto: { $arg1 })
+installer-absolute-install-directory-default = ruta absoluta del directorio de instalación (por defecto: { $arg1 })
 
-installer-accepted-for-unattended-invocations = aceptado para invocaciones desatendidas
+installer-accepted-for-unattended-invocations = se admite en ejecuciones sin supervisión
 
 installer-after-setup-open-and-choose-pair-a = después de la configuración inicial, abre { $arg1 }{ $arg2 } y elige vincular un dispositivo para crear su enlace de vinculación.
 
@@ -46,9 +46,9 @@ installer-an-empty-package-receipt-was-left-at = quedó un recibo de paquete vac
 
 installer-an-existing-journal-installation-uses-the-low = una instalación existente del diario usa el arranque de bajo nivel del diario; actualízala con { $arg1 } { $arg2 }
 
-installer-and-nothing-was-changed-to-fix-then = { $arg1 } { $arg2 } y { $arg3 }. No se cambió nada. Para corregir: { $arg4 }, luego vuelve a ejecutar el instalador.
+installer-and-nothing-was-changed-to-fix-then = { $arg1 } { $arg2 } y { $arg3 }. No se cambió nada. Para resolverlo, sigue esta indicación: { $arg4 }. Luego vuelve a ejecutar el instalador.
 
-installer-another-platform-installation-holds-the-tree-lock = Otra instalación de la plataforma tiene el bloqueo del árbol en { $arg1 }
+installer-another-platform-installation-holds-the-tree-lock = Otra instalación de la plataforma mantiene bloqueado el directorio de instalación en { $arg1 }
 
 installer-appeared-during-installation-nothing-was-replaced = { $arg1 } apareció durante la instalación; no se reemplazó nada
 
@@ -76,19 +76,19 @@ installer-choose-what-to-install-with-for-example = elige qué instalar con { $a
 
 installer-complete = { $arg1 } se completó.
 
-installer-component-is-claimed-by-both-tree-and = La ruta de árbol y la ruta de paquete reclaman el componente { $arg1 }
+installer-component-is-claimed-by-both-tree-and = El componente { $arg1 } figura como instalado tanto por la ruta de árbol como por la de paquetes
 
 installer-component-is-not-installed-upgrade-installs-nothing = El componente { $arg1 } no está instalado; la actualización no instala nada nuevo
 
-installer-component-is-package-owned = El componente { $arg1 } pertenece al paquete
+installer-component-is-package-owned = El componente { $arg1 } lo gestiona el administrador de paquetes
 
-installer-component-is-tree-owned = El componente { $arg1 } pertenece al árbol
+installer-component-is-tree-owned = El componente { $arg1 } lo gestiona la instalación en el árbol de directorios
 
 installer-contains-unsupported-shell-or-path-syntax = { $arg1 } contiene sintaxis de shell o de ruta no compatible
 
-installer-could-not-atomically-publish-current-pointer-for = No se pudo publicar de forma atómica el puntero actual de { $arg1 }
+installer-could-not-atomically-publish-current-pointer-for = No se pudo actualizar de forma atómica el enlace a la versión actual de { $arg1 }
 
-installer-could-not-atomically-publish-public-pointer-for = No se pudo publicar de forma atómica el puntero público de { $arg1 }
+installer-could-not-atomically-publish-public-pointer-for = No se pudo publicar de forma atómica el enlace al ejecutable { $arg1 }
 
 installer-could-not-atomically-publish-the-tree-install = No se pudo publicar de forma atómica el recibo de instalación del árbol
 
@@ -102,7 +102,7 @@ installer-could-not-create-the-installer-workspace = No se pudo crear el espacio
 
 installer-could-not-create-tree-receipt-directory = No se pudo crear el directorio del recibo del árbol { $arg1 }
 
-installer-could-not-detach-the-verified-disk-image = No se pudo desconectar la imagen de disco { $arg1 } verificada
+installer-could-not-detach-the-verified-disk-image = No se pudo expulsar la imagen de disco verificada de { $arg1 }
 
 installer-could-not-discard-empty-tree-uninstall-receipt = No se pudo descartar el recibo de desinstalación vacío del árbol
 
@@ -114,7 +114,7 @@ installer-could-not-extract-the-verified-archive = No se pudo extraer el archivo
 
 installer-could-not-install-in = No se pudo instalar { $arg1 } en { $arg2 }
 
-installer-could-not-keep-a-copy-of-the = No se pudo conservar una copia del recibo de instalación antes de tomar el control del diario. No se cambió nada.
+installer-could-not-keep-a-copy-of-the = No se pudo guardar una copia del recibo de instalación antes de que este instalador pasara a gestionar la instalación del diario. No se cambió nada.
 
 installer-could-not-make-executable = No se pudo hacer ejecutable { $arg1 }
 
@@ -164,11 +164,11 @@ installer-could-not-read-package-receipt = No se pudo leer el recibo del paquete
 
 installer-could-not-read-the-files-the-package = No se pudieron leer los archivos que instaló el paquete { $arg1 }.
 
-installer-could-not-record-absent-pointer = No se pudo registrar el puntero ausente { $arg1 }
+installer-could-not-record-absent-pointer = No se pudo registrar que falta el enlace { $arg1 }
 
 installer-could-not-record-existing-path = No se pudo registrar la ruta existente { $arg1 }
 
-installer-could-not-record-existing-pointer = No se pudo registrar el puntero existente { $arg1 }
+installer-could-not-record-existing-pointer = No se pudo registrar el enlace existente { $arg1 }
 
 installer-could-not-record-path-state = no se pudo registrar el estado de { $arg1 }
 
@@ -176,43 +176,43 @@ installer-could-not-record-the-pending-journal-install = No se pudo registrar la
 
 installer-could-not-remove-completed-tree-receipt = No se pudo quitar el recibo completado del árbol
 
-installer-could-not-remove-incomplete-payload-at = { $arg1 }; no se pudo quitar la carga incompleta en { $arg2 }
+installer-could-not-remove-incomplete-payload-at = { $arg1 }. No se pudieron quitar los archivos de instalación incompletos en { $arg2 }
 
-installer-could-not-remove-journal-ownership-pointers = No se pudieron quitar los punteros de propiedad del diario
+installer-could-not-remove-journal-ownership-pointers = No se pudieron quitar los archivos que identifican la instalación del diario
 
-installer-could-not-remove-journal-payload-versions = No se pudo quitar las versiones de la carga del diario
+installer-could-not-remove-journal-payload-versions = No se pudieron quitar las versiones instaladas del software del diario
 
 installer-could-not-remove-package = No se pudo quitar el paquete { $arg1 }
 
-installer-could-not-remove-the-current-pointer = No se pudo quitar el puntero actual de { $arg1 }
+installer-could-not-remove-the-current-pointer = No se pudo quitar el enlace a la versión actual de { $arg1 }
 
 installer-could-not-remove-the-journal-s-path = No se pudo quitar las líneas { $arg1 } del diario de los archivos de inicio de tu shell
 
-installer-could-not-remove-the-payload = No se pudo quitar la carga de { $arg1 }
+installer-could-not-remove-the-payload = No se pudieron quitar los archivos de instalación de { $arg1 }
 
-installer-could-not-remove-the-public-pointer = No se pudo quitar el puntero público de { $arg1 }
+installer-could-not-remove-the-public-pointer = No se pudo quitar el enlace al ejecutable de { $arg1 }
 
 installer-could-not-retain-package-receipt-state = No se pudo conservar el estado del recibo del paquete
 
 installer-could-not-retain-package-receipt-state-2 = no se pudo conservar el estado del recibo del paquete
 
-installer-could-not-stage-current-pointer-for = No se pudo poner en preparación el puntero actual para { $arg1 }
+installer-could-not-stage-current-pointer-for = No se pudo preparar el enlace a la versión actual de { $arg1 }
 
-installer-could-not-stage-handler-rollback-state = no se pudo poner en preparación el estado de reversión del manejador
+installer-could-not-stage-handler-rollback-state = no se pudo preparar el estado para revertir el manejador
 
-installer-could-not-stage-in = No se pudo poner { $arg1 } en preparación en { $arg2 }
+installer-could-not-stage-in = No se pudo preparar { $arg1 } en { $arg2 }
 
 installer-could-not-stage-installer-runtime = no se pudo poner en preparación el entorno de ejecución del instalador
 
-installer-could-not-stage-package-component-receipt = No se pudo poner en preparación el recibo del componente del paquete
+installer-could-not-stage-package-component-receipt = No se pudo preparar el recibo del componente del paquete
 
-installer-could-not-stage-package-receipt = No se pudo poner en preparación el recibo del paquete
+installer-could-not-stage-package-receipt = No se pudo preparar el recibo del paquete
 
-installer-could-not-stage-package-receipt-read = No se pudo poner en preparación la lectura del recibo del paquete
+installer-could-not-stage-package-receipt-read = No se pudo preparar el archivo temporal para leer el recibo del paquete
 
 installer-could-not-stage-pointer-rollback-state = No se pudo poner en preparación el estado de reversión del puntero
 
-installer-could-not-stage-public-pointer-for = No se pudo poner en preparación el puntero público para { $arg1 }
+installer-could-not-stage-public-pointer-for = No se pudo preparar el enlace al ejecutable { $arg1 }
 
 installer-could-not-stage-refreshed-package-receipt = no se pudo poner en preparación el recibo actualizado del paquete
 
@@ -220,19 +220,19 @@ installer-could-not-stage-service-rollback-for = no se pudo poner en preparació
 
 installer-could-not-stage-service-rollback-state = no se pudo poner en preparación el estado de reversión del servicio
 
-installer-could-not-stage-the-package-receipt-header = No se pudo poner en preparación el encabezado del recibo del paquete
+installer-could-not-stage-the-package-receipt-header = No se pudo preparar el encabezado del recibo del paquete
 
-installer-could-not-stage-the-pending-journal-receipt = No se pudo poner en preparación el recibo pendiente del diario
+installer-could-not-stage-the-pending-journal-receipt = No se pudo preparar el recibo de instalación pendiente del diario
 
 installer-could-not-stage-the-receipt-section = No se pudo poner en preparación la sección del recibo de { $arg1 }
 
 installer-could-not-stage-the-tree-install-receipt = No se pudo poner en preparación el recibo de instalación del árbol
 
-installer-could-not-stage-the-tree-receipt-header = No se pudo poner en preparación el encabezado del recibo del árbol
+installer-could-not-stage-the-tree-receipt-header = No se pudo preparar el encabezado del recibo del árbol de directorios
 
 installer-could-not-stage-tree-uninstall-receipt = No se pudo poner en preparación el recibo de desinstalación del árbol
 
-installer-could-not-verify-the-installed-files-against = No se pudieron verificar los archivos { $arg1 } instalados contra la versión firmada. Instala una versión más reciente.
+installer-could-not-verify-the-installed-files-against = No se pudieron verificar los archivos instalados de { $arg1 } con la versión firmada. Instala una versión más reciente.
 
 installer-could-not-write-installer-runtime = no se pudo escribir el entorno de ejecución del instalador
 
@@ -240,29 +240,29 @@ installer-cryptographic-verification-failed-for = Falló la verificación cripto
 
 installer-curl-is-required-to-install-the-mac = { $arg1 } hace falta para instalar las apps de mac
 
-installer-current-path-for-exists-but-is-not = La ruta actual de { $arg1 } existe, pero no es un enlace simbólico gestionado por la plataforma
+installer-current-path-for-exists-but-is-not = La ruta de la versión actual de { $arg1 } existe, pero no es un enlace simbólico que gestione la plataforma
 
-installer-current-pointer-for-does-not-match-its = El puntero actual de { $arg1 } no coincide con su recibo
+installer-current-pointer-for-does-not-match-its = El enlace a la versión actual de { $arg1 } no coincide con lo que indica su recibo
 
 installer-default-or = { $arg1 } (por defecto), { $arg2 } o { $arg3 }
 
-installer-default-or-keep-existing-ownership = { $arg1 } (por defecto), { $arg2 }, { $arg3 } o { $arg4 }; se conserva la propiedad existente
+installer-default-or-keep-existing-ownership = { $arg1 } (por defecto), { $arg2 }, { $arg3 } o { $arg4 }. se conserva el método de instalación existente
 
 installer-desktop-artifact-bytes-must-be-an-integer = los bytes del artefacto de escritorio deben ser un entero
 
-installer-desktop-artifact-digest-is-invalid = El resumen del artefacto de escritorio no es válido
+installer-desktop-artifact-digest-is-invalid = El hash del artefacto de la app de escritorio no es válido
 
 installer-desktop-artifact-field-must-be-a-string = { "el campo del artefacto de escritorio debe ser una cadena: " }
 
-installer-desktop-artifact-member-is-missing = Al miembro del artefacto de escritorio le falta { $arg1 }
+installer-desktop-artifact-member-is-missing = Falta { $arg1 } en la entrada del artefacto de escritorio
 
-installer-desktop-artifact-member-must-be-an-object = el miembro del artefacto de escritorio debe ser un objeto
+installer-desktop-artifact-member-must-be-an-object = la entrada del artefacto de escritorio debe ser un objeto
 
 installer-desktop-artifacts-array-is-invalid = El arreglo de artefactos de escritorio no es válido
 
 installer-desktop-artifacts-must-be-an-array = los artefactos de escritorio deben ser un arreglo
 
-installer-desktop-cargo-lock-digest-is-invalid = El resumen de Cargo.lock de escritorio no es válido
+installer-desktop-cargo-lock-digest-is-invalid = El hash de Cargo.lock de la app de escritorio no es válido
 
 installer-desktop-native-artifact-does-not-match-the = El artefacto nativo de escritorio no coincide con la entrada de plataforma seleccionada
 
@@ -290,7 +290,7 @@ installer-desktop-selected-filename-does-not-match-its = El nombre de archivo se
 
 installer-desktop-selected-route-is-invalid = La ruta seleccionada de escritorio no es válida
 
-installer-desktop-solstone-desktop-role-desktop-version = { "  - escritorio: escritorio de solstone (rol: escritorio, versión: " }{ $arg1 }{ ")\u000a" }
+installer-desktop-solstone-desktop-role-desktop-version = { "  - desktop: app de escritorio de solstone (rol: desktop, versión: " }{ $arg1 }{ ")\u000a" }
 
 installer-desktop-source-commit-is-invalid = El commit de origen de escritorio no es válido
 
@@ -306,7 +306,7 @@ installer-downloading = descargando { $arg1 }
 
 installer-dpkg-is-required-to-compare-debian-package = { $arg1 } hace falta para comparar versiones de paquetes de Debian
 
-installer-dpkg-query-is-required-to-detect-package = { $arg1 } hace falta para detectar la propiedad del paquete
+installer-dpkg-query-is-required-to-detect-package = { $arg1 } hace falta para detectar si el administrador de paquetes gestiona la instalación
 
 installer-duplicate-checksum-filename = { "nombre de archivo de suma de verificación duplicado: " }
 
@@ -326,9 +326,9 @@ installer-escaped-tmux-security-field = { "campo de seguridad de tmux escapado: 
 
 installer-examples-after-saving-as = ejemplos (después de guardar { $arg1 } como { $arg2 }):
 
-installer-executable-for-does-not-match-its-receipt = El ejecutable de { $arg1 } no coincide con su recibo
+installer-executable-for-does-not-match-its-receipt = El ejecutable de { $arg1 } no coincide con lo que indica su recibo
 
-installer-executable-for-is-not-owned = El ejecutable de { $arg1 } no tiene dueño
+installer-executable-for-is-not-owned = El ejecutable de { $arg1 } no está registrado como parte de la instalación
 
 installer-executable-not-found-in-unpacked-tree = No se encontró el ejecutable { $arg1 } en el árbol desempaquetado
 
@@ -348,9 +348,9 @@ installer-failed-to-download = No se pudo descargar { $arg1 }
 
 installer-fake-package-root-is-required-for-journal = Se requiere una raíz de paquete ficticia para la configuración inicial del diario
 
-installer-file-digest-must-be-a-string = el resumen del archivo debe ser una cadena
+installer-file-digest-must-be-a-string = el hash del archivo debe ser una cadena
 
-installer-files-must-be-an-object = los archivos deben ser un objeto
+installer-files-must-be-an-object = el campo files debe ser un objeto
 
 installer-finish-setup = termina la configuración inicial: { $arg1 } { $arg2 }
 
@@ -366,13 +366,13 @@ installer-helper-failed-to-install-package = No se pudo instalar el paquete { $a
 
 installer-http-scheme-is-only-permitted-for-loopback = el esquema { $arg1 } solo se permite para hosts de loopback: { $arg2 }
 
-installer-http-status-from = { $arg1 } estado { $arg2 } desde { $arg3 }
+installer-http-status-from = { $arg1 } devolvió el estado { $arg2 } desde { $arg3 }
 
-installer-http-status-while-downloading = { $arg1 } estado { $arg2 } al descargar { $arg3 }
+installer-http-status-while-downloading = estado { $arg1 } { $arg2 } al descargar { $arg3 }
 
 installer-https-host-not-approved = host de { $arg1 } no aprobado: { $arg2 }
 
-installer-injected-failure-before-current-pointer-publication = Fallo inyectado antes de publicar el puntero actual
+installer-injected-failure-before-current-pointer-publication = Fallo inyectado antes de actualizar el enlace a la versión actual
 
 installer-injected-tree-uninstall-interruption = Interrupción inyectada de la desinstalación del árbol
 
@@ -388,21 +388,21 @@ installer-install-handler-is-missing-for = Falta el manejador de instalación de
 
 installer-install-receipt-for-has-the-wrong-role = El recibo de instalación de { $arg1 } tiene el rol incorrecto
 
-installer-install-receipt-for-is-malformed = El recibo de instalación de { $arg1 } está malformado
+installer-install-receipt-for-is-malformed = El recibo de instalación de { $arg1 } tiene un formato incorrecto
 
-installer-install-receipt-has-duplicate-ownership-for = El recibo de instalación tiene una propiedad duplicada para { $arg1 }
+installer-install-receipt-has-duplicate-ownership-for = El recibo de instalación contiene más de una entrada de asignación para { $arg1 }
 
 installer-install-receipt-is-not-a-readable-regular = El recibo de instalación no es un archivo regular legible
 
 installer-installation-interrupted-no-existing-app-was-replaced = instalación interrumpida; no se reemplazó ninguna app existente
 
-installer-installation-interrupted-preserve-installed-files-and-receipts = instalación interrumpida; preserva los archivos instalados y los recibos antes de volver a intentarlo
+installer-installation-interrupted-preserve-installed-files-and-receipts = se interrumpió la instalación. conserva los archivos instalados y los recibos antes de volver a intentarlo
 
 installer-installation-was-interrupted = la instalación se interrumpió
 
-installer-installed-files-exist-without-an-ownership-receipt = Hay archivos instalados sin un recibo de propiedad
+installer-installed-files-exist-without-an-ownership-receipt = Hay archivos instalados sin un recibo que indique quién los gestiona
 
-installer-installed-journal-package-is-owned-by-role = El paquete del diario instalado pertenece al rol { $arg1 }
+installer-installed-journal-package-is-owned-by-role = El paquete del diario instalado está registrado con el rol { $arg1 }
 
 installer-installed-package-does-not-have-a-unique = El paquete instalado { $arg1 } no tiene un recibo de paquete único
 
@@ -412,23 +412,23 @@ installer-installed-package-does-not-match-payload-receipt = El paquete instalad
 
 installer-installed-package-has-an-invalid-receipt-phase = El paquete instalado { $arg1 } tiene una fase de recibo no válida
 
-installer-installed-package-has-no-ownership-receipt = El paquete instalado { $arg1 } no tiene recibo de propiedad
+installer-installed-package-has-no-ownership-receipt = No hay un recibo que indique quién gestiona el paquete instalado { $arg1 }
 
 installer-installed-package-has-unexpected-architecture = El paquete instalado { $arg1 } tiene la arquitectura inesperada { $arg2 }
 
 installer-installed-package-identity-did-not-match-candidate = La identidad del paquete instalado no coincidió con el candidato { $arg1 }
 
-installer-installed-package-version-is-newer-than-candidate = La versión { $arg2 } del paquete instalado { $arg1 } es más reciente que el candidato { $arg3 }
+installer-installed-package-version-is-newer-than-candidate = La versión instalada { $arg2 } del paquete { $arg1 } es más reciente que la versión candidata { $arg3 }
 
-installer-installed-state-for-has-no-platform-receipt = el estado instalado de { $arg1 } no tiene recibo de la plataforma; preserva los archivos instalados; no se puede establecer la propiedad de la plataforma
+installer-installed-state-for-has-no-platform-receipt = no hay un recibo de la plataforma para la instalación de { $arg1 }. conserva los archivos instalados. no se pudo determinar si la plataforma los gestiona
 
 installer-installer-field-must-be-a-string = { "el campo del instalador debe ser una cadena: " }
 
-installer-installer-must-be-an-object = el instalador debe ser un objeto
+installer-installer-must-be-an-object = el campo installer debe ser un objeto
 
 installer-installer-revision-must-be-an-integer = la revisión del instalador debe ser un entero
 
-installer-invalid-checksum-digest = resumen de suma de verificación no válido
+installer-invalid-checksum-digest = valor de suma de verificación no válido
 
 installer-invalid-checksum-filename = nombre de archivo de suma de verificación no válido
 
@@ -442,15 +442,15 @@ installer-invalid-loopback-origin = Origen de loopback no válido: { $arg1 }
 
 installer-invalid-platform-version = Versión de plataforma no válida: { $arg1 }
 
-installer-invalid-release-lane = Canal de publicación no válido: { $arg1 }
+installer-invalid-release-lane = Canal de lanzamiento no válido: { $arg1 }
 
-installer-is-already-installed-updates-stay-inside-the = { $arg1 } ya está instalado; las actualizaciones se quedan dentro de la app.
+installer-is-already-installed-updates-stay-inside-the = { $arg1 } ya está instalado. se actualiza desde la propia app.
 
 installer-is-not-an-available-applications-directory = { $arg1 } no es un directorio de aplicaciones disponible
 
 installer-is-not-one-of-the-choices = '{ $arg1 }{ "' no es una de las opciones.\u000a" }
 
-installer-is-not-writable-download-the-app-and = { $arg1 } no se puede escribir; descarga la app y muévela ahí con { $arg2 }
+installer-is-not-writable-download-the-app-and = No se puede escribir en { $arg1 }. descarga la app y muévela ahí con { $arg2 }
 
 installer-it-is-needed-so-that-two-installs = hace falta para que dos instalaciones no se puedan ejecutar a la vez
 
@@ -460,15 +460,15 @@ installer-it-is-needed-to-unpack-each-download = hace falta para desempaquetar c
 
 installer-it-was-not-installed-from = no se instaló desde { $arg1 }
 
-installer-its-current-pointer-is-unreadable = su puntero actual es ilegible
+installer-its-current-pointer-is-unreadable = no se puede leer su enlace a la versión actual
 
-installer-its-current-pointer-leaves-its-own-tree = su puntero actual sale de su propio árbol
+installer-its-current-pointer-leaves-its-own-tree = su enlace a la versión actual apunta fuera de su árbol de directorios
 
 installer-its-install-receipt-does-not-record-signature = su recibo de instalación no registra la verificación de la firma
 
 installer-its-install-receipt-has-an-unsupported-schema = su recibo de instalación tiene un esquema no compatible
 
-installer-its-install-receipt-has-no-single = su recibo de instalación no tiene un único { $arg1 }
+installer-its-install-receipt-has-no-single = su recibo de instalación no contiene exactamente un campo { $arg1 }
 
 installer-its-install-receipt-is-not-a-readable = su recibo de instalación no es un archivo legible
 
@@ -484,33 +484,33 @@ installer-its-install-receipt-records-no-release-lane = su recibo de instalació
 
 installer-its-journal-command-does-not-report-the = su comando del diario no informa la versión que figura en su recibo de instalación
 
-installer-its-journal-command-is-missing = falta su comando del diario
+installer-its-journal-command-is-missing = falta el ejecutable del diario
 
-installer-its-version-directory-or-current-pointer-is = falta su directorio de versión o su puntero actual
+installer-its-version-directory-or-current-pointer-is = falta el directorio de la versión o el enlace a la versión actual
 
-installer-journal-checksum-sidecar = sidecar de suma de verificación del diario
+installer-journal-checksum-sidecar = archivo auxiliar de sumas de verificación del diario
 
-installer-journal-checksum-sidecar-does-not-match-the = El sidecar de suma de verificación del diario no coincide con la entrada de plataforma seleccionada
+installer-journal-checksum-sidecar-does-not-match-the = El archivo auxiliar de sumas de verificación del diario no coincide con la entrada de plataforma seleccionada
 
-installer-journal-checksum-sidecar-is-invalid = El sidecar de suma de verificación del diario no es válido ({ $arg1 })
+installer-journal-checksum-sidecar-is-invalid = El archivo auxiliar de sumas de verificación del diario no es válido ({ $arg1 })
 
-installer-journal-checksum-sidecar-is-missing-required-file = Al sidecar de suma de verificación del diario le falta el archivo obligatorio { $arg1 }
+installer-journal-checksum-sidecar-is-missing-required-file = Falta la suma de verificación de { $arg1 } en el archivo auxiliar del diario
 
 installer-journal-clean-uninstall-failed = falló la desinstalación limpia del diario
 
-installer-journal-command-does-not-match-its-owned = el comando del diario no coincide con el árbol del que es dueño
+installer-journal-command-does-not-match-its-owned = el comando del diario no coincide con el árbol de instalación que le corresponde
 
-installer-journal-current-pointer-is-not-owned = el puntero actual del diario no tiene dueño
+installer-journal-current-pointer-is-not-owned = el enlace a la versión actual del diario no está registrado como parte de la instalación
 
-installer-journal-current-pointer-is-unreadable = el puntero actual del diario es ilegible
+installer-journal-current-pointer-is-unreadable = no se puede leer el enlace a la versión actual del diario
 
-installer-journal-current-pointer-leaves-its-owned-tree = el puntero actual del diario sale del árbol del que es dueño
+installer-journal-current-pointer-leaves-its-owned-tree = el enlace a la versión actual del diario apunta fuera de su árbol de instalación
 
-installer-journal-current-target-is-missing = falta el destino actual del diario
+installer-journal-current-target-is-missing = no existe el destino del enlace a la versión actual del diario
 
 installer-journal-install-receipt-does-not-match-installed = el recibo de instalación del diario no coincide con el estado instalado
 
-installer-journal-installation-did-not-finish-see-its = la instalación del diario no terminó; mira su salida arriba
+installer-journal-installation-did-not-finish-see-its = la instalación del diario no terminó. revisa la salida que aparece arriba
 
 installer-journal-launcher-does-not-match-installed-state = el lanzador del diario no coincide con el estado instalado
 
@@ -518,7 +518,7 @@ installer-journal-launcher-version-does-not-match-its = la versión del lanzador
 
 installer-journal-manifest-values-must-be-strings = { "los valores del manifiesto del diario deben ser cadenas: " }
 
-installer-journal-minimum-bootstrap-revision-is-invalid = La revisión mínima de arranque del diario no es válida
+installer-journal-minimum-bootstrap-revision-is-invalid = La revisión mínima del instalador de arranque del diario no es válida
 
 installer-journal-native-file-map-does-not-match = El mapa de archivos nativo del diario no coincide con la entrada de plataforma seleccionada
 
@@ -534,7 +534,7 @@ installer-journal-native-manifest-is-missing-required-file = Al manifiesto nativ
 
 installer-journal-native-signature = firma nativa del diario
 
-installer-journal-payload-contains-an-unsupported-symbolic-link = la carga del diario contiene un enlace simbólico no compatible
+installer-journal-payload-contains-an-unsupported-symbolic-link = los archivos de instalación del diario contienen un enlace simbólico no compatible
 
 installer-journal-release-commit-is-invalid = El commit de la versión del diario no es válido
 
@@ -542,7 +542,7 @@ installer-journal-release-field-does-not-match-the = El campo de versión { $arg
 
 installer-journal-release-identity-does-not-match-the = La identidad de la versión del diario no coincide con la entrada de plataforma seleccionada
 
-installer-journal-release-lock-digest-is-invalid = El resumen del bloqueo de la versión del diario no es válido
+installer-journal-release-lock-digest-is-invalid = El hash del archivo de bloqueo de la versión del diario no es válido
 
 installer-journal-release-metadata = metadatos de la versión del diario
 
@@ -552,17 +552,17 @@ installer-journal-selected-filename-does-not-match-its = El nombre de archivo se
 
 installer-journal-selected-route-is-invalid = La ruta seleccionada del diario no es válida
 
-installer-journal-setup-did-not-finish-see-its = La configuración inicial del diario no terminó; mira su salida arriba. Cuando el problema esté resuelto, vuelve a ejecutar el mismo comando { $arg1 }. Si la instalación del modelo no terminó, ejecuta { $arg2 } { $arg3 } primero.
+installer-journal-setup-did-not-finish-see-its = La configuración inicial del diario no terminó. revisa la salida que aparece arriba. cuando resuelvas el problema, vuelve a ejecutar el mismo comando { $arg1 }. si la instalación del modelo quedó incompleta, ejecuta primero { $arg2 } { $arg3 }.
 
-installer-journal-solstone-journal-role-journal-cli-version = { "  - diario: diario de solstone (rol: journal/cli, versión: " }{ $arg1 }{ ")\u000a" }
+installer-journal-solstone-journal-role-journal-cli-version = { "  - journal: diario de solstone (rol: journal/cli, versión: " }{ $arg1 }{ ")\u000a" }
 
 installer-latest-platform-version-is-invalid = La versión más reciente de la plataforma no es válida
 
-installer-latest-version-response-is-malformed = La respuesta de la versión más reciente está malformada
+installer-latest-version-response-is-malformed = La respuesta que indica la versión más reciente tiene un formato incorrecto
 
 installer-leave-service-setup-start-to-you = dejar la configuración y el inicio del servicio a tu cargo
 
-installer-leave-shell-configuration-to-you = dejar la configuración { $arg1 } del shell a tu cargo
+installer-leave-shell-configuration-to-you = dejar a tu cargo la configuración de { $arg1 } en la shell
 
 installer-linux-a-new-journal-does-not-update = linux: un diario nuevo no se actualiza por su cuenta
 
@@ -570,11 +570,11 @@ installer-linux-requires-or-and = Linux requiere { $arg1 } o { $arg2 }, { $arg3 
 
 installer-list-the-signed-release-catalogue = listar el catálogo de versiones firmado
 
-installer-macos-did-not-accept-the = macos no aceptó { $arg1 } { $arg2 }
+installer-macos-did-not-accept-the = macos no aceptó la app { $arg2 } ({ $arg1 })
 
 installer-macos-did-not-accept-the-downloaded-disk = macos no aceptó la imagen de disco descargada de { $arg1 }
 
-installer-macos-requires-apple-silicon-and-macos-15 = macOS requiere Apple Silicon y macOS 15 o posterior. Se instala firmado,
+installer-macos-requires-apple-silicon-and-macos-15 = Para instalar en macOS, necesitas Apple Silicon y macOS 15 o posterior. El instalador coloca, ya firmados,
 
 installer-macos-version-could-not-be-determined = no se pudo determinar la versión de macos
 
@@ -618,9 +618,9 @@ installer-move-solstone-for-tmux-into-the-solstone = ¿mover solstone para tmux 
 
 installer-multi-hop-redirect-or-non-200-code = Redirección de varios saltos o código distinto de 200 ({ $arg1 }) desde { $arg2 }
 
-installer-native-artifact-member-must-be-an-object = el miembro del artefacto nativo debe ser un objeto
+installer-native-artifact-member-must-be-an-object = la entrada del artefacto nativo debe ser un objeto
 
-installer-native-authority-verifier-id-does-not-match = La autoridad nativa { $arg1 } '{ $arg2 }' no coincide con el pin esperado '{ $arg3 }:{ $arg4 }' del componente escritorio
+installer-native-authority-verifier-id-does-not-match = El identificador de la autoridad nativa { $arg1 } '{ $arg2 }' no coincide con el pin esperado '{ $arg3 }:{ $arg4 }' para el componente desktop
 
 installer-native-authority-verifier-id-does-not-match-2 = La autoridad nativa { $arg1 } '{ $arg2 }' no coincide con el pin esperado '{ $arg3 }' del componente { $arg4 }
 
@@ -628,11 +628,11 @@ installer-needs-a-value = { $arg1 } necesita un valor
 
 installer-needs-a-value-see = { $arg1 } necesita un valor; consulta { $arg2 }
 
-installer-needs-an-absolute-directory = { $arg1 } necesita un directorio absoluto
+installer-needs-an-absolute-directory = { $arg1 } requiere la ruta absoluta a un directorio
 
-installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } necesita { $arg3 }, que no se encontró. No se cambió nada. Para corregirlo: deja fuera { $arg4 }, y el instalador usa su ruta de árbol predeterminada.
+installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } requiere { $arg3 }, pero no se encontró. No se cambió nada. Omite { $arg4 } para que el instalador use su ruta de árbol predeterminada.
 
-installer-never-open-the-component-menu-select-components = no abrir nunca el menú de componentes; seleccionar los componentes de forma explícita
+installer-never-open-the-component-menu-select-components = omite el menú de componentes y exige que indiques qué componentes instalar
 
 installer-next-open-solstone-from-your-app-menu = siguiente: abre solstone desde el menú de apps. su pestaña de diario encuentra un diario en esta computadora, o recibe un enlace de vinculación de uno en otra computadora.
 
@@ -1108,4 +1108,4 @@ installer-your-package-manager = tu administrador de paquetes
 
 installer-journal-viewer-dependencies = tu diario se abrirá en tu navegador. para instalar las bibliotecas de escritorio para su propia ventana, ejecuta { $arg1 }.
 
-installer-journal-viewer-system-package = tu diario se abrirá en tu navegador. para usar la ventana del diario en esta computadora, instala el paquete de sistema del escritorio de solstone con su perfil de AppArmor.
+installer-journal-viewer-system-package = tu diario se abrirá en tu navegador. para usar la ventana del diario en esta computadora, instala el paquete de sistema de la app de escritorio de solstone con su perfil de AppArmor.
