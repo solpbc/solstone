@@ -12,7 +12,7 @@ installer-3-desktop-only = { "  3) nur die Desktop-App\u000a" }
 
 installer-3-solstone-app-only = { "  3) nur solstone-App\u000a" }
 
-installer-3-the-solstone-app-only-includes-terminal = { "  3) nur die solstone-App (inklusive Terminal, mit oder ohne Schreibtisch)\u000a" }
+installer-3-the-solstone-app-only-includes-terminal = { "  3) nur die solstone-App (inklusive Terminal, mit oder ohne Desktop-Umgebung)\u000a" }
 
 installer-4-tmux-only = { "  4) nur tmux\u000a" }
 
@@ -662,7 +662,7 @@ installer-notice-was-installed-but-its-disk-image = Hinweis: { $arg1 } wurde ins
 
 installer-on-linux-without-a-terminal-choose-components = unter Linux ohne Terminal wähle Komponenten mit { $arg1 }.
 
-installer-on-this-computer-the-solstone-app-won = auf diesem Computer nimmt die solstone-App deinen Bildschirm, dein Audio oder deine Schreibtischaktivität nicht entgegen, bis du sie in der App einschaltest.
+installer-on-this-computer-the-solstone-app-won = auf diesem Computer nimmt die solstone-App deinen Bildschirm, dein Audio oder deine Desktop-Aktivität nicht entgegen, bis du sie in der App einschaltest.
 
 installer-once-the-problem-above-is-fixed-run = Sobald das oben genannte Problem behoben ist, führe
 
@@ -842,13 +842,13 @@ installer-the-browser-could-not-open-open-the = der Browser konnte nicht geöffn
 
 installer-the-browser-could-not-open-run-the = der Browser konnte nicht geöffnet werden. führe den Befehl oben aus.
 
-installer-the-desktop-app-isn-t-available-for = die Schreibtisch-App ist für { $arg1 } nicht verfügbar und tmux ist nicht installiert; { $arg2 } wird installiert.
+installer-the-desktop-app-isn-t-available-for = die Desktop-App ist für { $arg1 } nicht verfügbar und tmux ist nicht installiert; { $arg2 } wird installiert.
 
-installer-the-desktop-app-isn-t-available-for-2 = die Schreibtisch-App ist für { $arg1 } nicht verfügbar; { $arg2 } und tmux werden installiert.
+installer-the-desktop-app-isn-t-available-for-2 = die Desktop-App ist für { $arg1 } nicht verfügbar; { $arg2 } und tmux werden installiert.
 
-installer-the-desktop-app-isn-t-available-for-3 = die Schreibtisch-App ist für { $arg1 } nicht verfügbar; { $arg2 } wird installiert.
+installer-the-desktop-app-isn-t-available-for-3 = die Desktop-App ist für { $arg1 } nicht verfügbar; { $arg2 } wird installiert.
 
-installer-the-desktop-app-isn-t-available-for-4 = die Schreibtisch-App ist für { $arg1 } nicht verfügbar
+installer-the-desktop-app-isn-t-available-for-4 = die Desktop-App ist für { $arg1 } nicht verfügbar
 
 installer-the-downloaded-disk-image-has-an-invalid = Das heruntergeladene { $arg1 }-Disk-Image hat eine ungültige Signatur
 
@@ -972,7 +972,7 @@ installer-tmux-executable-digest-is-invalid = Der Digest der tmux-Programmdatei 
 
 installer-tmux-executable-identity-does-not-match-the = Die Identität der tmux-Programmdatei stimmt nicht mit dem ausgewählten Plattformeintrag überein
 
-installer-tmux-is-not-installed-installing-and-desktop = tmux ist nicht installiert; { $arg1 } und Schreibtisch werden installiert. um solstone für tmux später hinzuzufügen, installiere tmux und führe aus: { $arg2 }
+installer-tmux-is-not-installed-installing-and-desktop = tmux ist nicht installiert; { $arg1 } und die Desktop-App werden installiert. um solstone für tmux später hinzuzufügen, installiere tmux und führe aus: { $arg2 }
 
 installer-tmux-native-identity-does-not-match-the = Die native Identität von tmux stimmt nicht mit dem ausgewählten Plattformeintrag überein
 
