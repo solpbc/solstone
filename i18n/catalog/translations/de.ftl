@@ -1,6 +1,6 @@
-installer-1-everything-available-journal-desktop = { "  1) alles Verfügbare (journal, Schreibtisch)\u000a" }
+installer-1-everything-available-journal-desktop = { "  1) alles Verfügbare (Journal, Desktop-App)\u000a" }
 
-installer-1-everything-available-journal-desktop-tmux = { "  1) alles Verfügbare (journal, Schreibtisch, tmux)\u000a" }
+installer-1-everything-available-journal-desktop-tmux = { "  1) alles Verfügbare (Journal, Desktop-App, tmux)\u000a" }
 
 installer-1-journal-app-and-solstone-app = { "  1) Journal-App und solstone-App\u000a" }
 
@@ -8,7 +8,7 @@ installer-2-journal-app-only = { "  2) nur Journal-App\u000a" }
 
 installer-2-journal-only = { "  2) nur journal\u000a" }
 
-installer-3-desktop-only = { "  3) nur Schreibtisch\u000a" }
+installer-3-desktop-only = { "  3) nur die Desktop-App\u000a" }
 
 installer-3-solstone-app-only = { "  3) nur solstone-App\u000a" }
 
@@ -20,7 +20,7 @@ installer-a-home-directory-is-required-to-check = Ein Home-Verzeichnis ist erfor
 
 installer-a-journal-is-already-installed-for-help = Ein Journal ist bereits installiert { $arg1 } Zur Hilfe siehe { $arg2 }
 
-installer-a-journal-is-already-installed-from-a = Ein Journal ist bereits aus einem { $arg1 }- oder { $arg2 }-Paket installiert { $arg3 } Um es mit diesem Installationsprogramm zu entfernen, führe dieses Installationsprogramm zuerst mit { $arg4 } aus, wodurch es vermerkt wird, und entferne es dann.
+installer-a-journal-is-already-installed-from-a = Ein Journal ist bereits aus einem { $arg1 }- oder { $arg2 }-Paket installiert { $arg3 } Starte das Installationsprogramm zuerst mit { $arg4 }, um die Installation zu vermerken. danach kannst du das Journal damit deinstallieren.
 
 installer-a-journal-is-already-installed-from-a-2 = Ein Journal ist bereits aus einem { $arg1 }- oder { $arg2 }-Paket installiert { $arg3 } Um es mit diesem Installationsprogramm zu aktualisieren, führe es stattdessen mit { $arg4 } aus.
 
@@ -30,7 +30,7 @@ installer-a-journal-is-already-installed-in-to = Ein Journal ist bereits in { $a
 
 installer-a-journal-package-is-installed-on-this = ein Journal-Paket ist auch auf diesem Computer installiert
 
-installer-absolute-install-directory-default = absolutes Installationsverzeichnis (Standard: { $arg1 })
+installer-absolute-install-directory-default = absoluter Pfad zum Installationsverzeichnis (Standard: { $arg1 })
 
 installer-accepted-for-unattended-invocations = für unbeaufsichtigte Aufrufe akzeptiert
 
@@ -44,11 +44,11 @@ installer-all-selected-components-installed-successfully = Alle ausgewählten Ko
 
 installer-an-empty-package-receipt-was-left-at = ein leerer Paketbeleg wurde unter { $arg1 } zurückgelassen{ "\u000a" }
 
-installer-an-existing-journal-installation-uses-the-low = eine vorhandene Journal-Installation nutzt den systemnahen Journal-Bootstrap; aktualisiere sie mit { $arg1 } { $arg2 }
+installer-an-existing-journal-installation-uses-the-low = eine vorhandene Journal-Installation nutzt den systemnahen Bootstrap des Journals. aktualisiere sie mit { $arg1 } { $arg2 }
 
 installer-and-nothing-was-changed-to-fix-then = { $arg1 } { $arg2 } und { $arg3 }. Nichts wurde geändert. Zum Beheben: { $arg4 }, führe dann das Installationsprogramm erneut aus.
 
-installer-another-platform-installation-holds-the-tree-lock = Eine andere Plattforminstallation hält die Baumsperre unter { $arg1 }
+installer-another-platform-installation-holds-the-tree-lock = Eine andere Plattforminstallation hält die Sperre für das Installationsverzeichnis unter { $arg1 }
 
 installer-appeared-during-installation-nothing-was-replaced = { $arg1 } erschien während der Installation; nichts wurde ersetzt
 
@@ -58,7 +58,7 @@ installer-arrays-are-not-permitted-in-journal-manifests = Arrays sind in Journal
 
 installer-available-mac-components-journal-app-solstone-app = Verfügbare Mac-Komponenten: Journal-App, solstone-App
 
-installer-bootstrap-contract-version-is-unsupported-requires-2 = Bootstrap-Vertragsversion { $arg1 } wird nicht unterstützt (erfordert >= 2)
+installer-bootstrap-contract-version-is-unsupported-requires-2 = Version { $arg1 } des Bootstrap-Vertrags wird nicht unterstützt (erforderlich: >= 2)
 
 installer-bootstrap-revision-is-unsupported-requires-2 = Bootstrap-Revision { $arg1 } wird nicht unterstützt (erfordert >= 2)
 
@@ -80,71 +80,71 @@ installer-component-is-claimed-by-both-tree-and = Komponente { $arg1 } wird sowo
 
 installer-component-is-not-installed-upgrade-installs-nothing = Komponente { $arg1 } ist nicht installiert; die Aktualisierung installiert nichts Neues
 
-installer-component-is-package-owned = Komponente { $arg1 } ist paketzugehörig
+installer-component-is-package-owned = Komponente { $arg1 } wird von der Paketverwaltung verwaltet
 
-installer-component-is-tree-owned = Komponente { $arg1 } ist baumzugehörig
+installer-component-is-tree-owned = Komponente { $arg1 } wird über die Installation im Verzeichnisbaum verwaltet
 
 installer-contains-unsupported-shell-or-path-syntax = { $arg1 } enthält nicht unterstützte Shell- oder Pfadsyntax
 
-installer-could-not-atomically-publish-current-pointer-for = Atomares Veröffentlichen des aktuellen Zeigers für { $arg1 } ist nicht gelungen
+installer-could-not-atomically-publish-current-pointer-for = Der Link auf die aktuelle Version von { $arg1 } konnte nicht atomar aktualisiert werden
 
-installer-could-not-atomically-publish-public-pointer-for = Atomares Veröffentlichen des öffentlichen Zeigers für { $arg1 } ist nicht gelungen
+installer-could-not-atomically-publish-public-pointer-for = Der öffentliche Link zum Programm { $arg1 } konnte nicht atomar gesetzt werden
 
 installer-could-not-atomically-publish-the-tree-install = Atomares Veröffentlichen des Installationsbelegs des Baums ist nicht gelungen
 
-installer-could-not-create-a-protected-staging-directory = Erstellen eines geschützten Bereitstellungsverzeichnisses in { $arg1 } ist nicht gelungen
+installer-could-not-create-a-protected-staging-directory = Das geschützte Verzeichnis für die Installationsvorbereitung konnte in { $arg1 } nicht angelegt werden
 
-installer-could-not-create-component-destination = Erstellen des Komponentenziels { $arg1 } ist nicht gelungen
+installer-could-not-create-component-destination = Das Zielverzeichnis für die Komponente konnte nicht angelegt werden: { $arg1 }
 
-installer-could-not-create-public-binary-directory-bin = Erstellen des öffentlichen Binärverzeichnisses { $arg1 }/bin ist nicht gelungen
+installer-could-not-create-public-binary-directory-bin = Das öffentliche Verzeichnis für ausführbare Dateien konnte nicht angelegt werden: { $arg1 }/bin
 
-installer-could-not-create-the-installer-workspace = Erstellen des Arbeitsbereichs des Installationsprogramms ist nicht gelungen
+installer-could-not-create-the-installer-workspace = Das Arbeitsverzeichnis des Installationsprogramms konnte nicht angelegt werden
 
-installer-could-not-create-tree-receipt-directory = Erstellen des Verzeichnisses des Baumbelegs { $arg1 } ist nicht gelungen
+installer-could-not-create-tree-receipt-directory = Das Belegverzeichnis für die Installation im Verzeichnisbaum konnte nicht angelegt werden: { $arg1 }
 
-installer-could-not-detach-the-verified-disk-image = Aushängen des überprüften { $arg1 }-Disk-Images ist nicht gelungen
+installer-could-not-detach-the-verified-disk-image = Das überprüfte Disk-Image für { $arg1 } konnte nicht ausgeworfen werden
 
 installer-could-not-discard-empty-tree-uninstall-receipt = Verwerfen des leeren Deinstallationsbelegs des Baums ist nicht gelungen
 
 installer-could-not-download-and-verify-minisign-check = Herunterladen und Überprüfen von { $arg1 } ist nicht gelungen. Prüfe deine Verbindung oder { $arg2 }, dann versuch es noch einmal.
 
-installer-could-not-extract-into-its-content-addressed = Entpacken von { $arg1 } in sein inhaltsadressiertes Ziel ist nicht gelungen
+installer-could-not-extract-into-its-content-addressed = Das Archiv { $arg1 } konnte nicht in das inhaltsadressierte Zielverzeichnis entpackt werden
 
-installer-could-not-extract-the-verified-archive = Entpacken des überprüften { $arg1 }-Archivs ist nicht gelungen.
+installer-could-not-extract-the-verified-archive = Das überprüfte Archiv für { $arg1 } konnte nicht entpackt werden.
 
-installer-could-not-install-in = Installieren von { $arg1 } in { $arg2 } ist nicht gelungen
+installer-could-not-install-in = { $arg1 } konnte nicht in { $arg2 } installiert werden
 
-installer-could-not-keep-a-copy-of-the = Behalten einer Kopie des Installationsbelegs vor der Übernahme des Journals ist nicht gelungen. Nichts wurde geändert.
+installer-could-not-keep-a-copy-of-the = Vor der Übernahme der Journal-Installation konnte keine Kopie des Installationsbelegs gesichert werden. Nichts wurde geändert.
 
-installer-could-not-make-executable = Ausführbar machen von { $arg1 } ist nicht gelungen
+installer-could-not-make-executable = { $arg1 } konnte nicht ausführbar gemacht werden
 
-installer-could-not-make-the-install-handler-executable = Ausführbar machen des { $arg1 }-Installations-Handlers ist nicht gelungen
+installer-could-not-make-the-install-handler-executable = Das Installationsskript für { $arg1 } konnte nicht ausführbar gemacht werden
 
-installer-could-not-make-the-uninstall-handler-executable = Ausführbar machen des { $arg1 }-Deinstallations-Handlers ist nicht gelungen
+installer-could-not-make-the-uninstall-handler-executable = Das Deinstallationsskript für { $arg1 } konnte nicht ausführbar gemacht werden
 
-installer-could-not-mount-the-downloaded-disk-image = Einhängen des heruntergeladenen { $arg1 }-Disk-Images ist nicht gelungen
+installer-could-not-mount-the-downloaded-disk-image = Das heruntergeladene Disk-Image für { $arg1 } konnte nicht eingebunden werden
 
-installer-could-not-prepare-a-mount-point-for = Vorbereiten eines Einhängepunkts für { $arg1 } ist nicht gelungen
+installer-could-not-prepare-a-mount-point-for = Für { $arg1 } konnte kein Einhängepunkt vorbereitet werden
 
-installer-could-not-prepare-installer-runtime = Vorbereiten der Laufzeitumgebung des Installationsprogramms ist nicht gelungen
+installer-could-not-prepare-installer-runtime = die Laufzeitumgebung des Installationsprogramms konnte nicht vorbereitet werden
 
-installer-could-not-preserve-package-receipt-section = Bewahren des Paketbelegabschnitts ist nicht gelungen
+installer-could-not-preserve-package-receipt-section = Der Abschnitt im Paketbeleg konnte nicht erhalten werden
 
-installer-could-not-preserve-package-receipt-section-for = Bewahren des Paketbelegabschnitts für { $arg1 } ist nicht gelungen
+installer-could-not-preserve-package-receipt-section-for = der Paketbelegabschnitt für { $arg1 } konnte nicht erhalten werden
 
-installer-could-not-preserve-package-receipt-section-for-2 = Bewahren des Paketbelegabschnitts für { $arg1 } ist nicht gelungen
+installer-could-not-preserve-package-receipt-section-for-2 = Der Paketbelegabschnitt für { $arg1 } konnte nicht erhalten werden
 
-installer-could-not-preserve-the-receipt-section = Bewahren des { $arg1 }-Belegabschnitts ist nicht gelungen
+installer-could-not-preserve-the-receipt-section = Der Belegabschnitt für { $arg1 } konnte nicht erhalten werden
 
-installer-could-not-preserve-the-unchanged-receipt-section = Bewahren des unveränderten { $arg1 }-Belegabschnitts ist nicht gelungen
+installer-could-not-preserve-the-unchanged-receipt-section = Der unveränderte Belegabschnitt für { $arg1 } konnte nicht erhalten werden
 
-installer-could-not-protect-the-installer-workspace = Schützen des Arbeitsbereichs des Installationsprogramms ist nicht gelungen
+installer-could-not-protect-the-installer-workspace = Das Arbeitsverzeichnis des Installationsprogramms konnte nicht geschützt werden
 
 installer-could-not-publish-package-receipt = Veröffentlichen des Paketbelegs ist nicht gelungen
 
 installer-could-not-publish-package-uninstall-receipt = Veröffentlichen des Deinstallationsbelegs des Pakets ist nicht gelungen
 
-installer-could-not-publish-refreshed-package-receipt = Veröffentlichen des aufgefrischten Paketbelegs ist nicht gelungen
+installer-could-not-publish-refreshed-package-receipt = der aktualisierte Paketbeleg konnte nicht veröffentlicht werden
 
 installer-could-not-publish-the-package-receipt-header = Veröffentlichen des Kopfes des Paketbelegs ist nicht gelungen
 
@@ -152,11 +152,11 @@ installer-could-not-publish-the-tree-receipt-header = Veröffentlichen des Kopfe
 
 installer-could-not-publish-tree-uninstall-receipt = Veröffentlichen des Deinstallationsbelegs des Baums ist nicht gelungen
 
-installer-could-not-query-package = Abfragen des Pakets { $arg1 } ist nicht gelungen
+installer-could-not-query-package = Paket { $arg1 } konnte nicht abgefragt werden
 
-installer-could-not-query-package-identity-for = Abfragen der Paketidentität für { $arg1 } ist nicht gelungen
+installer-could-not-query-package-identity-for = Die Paketkennung für { $arg1 } konnte nicht abgefragt werden
 
-installer-could-not-read = Lesen von { $arg1 } ist nicht gelungen
+installer-could-not-read = { $arg1 } konnte nicht gelesen werden
 
 installer-could-not-read-package-identity-for = Lesen der Paketidentität für { $arg1 } ist nicht gelungen
 
@@ -164,11 +164,11 @@ installer-could-not-read-package-receipt = Lesen des Paketbelegs ist nicht gelun
 
 installer-could-not-read-the-files-the-package = Lesen der Dateien, die das Paket { $arg1 } installiert hat, ist nicht gelungen.
 
-installer-could-not-record-absent-pointer = Vermerken des fehlenden Zeigers { $arg1 } ist nicht gelungen
+installer-could-not-record-absent-pointer = Es konnte nicht vermerkt werden, dass der Link { $arg1 } fehlt
 
 installer-could-not-record-existing-path = Vermerken des vorhandenen Pfads { $arg1 } ist nicht gelungen
 
-installer-could-not-record-existing-pointer = Vermerken des vorhandenen Zeigers { $arg1 } ist nicht gelungen
+installer-could-not-record-existing-pointer = Der vorhandene Link { $arg1 } konnte nicht vermerkt werden
 
 installer-could-not-record-path-state = Vermerken des { $arg1 }-Zustands ist nicht gelungen
 
@@ -176,19 +176,19 @@ installer-could-not-record-the-pending-journal-install = Vermerken der ausstehen
 
 installer-could-not-remove-completed-tree-receipt = Entfernen des abgeschlossenen Baumbelegs ist nicht gelungen
 
-installer-could-not-remove-incomplete-payload-at = { $arg1 }; Entfernen der unvollständigen Nutzdaten unter { $arg2 } ist nicht gelungen
+installer-could-not-remove-incomplete-payload-at = { $arg1 }. Die unvollständigen Installationsdateien unter { $arg2 } konnten nicht entfernt werden
 
-installer-could-not-remove-journal-ownership-pointers = Entfernen der Zeiger der Journal-Zugehörigkeit ist nicht gelungen
+installer-could-not-remove-journal-ownership-pointers = Die Verweise zur Zuordnung der Journal-Installation konnten nicht entfernt werden
 
-installer-could-not-remove-journal-payload-versions = Entfernen der Journal-Nutzdatenversionen ist nicht gelungen
+installer-could-not-remove-journal-payload-versions = Die installierten Versionen der Journal-Software konnten nicht entfernt werden
 
 installer-could-not-remove-package = Entfernen des Pakets { $arg1 } ist nicht gelungen
 
-installer-could-not-remove-the-current-pointer = Entfernen des aktuellen Zeigers von { $arg1 } ist nicht gelungen
+installer-could-not-remove-the-current-pointer = Der Link auf die aktuelle Version von { $arg1 } konnte nicht entfernt werden
 
-installer-could-not-remove-the-journal-s-path = Entfernen der { $arg1 }-Zeilen des Journals aus deinen Shell-Startdateien ist nicht gelungen
+installer-could-not-remove-the-journal-s-path = Die { $arg1 }-Zeilen des Journals konnten nicht aus deinen Shell-Startdateien entfernt werden
 
-installer-could-not-remove-the-payload = Entfernen der { $arg1 }-Nutzdaten ist nicht gelungen
+installer-could-not-remove-the-payload = Die Installationsdateien von { $arg1 } konnten nicht entfernt werden
 
 installer-could-not-remove-the-public-pointer = Entfernen des öffentlichen Zeigers von { $arg1 } ist nicht gelungen
 
@@ -208,7 +208,7 @@ installer-could-not-stage-package-component-receipt = Bereitstellen des Paketkom
 
 installer-could-not-stage-package-receipt = Bereitstellen des Paketbelegs ist nicht gelungen
 
-installer-could-not-stage-package-receipt-read = Bereitstellen des Lesevorgangs des Paketbelegs ist nicht gelungen
+installer-could-not-stage-package-receipt-read = Die temporäre Datei zum Einlesen des Paketbelegs konnte nicht vorbereitet werden
 
 installer-could-not-stage-pointer-rollback-state = Bereitstellen des Zustands für das Zurücksetzen des Zeigers ist nicht gelungen
 
@@ -216,9 +216,9 @@ installer-could-not-stage-public-pointer-for = Bereitstellen des öffentlichen Z
 
 installer-could-not-stage-refreshed-package-receipt = Bereitstellen des aufgefrischten Paketbelegs ist nicht gelungen
 
-installer-could-not-stage-service-rollback-for = Bereitstellen des Dienst-Zurücksetzens für { $arg1 } ist nicht gelungen
+installer-could-not-stage-service-rollback-for = die Wiederherstellung des Dienstes für { $arg1 } konnte nicht vorbereitet werden
 
-installer-could-not-stage-service-rollback-state = Bereitstellen des Zustands für das Zurücksetzen des Dienstes ist nicht gelungen
+installer-could-not-stage-service-rollback-state = der Zustand für die Wiederherstellung des Dienstes konnte nicht vorbereitet werden
 
 installer-could-not-stage-the-package-receipt-header = Bereitstellen des Kopfes des Paketbelegs ist nicht gelungen
 
@@ -232,7 +232,7 @@ installer-could-not-stage-the-tree-receipt-header = Bereitstellen des Kopfes des
 
 installer-could-not-stage-tree-uninstall-receipt = Bereitstellen des Deinstallationsbelegs des Baums ist nicht gelungen
 
-installer-could-not-verify-the-installed-files-against = Überprüfen der installierten { $arg1 }-Dateien gegen das signierte Release ist nicht gelungen. Installiere ein neueres Release.
+installer-could-not-verify-the-installed-files-against = Die installierten Dateien von { $arg1 } konnten nicht anhand des signierten Releases überprüft werden. Installiere ein neueres Release.
 
 installer-could-not-write-installer-runtime = Schreiben der Laufzeitumgebung des Installationsprogramms ist nicht gelungen
 
@@ -242,59 +242,59 @@ installer-curl-is-required-to-install-the-mac = { $arg1 } ist erforderlich, um d
 
 installer-current-path-for-exists-but-is-not = Der aktuelle Pfad für { $arg1 } existiert, ist aber kein plattformverwalteter Symlink
 
-installer-current-pointer-for-does-not-match-its = Der aktuelle Zeiger für { $arg1 } stimmt nicht mit seinem Beleg überein
+installer-current-pointer-for-does-not-match-its = Der Link auf die aktuelle Version von { $arg1 } stimmt nicht mit dem Installationsbeleg überein
 
 installer-default-or = { $arg1 } (Standard), { $arg2 } oder { $arg3 }
 
 installer-default-or-keep-existing-ownership = { $arg1 } (Standard), { $arg2 }, { $arg3 } oder { $arg4 }; vorhandene Zugehörigkeit behalten
 
-installer-desktop-artifact-bytes-must-be-an-integer = Bytes des Schreibtischartefakts müssen eine Ganzzahl sein
+installer-desktop-artifact-bytes-must-be-an-integer = die Bytezahl des Desktop-App-Artefakts muss eine Ganzzahl sein
 
-installer-desktop-artifact-digest-is-invalid = Digest des Schreibtischartefakts ist ungültig
+installer-desktop-artifact-digest-is-invalid = Der Digest des Desktop-App-Artefakts ist ungültig
 
-installer-desktop-artifact-field-must-be-a-string = { "Schreibtischartefaktfeld muss eine Zeichenkette sein: " }
+installer-desktop-artifact-field-must-be-a-string = { "Feld des Desktop-App-Artefakts muss eine Zeichenkette sein: " }
 
-installer-desktop-artifact-member-is-missing = Dem Bestandteil des Schreibtischartefakts fehlt { $arg1 }
+installer-desktop-artifact-member-is-missing = Im Eintrag zum Desktop-App-Artefakt fehlt { $arg1 }
 
-installer-desktop-artifact-member-must-be-an-object = Bestandteil des Schreibtischartefakts muss ein Objekt sein
+installer-desktop-artifact-member-must-be-an-object = ein Eintrag zum Desktop-App-Artefakt muss ein Objekt sein
 
-installer-desktop-artifacts-array-is-invalid = Array der Artefakte des Schreibtischs ist ungültig
+installer-desktop-artifacts-array-is-invalid = Das Array der Artefakte der Desktop-App ist ungültig
 
-installer-desktop-artifacts-must-be-an-array = Artefakte des Schreibtischs müssen ein Array sein
+installer-desktop-artifacts-must-be-an-array = die Artefakte der Desktop-App müssen ein Array bilden
 
-installer-desktop-cargo-lock-digest-is-invalid = Digest der Cargo.lock des Schreibtischs ist ungültig
+installer-desktop-cargo-lock-digest-is-invalid = Der Digest der Cargo.lock-Datei der Desktop-App ist ungültig
 
-installer-desktop-native-artifact-does-not-match-the = Natives Artefakt des Schreibtischs stimmt nicht mit dem ausgewählten Plattformeintrag überein
+installer-desktop-native-artifact-does-not-match-the = Das native Artefakt der Desktop-App stimmt nicht mit dem ausgewählten Plattformeintrag überein
 
-installer-desktop-native-identity-does-not-match-the = Native Identität des Schreibtischs stimmt nicht mit dem ausgewählten Plattformeintrag überein
+installer-desktop-native-identity-does-not-match-the = Die native Kennung der Desktop-App stimmt nicht mit dem ausgewählten Plattformeintrag überein
 
-installer-desktop-native-manifest = natives Manifest des Schreibtischs
+installer-desktop-native-manifest = natives Manifest der Desktop-App
 
-installer-desktop-native-manifest-contains-duplicate-selected-artifacts = Natives Manifest des Schreibtischs enthält doppelte ausgewählte Artefakte
+installer-desktop-native-manifest-contains-duplicate-selected-artifacts = Das native Manifest der Desktop-App enthält doppelte Einträge für ausgewählte Artefakte
 
-installer-desktop-native-manifest-is-invalid = Natives Manifest des Schreibtischs ist ungültig ({ $arg1 })
+installer-desktop-native-manifest-is-invalid = Das native Manifest der Desktop-App ist ungültig ({ $arg1 })
 
-installer-desktop-native-manifest-is-missing = Dem nativen Manifest des Schreibtischs fehlt { $arg1 }
+installer-desktop-native-manifest-is-missing = Im nativen Manifest der Desktop-App fehlt { $arg1 }
 
-installer-desktop-native-manifest-is-missing-the-selected = Dem nativen Manifest des Schreibtischs fehlt das ausgewählte Artefakt
+installer-desktop-native-manifest-is-missing-the-selected = Im nativen Manifest der Desktop-App fehlt das ausgewählte Artefakt
 
-installer-desktop-native-manifest-schema-version-is-unsupported = Natives Manifest des Schreibtischs { $arg1 } wird nicht unterstützt
+installer-desktop-native-manifest-schema-version-is-unsupported = Das native Manifest der Desktop-App wird für { $arg1 } nicht unterstützt
 
-installer-desktop-native-signature = native Signatur des Schreibtischs
+installer-desktop-native-signature = native Signatur der Desktop-App
 
-installer-desktop-schema-version-must-be-an-integer = Schreibtisch { $arg1 } muss eine Ganzzahl sein
+installer-desktop-schema-version-must-be-an-integer = { $arg1 } der Desktop-App muss eine Ganzzahl sein
 
-installer-desktop-security-field-must-be-a-string = { "Schreibtischsicherheitsfeld muss eine Zeichenkette sein: " }
+installer-desktop-security-field-must-be-a-string = { "Sicherheitsfeld der Desktop-App muss eine Zeichenkette sein: " }
 
-installer-desktop-selected-filename-does-not-match-its = Ausgewählter Dateiname des Schreibtischs stimmt nicht mit seiner Erzeugerroute überein
+installer-desktop-selected-filename-does-not-match-its = Der ausgewählte Dateiname für die Desktop-App passt nicht zur Route des Erstellers
 
-installer-desktop-selected-route-is-invalid = Ausgewählte Route des Schreibtischs ist ungültig
+installer-desktop-selected-route-is-invalid = Die für die Desktop-App ausgewählte Route ist ungültig
 
-installer-desktop-solstone-desktop-role-desktop-version = { "  - Schreibtisch: solstone-Schreibtisch (Rolle: Schreibtisch, Version: " }{ $arg1 }{ ")\u000a" }
+installer-desktop-solstone-desktop-role-desktop-version = { "  - desktop: solstone-Desktop-App (Rolle: desktop, Version: " }{ $arg1 }{ ")\u000a" }
 
-installer-desktop-source-commit-is-invalid = Commit der Quelle des Schreibtischs ist ungültig
+installer-desktop-source-commit-is-invalid = Der Quell-Commit der Desktop-App ist ungültig
 
-installer-desktop-source-dirty-must-be-boolean = Schreibtisch { $arg1 } muss boolesch sein
+installer-desktop-source-dirty-must-be-boolean = { $arg1 } der Desktop-App muss ein boolescher Wert sein
 
 installer-disk-image = { $arg1 }-Disk-Image
 
@@ -318,21 +318,21 @@ installer-empty-checksum-file = leere Prüfsummendatei
 
 installer-enable-and-run = aktiviere { $arg1 } ({ $arg2 }) und führe { $arg3 } aus
 
-installer-escaped-desktop-security-field = { "maskiertes Schreibtischsicherheitsfeld muss eine Zeichenkette sein: " }
+installer-escaped-desktop-security-field = { "Sicherheitsfeld der Desktop-App mit Escape-Sequenz: " }
 
 installer-escaped-native-manifest-key = maskierter Schlüssel des nativen Manifests
 
-installer-escaped-tmux-security-field = { "maskiertes tmux-Sicherheitsfeld muss eine Zeichenkette sein: " }
+installer-escaped-tmux-security-field = { "tmux-Sicherheitsfeld mit Escape-Sequenz: " }
 
 installer-examples-after-saving-as = Beispiele (nach dem Speichern von { $arg1 } als { $arg2 }):
 
 installer-executable-for-does-not-match-its-receipt = Programmdatei für { $arg1 } stimmt nicht mit ihrem Beleg überein
 
-installer-executable-for-is-not-owned = Programmdatei für { $arg1 } ist nicht zugehörig
+installer-executable-for-is-not-owned = Die Programmdatei für { $arg1 } ist keiner Installation zugeordnet
 
-installer-executable-not-found-in-unpacked-tree = Programmdatei { $arg1 } im entpackten Baum nicht gefunden
+installer-executable-not-found-in-unpacked-tree = Programmdatei { $arg1 } im entpackten Verzeichnisbaum nicht gefunden
 
-installer-expected-an-application-bundle-at = Ein App-Bundle wurde unter { $arg1 } erwartet
+installer-expected-an-application-bundle-at = Unter { $arg1 } wurde ein App-Bundle erwartet
 
 installer-expected-colon = Doppelpunkt erwartet
 
@@ -346,11 +346,11 @@ installer-extra-data-at-end-of-json = zusätzliche Daten am Ende von { $arg1 }
 
 installer-failed-to-download = Herunterladen von { $arg1 } ist nicht gelungen
 
-installer-fake-package-root-is-required-for-journal = Eine Schein-Paketwurzel ist für journal setup erforderlich
+installer-fake-package-root-is-required-for-journal = Für die Einrichtung des Journals ist ein simuliertes Paket-Stammverzeichnis erforderlich
 
 installer-file-digest-must-be-a-string = Datei-Digest muss eine Zeichenkette sein
 
-installer-files-must-be-an-object = Dateien müssen ein Objekt sein
+installer-files-must-be-an-object = das Feld files muss ein Objekt sein
 
 installer-finish-setup = Ersteinrichtung abschließen: { $arg1 } { $arg2 }
 
@@ -364,7 +364,7 @@ installer-from-the-package-is-missing-or-is = { $arg1 } aus dem Paket { $arg2 } 
 
 installer-helper-failed-to-install-package = Das Hilfsprogramm konnte das Paket { $arg1 } nicht installieren
 
-installer-http-scheme-is-only-permitted-for-loopback = { $arg1 }-Schema ist nur für Loopback-Hosts zulässig: { $arg2 }
+installer-http-scheme-is-only-permitted-for-loopback = Das URL-Schema { $arg1 } ist nur für Loopback-Hosts zulässig: { $arg2 }
 
 installer-http-status-from = { $arg1 }-Status { $arg2 } von { $arg3 }
 
@@ -382,9 +382,9 @@ installer-install-from = { $arg1 } aus { $arg2 } installieren
 
 installer-install-from-your-distribution-s-packages = { $arg1 } aus den Paketen deiner Distribution installieren
 
-installer-install-handler-failed-for = Installations-Handler für { $arg1 } ist nicht gelungen
+installer-install-handler-failed-for = Das Installationsskript für { $arg1 } ist fehlgeschlagen
 
-installer-install-handler-is-missing-for = Installations-Handler für { $arg1 } fehlt
+installer-install-handler-is-missing-for = Das Installationsskript für { $arg1 } fehlt
 
 installer-install-receipt-for-has-the-wrong-role = Installationsbeleg für { $arg1 } hat die falsche Rolle
 
@@ -418,13 +418,13 @@ installer-installed-package-has-unexpected-architecture = Installiertes Paket { 
 
 installer-installed-package-identity-did-not-match-candidate = Identität des installierten Pakets stimmte nicht mit dem Kandidaten { $arg1 } überein
 
-installer-installed-package-version-is-newer-than-candidate = Installiertes Paket { $arg1 } Version { $arg2 } ist neuer als Kandidat { $arg3 }
+installer-installed-package-version-is-newer-than-candidate = Die installierte Version { $arg2 } des Pakets { $arg1 } ist neuer als die vorgesehene Version { $arg3 }
 
-installer-installed-state-for-has-no-platform-receipt = Installationszustand für { $arg1 } hat keinen Plattformbeleg; installierte Dateien bewahren; Plattformzugehörigkeit lässt sich nicht feststellen
+installer-installed-state-for-has-no-platform-receipt = für die Installation von { $arg1 } fehlt der Plattformbeleg. bewahre die installierten Dateien auf. ob die Plattform sie verwaltet, lässt sich nicht feststellen
 
 installer-installer-field-must-be-a-string = { "Feld des Installationsprogramms muss eine Zeichenkette sein: " }
 
-installer-installer-must-be-an-object = Installationsprogramm muss ein Objekt sein
+installer-installer-must-be-an-object = das Feld installer muss ein Objekt sein
 
 installer-installer-revision-must-be-an-integer = Revision des Installationsprogramms muss eine Ganzzahl sein
 
@@ -436,7 +436,7 @@ installer-invalid-component-selection = Ungültige Komponentenauswahl '{ $arg1 }
 
 installer-invalid-component-selection-to-skip-the-menu = Ungültige Komponentenauswahl '{ $arg1 }' (um das Menü zu überspringen, ausführen: { $arg2 }; Möglichkeiten: { $arg3 })
 
-installer-invalid-installer-origin = Ungültiger Ursprung des Installationsprogramms: { $arg1 }
+installer-invalid-installer-origin = Ungültige Download-Quelle für das Installationsprogramm: { $arg1 }
 
 installer-invalid-loopback-origin = Ungültiger Loopback-Ursprung: { $arg1 }
 
@@ -444,7 +444,7 @@ installer-invalid-platform-version = Ungültige Plattformversion: { $arg1 }
 
 installer-invalid-release-lane = Ungültige Release-Lane: { $arg1 }
 
-installer-is-already-installed-updates-stay-inside-the = { $arg1 } ist bereits installiert; Aktualisierungen bleiben in der App.
+installer-is-already-installed-updates-stay-inside-the = { $arg1 } ist bereits installiert. Aktualisierungen laufen über die App selbst.
 
 installer-is-not-an-available-applications-directory = { $arg1 } ist kein verfügbares Anwendungsverzeichnis
 
@@ -460,9 +460,9 @@ installer-it-is-needed-to-unpack-each-download = es ist erforderlich, um jeden D
 
 installer-it-was-not-installed-from = es wurde nicht aus { $arg1 } installiert
 
-installer-its-current-pointer-is-unreadable = der zugehörige aktuelle Zeiger ist nicht lesbar
+installer-its-current-pointer-is-unreadable = der Link auf die aktuelle Version lässt sich nicht lesen
 
-installer-its-current-pointer-leaves-its-own-tree = der zugehörige aktuelle Zeiger verlässt den eigenen Baum
+installer-its-current-pointer-leaves-its-own-tree = der Link auf die aktuelle Version zeigt aus dem zugehörigen Verzeichnisbaum hinaus
 
 installer-its-install-receipt-does-not-record-signature = der zugehörige Installationsbeleg verzeichnet keine Signaturprüfung
 
@@ -486,7 +486,7 @@ installer-its-journal-command-does-not-report-the = der zugehörige journal-Befe
 
 installer-its-journal-command-is-missing = der zugehörige journal-Befehl fehlt
 
-installer-its-version-directory-or-current-pointer-is = das zugehörige Versionsverzeichnis oder der zugehörige aktuelle Zeiger fehlt
+installer-its-version-directory-or-current-pointer-is = das Versionsverzeichnis oder der Link auf die aktuelle Version fehlt
 
 installer-journal-checksum-sidecar = journal-Prüfsummen-Sidecar
 
@@ -504,9 +504,9 @@ installer-journal-current-pointer-is-not-owned = aktueller journal-Zeiger ist ni
 
 installer-journal-current-pointer-is-unreadable = aktueller journal-Zeiger ist nicht lesbar
 
-installer-journal-current-pointer-leaves-its-owned-tree = aktueller journal-Zeiger verlässt den zugehörigen Baum
+installer-journal-current-pointer-leaves-its-owned-tree = der Link auf die aktuelle Journal-Version zeigt aus dem zugehörigen Verzeichnisbaum hinaus
 
-installer-journal-current-target-is-missing = aktuelles journal-Ziel fehlt
+installer-journal-current-target-is-missing = das Ziel des Links auf die aktuelle Journal-Version fehlt
 
 installer-journal-install-receipt-does-not-match-installed = journal-Installationsbeleg stimmt nicht mit dem Installationszustand überein
 
@@ -520,21 +520,21 @@ installer-journal-manifest-values-must-be-strings = { "journal-Manifestwerte mü
 
 installer-journal-minimum-bootstrap-revision-is-invalid = journal-Mindest-Bootstrap-Revision ist ungültig
 
-installer-journal-native-file-map-does-not-match = journal-Native-Dateizuordnung stimmt nicht mit dem ausgewählten Plattformeintrag überein
+installer-journal-native-file-map-does-not-match = Die native Dateizuordnung des Journals stimmt nicht mit dem ausgewählten Plattformeintrag überein
 
-installer-journal-native-identity-does-not-match-the = journal-Native-Identität stimmt nicht mit dem ausgewählten Plattformeintrag überein
+installer-journal-native-identity-does-not-match-the = Die native Kennung des Journals stimmt nicht mit dem ausgewählten Plattformeintrag überein
 
-installer-journal-native-manifest = journal-Native-Manifest
+installer-journal-native-manifest = natives Manifest des Journals
 
-installer-journal-native-manifest-is-invalid = journal-Native-Manifest ist ungültig ({ $arg1 })
+installer-journal-native-manifest-is-invalid = Das native Manifest des Journals ist ungültig ({ $arg1 })
 
-installer-journal-native-manifest-is-missing = Dem journal-Native-Manifest fehlt { $arg1 }
+installer-journal-native-manifest-is-missing = Im nativen Manifest des Journals fehlt { $arg1 }
 
-installer-journal-native-manifest-is-missing-required-file = Dem journal-Native-Manifest fehlt die erforderliche Datei { $arg1 }
+installer-journal-native-manifest-is-missing-required-file = Im nativen Manifest des Journals fehlt die erforderliche Datei { $arg1 }
 
-installer-journal-native-signature = journal-Native-Signatur
+installer-journal-native-signature = native Signatur des Journals
 
-installer-journal-payload-contains-an-unsupported-symbolic-link = journal-Nutzdaten enthalten einen nicht unterstützten symbolischen Link
+installer-journal-payload-contains-an-unsupported-symbolic-link = die Installationsdateien des Journals enthalten einen nicht unterstützten symbolischen Link
 
 installer-journal-release-commit-is-invalid = journal-Release-Commit ist ungültig
 
@@ -556,15 +556,15 @@ installer-journal-setup-did-not-finish-see-its = journal-Ersteinrichtung wurde n
 
 installer-journal-solstone-journal-role-journal-cli-version = { "  - journal: solstone-Journal (Rolle: journal/cli, Version: " }{ $arg1 }{ ")\u000a" }
 
-installer-journal-viewer-dependencies = dein Journal wird sich in deinem Browser öffnen. um die Schreibtischbibliotheken für sein eigenes Fenster zu installieren, führe { $arg1 } aus.
+installer-journal-viewer-dependencies = dein Journal öffnet sich im Browser. um die Desktop-Bibliotheken für sein eigenes Fenster zu installieren, führe { $arg1 } aus.
 
-installer-journal-viewer-system-package = dein Journal wird sich in deinem Browser öffnen. um das Journalfenster auf diesem Computer zu nutzen, installiere das Systempaket für den solstone-Schreibtisch mit seinem AppArmor-Profil.
+installer-journal-viewer-system-package = dein Journal öffnet sich im Browser. um das Journalfenster auf diesem Computer zu nutzen, installiere das Systempaket der solstone-Desktop-App mit seinem AppArmor-Profil.
 
 installer-latest-platform-version-is-invalid = Neueste Plattformversion ist ungültig
 
-installer-latest-version-response-is-malformed = Antwort zur neuesten Version ist fehlerhaft
+installer-latest-version-response-is-malformed = Die Antwort mit der neuesten Version hat ein ungültiges Format
 
-installer-leave-service-setup-start-to-you = Dienst-Einrichtung/Start dir überlassen
+installer-leave-service-setup-start-to-you = Einrichtung und Start des Dienstes dir überlassen
 
 installer-leave-shell-configuration-to-you = Shell-{ $arg1 }-Konfiguration dir überlassen
 
@@ -578,7 +578,7 @@ installer-macos-did-not-accept-the = macOS hat { $arg1 } { $arg2 } nicht akzepti
 
 installer-macos-did-not-accept-the-downloaded-disk = macOS hat das heruntergeladene { $arg1 }-Disk-Image nicht akzeptiert
 
-installer-macos-requires-apple-silicon-and-macos-15 = macOS erfordert Apple Silicon und macOS 15 oder neuer. Es installiert signiert,
+installer-macos-requires-apple-silicon-and-macos-15 = macOS erfordert Apple Silicon und macOS 15 oder neuer. Das Programm installiert signierte und
 
 installer-macos-version-could-not-be-determined = macOS-Version konnte nicht ermittelt werden
 
@@ -586,17 +586,17 @@ installer-macos-version-is-not-supported = macOS-Version { $arg1 } wird nicht un
 
 installer-manifest-catalogue-coordinate-does-not-match-the = Katalogkoordinate des Manifests stimmt nicht mit der angeforderten Koordinate überein
 
-installer-manifest-catalogue-revision-exceeds-maximum-digits = Manifest { $arg1 } überschreitet die maximale Ziffernzahl
+installer-manifest-catalogue-revision-exceeds-maximum-digits = { $arg1 } im Manifest hat zu viele Stellen
 
-installer-manifest-catalogue-revision-is-invalid = Manifest { $arg1 } ist ungültig
+installer-manifest-catalogue-revision-is-invalid = { $arg1 } im Manifest ist ungültig
 
 installer-manifest-contains-duplicate-keys = Manifest enthält doppelte Schlüssel ({ $arg1 })
 
 installer-manifest-is-missing-required-field = Dem Manifest fehlt das erforderliche Feld { $arg1 }
 
-installer-manifest-lane-does-not-match-the-requested = Manifest-Lane stimmt nicht mit der angeforderten Lane überein
+installer-manifest-lane-does-not-match-the-requested = Der Release-Kanal im Manifest stimmt nicht mit dem angeforderten Kanal überein
 
-installer-manifest-lane-is-invalid = Manifest-Lane ist ungültig
+installer-manifest-lane-is-invalid = Der Release-Kanal im Manifest ist ungültig
 
 installer-manifest-minimum-installer-revision-is-invalid = Mindestrevision des Installationsprogramms im Manifest ist ungültig
 
@@ -612,9 +612,9 @@ installer-manifest-protocol-version-must-be-1 = die Protokollversion des Manifes
 
 installer-manifest-rejected-by-rfc-8785-schema-whitelist = Manifest vom Parser der Schema-Positivliste nach RFC 8785 abgelehnt ({ $arg1 })
 
-installer-manifest-requires-minimum-installer-revision-current-installer = Manifest erfordert Mindestrevision { $arg1 } des Installationsprogramms (aktuelles Installationsprogramm ist Revision { $arg2 })
+installer-manifest-requires-minimum-installer-revision-current-installer = Das Manifest erfordert mindestens Revision { $arg1 } des Installationsprogramms. aktuell ist Revision { $arg2 } in Gebrauch.
 
-installer-minisign-became-unavailable-during-verification-run-the = { $arg1 } wurde während der Prüfung nicht mehr verfügbar. Führe das Installationsprogramm erneut aus.
+installer-minisign-became-unavailable-during-verification-run-the = { $arg1 } war während der Prüfung plötzlich nicht mehr verfügbar. Führe das Installationsprogramm erneut aus.
 
 installer-missing-release-field = { "fehlendes Release-Feld: " }
 
@@ -624,17 +624,17 @@ installer-multi-hop-redirect-or-non-200-code = Mehrstufige Weiterleitung oder Ni
 
 installer-native-artifact-member-must-be-an-object = Element eines nativen Artefakts muss ein Objekt sein
 
-installer-native-authority-verifier-id-does-not-match = Native Autorität { $arg1 } '{ $arg2 }' stimmt nicht mit dem erwarteten Pin '{ $arg3 }:{ $arg4 }' für die Komponente Schreibtisch überein
+installer-native-authority-verifier-id-does-not-match = Die Kennung { $arg1 } der nativen Prüfinstanz, '{ $arg2 }', stimmt nicht mit dem erwarteten Pin '{ $arg3 }:{ $arg4 }' für die Komponente desktop überein
 
-installer-native-authority-verifier-id-does-not-match-2 = Native Autorität { $arg1 } '{ $arg2 }' stimmt nicht mit dem erwarteten Pin '{ $arg3 }' für die Komponente { $arg4 } überein
+installer-native-authority-verifier-id-does-not-match-2 = Die Kennung { $arg1 } der nativen Prüfinstanz, '{ $arg2 }', stimmt nicht mit dem erwarteten Pin '{ $arg3 }' für die Komponente { $arg4 } überein
 
 installer-needs-a-value = { $arg1 } braucht einen Wert
 
 installer-needs-a-value-see = { $arg1 } braucht einen Wert; siehe { $arg2 }
 
-installer-needs-an-absolute-directory = { $arg1 } braucht ein absolutes Verzeichnis
+installer-needs-an-absolute-directory = { $arg1 } braucht einen absoluten Verzeichnispfad
 
-installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } braucht { $arg3 }, wurde aber nicht gefunden. Es wurde nichts geändert. Zum Beheben: lass { $arg4 } aus, und das Installationsprogramm nutzt seine Standard-Baumroute.
+installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } setzt { $arg3 } voraus. Das Programm fehlt. Es wurde nichts geändert. Lass { $arg4 } weg, damit das Installationsprogramm standardmäßig im Verzeichnisbaum installiert.
 
 installer-never-open-the-component-menu-select-components = das Komponentenmenü nie öffnen; Komponenten ausdrücklich auswählen
 
