@@ -240,7 +240,7 @@ installer-cryptographic-verification-failed-for = { $arg1 } ကို စာဝ�
 
 installer-curl-is-required-to-install-the-mac = mac အက်ပ်များ ထည့်သွင်းရန် { $arg1 } လိုသည်။
 
-installer-current-path-for-exists-but-is-not = { $arg1 } အတွက် လက်ရှိလမ်းကြောင်း ရှိသော်လည်း ပလက်ဖောင်းက စီမံထားသည့် symlink မဟုတ်ပါ။
+installer-current-path-for-exists-but-is-not = { $arg1 } အတွက် လက်ရှိလမ်းကြောင်း ရှိသော်လည်း ပလက်ဖောင်းက စီမံထားသည့် သင်္ကေတလင့်ခ် မဟုတ်ပါ။
 
 installer-current-pointer-for-does-not-match-its = { $arg1 } အတွက် လက်ရှိနေရာညွှန်းက ၎င်း၏ ထည့်သွင်းမှုမှတ်တမ်းနှင့် မကိုက်ညီပါ။
 
@@ -248,35 +248,35 @@ installer-default-or = { $arg1 } (မူလတန်ဖိုး)၊ { $arg2 } �
 
 installer-default-or-keep-existing-ownership = { $arg1 } (မူလတန်ဖိုး)၊ { $arg2 }၊ { $arg3 } သို့မဟုတ် { $arg4 }။ ရှိပြီးသား ပိုင်ဆိုင်မှုကို ဆက်ထားသည်။
 
-installer-desktop-artifact-bytes-must-be-an-integer = ဒက်စတော့ ထုတ်ကုန်ဖိုင်၏ ဘိုက်အရေအတွက်သည် ကိန်းပြည့် ဖြစ်ရမည်။
+installer-desktop-artifact-bytes-must-be-an-integer = ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ ဘိုက်အရေအတွက်သည် ကိန်းပြည့် ဖြစ်ရမည်။
 
-installer-desktop-artifact-digest-is-invalid = ဒက်စတော့ ထုတ်ကုန်ဖိုင်၏ digest မမှန်ပါ။
+installer-desktop-artifact-digest-is-invalid = ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ digest မမှန်ပါ။
 
-installer-desktop-artifact-field-must-be-a-string = { "ဒက်စတော့ ထုတ်ကုန်ဖိုင်၏ အကွက်သည် စာသား ဖြစ်ရမည်: " }
+installer-desktop-artifact-field-must-be-a-string = { "ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ အကွက်သည် စာသား ဖြစ်ရမည်: " }
 
-installer-desktop-artifact-member-is-missing = ဒက်စတော့ ထုတ်ကုန်ဖိုင်၏ အဖွဲ့ဝင်တွင် { $arg1 } မပါပါ။
+installer-desktop-artifact-member-is-missing = ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ အဖွဲ့ဝင်တွင် { $arg1 } မပါပါ။
 
-installer-desktop-artifact-member-must-be-an-object = ဒက်စတော့ ထုတ်ကုန်ဖိုင်၏ အဖွဲ့ဝင်သည် object ဖြစ်ရမည်။
+installer-desktop-artifact-member-must-be-an-object = ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ အဖွဲ့ဝင်သည် object ဖြစ်ရမည်။
 
-installer-desktop-artifacts-array-is-invalid = ဒက်စတော့ ထုတ်ကုန်ဖိုင်များ၏ array မမှန်ပါ။
+installer-desktop-artifacts-array-is-invalid = ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်များ၏ array မမှန်ပါ။
 
-installer-desktop-artifacts-must-be-an-array = ဒက်စတော့ ထုတ်ကုန်ဖိုင်များသည် array ဖြစ်ရမည်။
+installer-desktop-artifacts-must-be-an-array = ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်များသည် array ဖြစ်ရမည်။
 
 installer-desktop-cargo-lock-digest-is-invalid = ဒက်စတော့ Cargo.lock ဖိုင်ထဲက digest မမှန်ပါ။
 
-installer-desktop-native-artifact-does-not-match-the = ဒက်စတော့ native ထုတ်ကုန်ဖိုင်က ရွေးထားသော ပလက်ဖောင်း အချက်အလက်နှင့် မကိုက်ညီပါ။
+installer-desktop-native-artifact-does-not-match-the = ဒက်စတော့ native ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်က ရွေးထားသော ပလက်ဖောင်း အချက်အလက်နှင့် မကိုက်ညီပါ။
 
 installer-desktop-native-identity-does-not-match-the = ဒက်စတော့ native အထောက်အထားက ရွေးထားသော ပလက်ဖောင်း အချက်အလက်နှင့် မကိုက်ညီပါ။
 
 installer-desktop-native-manifest = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင်
 
-installer-desktop-native-manifest-contains-duplicate-selected-artifacts = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသည့် ထုတ်ကုန်ဖိုင်များ ထပ်နေသည်။
+installer-desktop-native-manifest-contains-duplicate-selected-artifacts = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသည့် ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်များ ထပ်နေသည်။
 
 installer-desktop-native-manifest-is-invalid = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင် မမှန်ပါ ({ $arg1 })။
 
 installer-desktop-native-manifest-is-missing = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင်တွင် { $arg1 } မပါပါ။
 
-installer-desktop-native-manifest-is-missing-the-selected = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသော ထုတ်ကုန်ဖိုင် မပါပါ။
+installer-desktop-native-manifest-is-missing-the-selected = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသော ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင် မပါပါ။
 
 installer-desktop-native-manifest-schema-version-is-unsupported = ဒက်စတော့ native မန်နီဖက်စ်ဖိုင်၏ { $arg1 } ကို မပံ့ပိုးပါ။
 
@@ -534,7 +534,7 @@ installer-journal-native-manifest-is-missing-required-file = ဂျာနယ် 
 
 installer-journal-native-signature = ဂျာနယ် native လက်မှတ်
 
-installer-journal-payload-contains-an-unsupported-symbolic-link = ဂျာနယ် ထည့်သွင်းဖိုင်များတွင် မပံ့ပိုးသော symlink ပါသည်။
+installer-journal-payload-contains-an-unsupported-symbolic-link = ဂျာနယ် ထည့်သွင်းဖိုင်များတွင် မပံ့ပိုးသော သင်္ကေတလင့်ခ် ပါသည်။
 
 installer-journal-release-commit-is-invalid = ဂျာနယ် ဖြန့်ချိမှု commit မမှန်ပါ။
 
@@ -618,7 +618,7 @@ installer-move-solstone-for-tmux-into-the-solstone = solstone for tmux ကို
 
 installer-multi-hop-redirect-or-non-200-code = { $arg2 } မှ အဆင့်ဆင့် လိပ်စာလွှဲခြင်း သို့မဟုတ် 200 မဟုတ်သည့် ကုဒ် ({ $arg1 }) ရရှိသည်။
 
-installer-native-artifact-member-must-be-an-object = native ထုတ်ကုန်ဖိုင်၏ အဖွဲ့ဝင်သည် object ဖြစ်ရမည်။
+installer-native-artifact-member-must-be-an-object = native ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ အဖွဲ့ဝင်သည် object ဖြစ်ရမည်။
 
 installer-native-authority-verifier-id-does-not-match = ဒက်စတော့ အစိတ်အပိုင်းအတွက် native ယုံကြည်ရင်းမြစ် { $arg1 } '{ $arg2 }' က မျှော်မှန်းထားသော pin '{ $arg3 }:{ $arg4 }' နှင့် မကိုက်ညီပါ။
 
@@ -740,7 +740,7 @@ installer-preview-complete-no-changes-made-2 = ကြိုကြည့်မှ
 
 installer-production-installer-origin-must-be = ထုတ်လုပ်ရေး ထည့်သွင်းရေးပရိုဂရမ်၏ မူလလိပ်စာသည် { $arg1 } ဖြစ်ရမည်။
 
-installer-public-path-exists-but-is-not-a = အများသုံး လမ်းကြောင်း { $arg1 } ရှိသော်လည်း ပလက်ဖောင်းက စီမံထားသည့် symlink မဟုတ်ပါ။
+installer-public-path-exists-but-is-not-a = အများသုံး လမ်းကြောင်း { $arg1 } ရှိသော်လည်း ပလက်ဖောင်းက စီမံထားသည့် သင်္ကေတလင့်ခ် မဟုတ်ပါ။
 
 installer-public-pointer-for-does-not-match-its = { $arg1 } အတွက် အများသုံးနေရာညွှန်းက ၎င်း၏ ထည့်သွင်းမှုမှတ်တမ်းနှင့် မကိုက်ညီပါ။
 
@@ -944,17 +944,17 @@ installer-this-release-has-no-file-inventory-for = ဒီဖြန့်ချ�
 
 installer-this-release-s-file-inventory-for-the = ဒီဖြန့်ချိမှု၏ { $arg1 } ပက်ကေ့ချ်အတွက် ဖိုင်စာရင်းကို သုံးမရပါ။
 
-installer-tmux-artifact-digest-is-invalid = Tmux ထုတ်ကုန်ဖိုင်၏ digest မမှန်ပါ။
+installer-tmux-artifact-digest-is-invalid = Tmux ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ digest မမှန်ပါ။
 
-installer-tmux-artifact-field-must-be-a-string = { "tmux ထုတ်ကုန်ဖိုင်၏ အကွက်သည် စာသား ဖြစ်ရမည်: " }
+installer-tmux-artifact-field-must-be-a-string = { "tmux ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ အကွက်သည် စာသား ဖြစ်ရမည်: " }
 
-installer-tmux-artifact-member-is-missing = Tmux ထုတ်ကုန်ဖိုင်၏ အဖွဲ့ဝင်တွင် { $arg1 } မပါပါ။
+installer-tmux-artifact-member-is-missing = Tmux ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ အဖွဲ့ဝင်တွင် { $arg1 } မပါပါ။
 
-installer-tmux-artifact-member-must-be-an-object = tmux ထုတ်ကုန်ဖိုင်၏ အဖွဲ့ဝင်သည် object ဖြစ်ရမည်။
+installer-tmux-artifact-member-must-be-an-object = tmux ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ အဖွဲ့ဝင်သည် object ဖြစ်ရမည်။
 
-installer-tmux-artifacts-array-is-invalid = Tmux ထုတ်ကုန်ဖိုင်များ၏ array မမှန်ပါ။
+installer-tmux-artifacts-array-is-invalid = Tmux ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်များ၏ array မမှန်ပါ။
 
-installer-tmux-artifacts-must-be-an-array = tmux ထုတ်ကုန်ဖိုင်များသည် array ဖြစ်ရမည်။
+installer-tmux-artifacts-must-be-an-array = tmux ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်များသည် array ဖြစ်ရမည်။
 
 installer-tmux-checksum-manifest = tmux စစ်ဆေးပေါင်းလဒ် မန်နီဖက်စ်ဖိုင်
 
@@ -976,7 +976,7 @@ installer-tmux-schema-version-must-be-an-integer = tmux { $arg1 } သည် က�
 
 installer-tmux-security-field-must-be-a-string = { "tmux လုံခြုံရေးအကွက်သည် စာသား ဖြစ်ရမည်: " }
 
-installer-tmux-selected-artifact-digest-does-not-match = Tmux အတွက် ရွေးထားသော ထုတ်ကုန်ဖိုင်၏ digest က လက်မှတ်ထိုးထားသည့် စစ်ဆေးပေါင်းလဒ်များနှင့် မကိုက်ညီပါ။
+installer-tmux-selected-artifact-digest-does-not-match = Tmux အတွက် ရွေးထားသော ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ digest က လက်မှတ်ထိုးထားသည့် စစ်ဆေးပေါင်းလဒ်များနှင့် မကိုက်ညီပါ။
 
 installer-tmux-selected-filename-does-not-match-its = Tmux အတွက် ရွေးထားသော ဖိုင်အမည်က ထုတ်လုပ်သည့် လမ်းကြောင်းနှင့် မကိုက်ညီပါ။
 
@@ -986,11 +986,11 @@ installer-tmux-solstone-tmux-integration-role-tmux-version = { "  - tmux: solsto
 
 installer-tmux-source-commit-is-invalid = Tmux ရင်းမြစ် commit မမှန်ပါ။
 
-installer-tmux-target-artifact-does-not-match-the = Tmux ပစ်မှတ် ထုတ်ကုန်ဖိုင်က ရွေးထားသော ပလက်ဖောင်း အချက်အလက်နှင့် မကိုက်ညီပါ။
+installer-tmux-target-artifact-does-not-match-the = Tmux ပစ်မှတ် ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်က ရွေးထားသော ပလက်ဖောင်း အချက်အလက်နှင့် မကိုက်ညီပါ။
 
 installer-tmux-target-manifest = tmux ပစ်မှတ် မန်နီဖက်စ်ဖိုင်
 
-installer-tmux-target-manifest-contains-duplicate-selected-artifacts = Tmux ပစ်မှတ် မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသည့် ထုတ်ကုန်ဖိုင်များ ထပ်နေသည်။
+installer-tmux-target-manifest-contains-duplicate-selected-artifacts = Tmux ပစ်မှတ် မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသည့် ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်များ ထပ်နေသည်။
 
 installer-tmux-target-manifest-digest-does-not-match = Tmux ပစ်မှတ် မန်နီဖက်စ်ဖိုင်၏ digest က လက်မှတ်ထိုးထားသည့် စစ်ဆေးပေါင်းလဒ်များနှင့် မကိုက်ညီပါ။
 
@@ -998,7 +998,7 @@ installer-tmux-target-manifest-is-invalid = Tmux ပစ်မှတ် မန်
 
 installer-tmux-target-manifest-is-missing = Tmux ပစ်မှတ် မန်နီဖက်စ်ဖိုင်တွင် { $arg1 } မပါပါ။
 
-installer-tmux-target-manifest-is-missing-the-selected = Tmux ပစ်မှတ် မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသော ထုတ်ကုန်ဖိုင် မပါပါ။
+installer-tmux-target-manifest-is-missing-the-selected = Tmux ပစ်မှတ် မန်နီဖက်စ်ဖိုင်တွင် ရွေးထားသော ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင် မပါပါ။
 
 installer-tmux-target-schema-version-is-unsupported = Tmux ပစ်မှတ် { $arg1 } ကို မပံ့ပိုးပါ။
 
