@@ -110,7 +110,7 @@ installer-could-not-download-and-verify-minisign-check = Impossible de télécha
 
 installer-could-not-extract-into-its-content-addressed = Impossible d’extraire { $arg1 } vers sa destination adressée par contenu
 
-installer-could-not-extract-the-verified-archive = Impossible d’extraire l’archive vérifiée de { $arg1 }.
+installer-could-not-extract-the-verified-archive = Impossible d’extraire l’archive { $arg1 } vérifiée.
 
 installer-could-not-install-in = Impossible d’installer { $arg1 } dans { $arg2 }
 
@@ -232,7 +232,7 @@ installer-could-not-stage-the-tree-receipt-header = Impossible de préparer l’
 
 installer-could-not-stage-tree-uninstall-receipt = Impossible de préparer le reçu de désinstallation de l’arborescence
 
-installer-could-not-verify-the-installed-files-against = Impossible de vérifier les fichiers installés de { $arg1 } à partir de la version signée. Installe une version plus récente.
+installer-could-not-verify-the-installed-files-against = Impossible de vérifier les fichiers { $arg1 } installés par rapport à la version signée. Installe une version plus récente.
 
 installer-could-not-write-installer-runtime = impossible d’écrire l’environnement d’exécution de l’installateur
 
@@ -364,7 +364,7 @@ installer-from-the-package-is-missing-or-is = Il manque { $arg1 } du paquet { $a
 
 installer-helper-failed-to-install-package = L’utilitaire a échoué à installer le paquet { $arg1 }
 
-installer-http-scheme-is-only-permitted-for-loopback = Le schéma { $arg1 } est réservé aux hôtes sur l’interface de bouclage : { $arg2 }
+installer-http-scheme-is-only-permitted-for-loopback = Le schéma { $arg1 } n’est autorisé que pour les hôtes de bouclage : { $arg2 }
 
 installer-http-status-from = État { $arg1 } { $arg2 } renvoyé par { $arg3 }
 
@@ -630,7 +630,7 @@ installer-needs-a-value-see = { $arg1 } nécessite une valeur. consulte { $arg2 
 
 installer-needs-an-absolute-directory = { $arg1 } nécessite un répertoire absolu
 
-installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } nécessite { $arg3 }, qui est introuvable. Rien n’a changé. Pour corriger le problème, retire { $arg4 }. L’installateur utilisera alors l’arborescence par défaut.
+installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } nécessite { $arg3 }, qui est introuvable. Rien n’a changé. Pour corriger, omets { $arg4 }, et l’installateur utilise son installation dans l’arborescence par défaut.
 
 installer-never-open-the-component-menu-select-components = ne jamais ouvrir le menu des composants. sélectionner explicitement les composants
 
@@ -776,15 +776,15 @@ installer-schema-2-manifest-missing-catalogue-revision = il manque { $arg1 } dan
 
 installer-schema-2-manifest-version-must-equal-components = la version du manifeste de schéma 2 doit être égale à components.journal.version
 
-installer-select-1-3-or-press-for-the = Choisis de 1 à 3, ou appuie sur { $arg1 }{ " pour installer uniquement l’app journal : " }
+installer-select-1-3-or-press-for-the = Choisis de 1 à 3, ou appuie sur { $arg1 }{ " pour l’app journal uniquement : " }
 
 installer-select-a-platform-default-in-the-lane = sélectionne une plateforme { $arg1 } (par défaut dans ce canal : { $arg2 })
 
 installer-select-all-available-components = sélectionner tous les composants disponibles
 
-installer-select-components-by-number-1-3-or = Choisis les composants par numéro (1–3), ou appuie sur { $arg1 }{ " pour installer uniquement le journal : " }
+installer-select-components-by-number-1-3-or = Choisis les composants par numéro (1–3), ou appuie sur { $arg1 }{ " pour le journal uniquement : " }
 
-installer-select-components-by-number-1-4-or = Choisis les composants par numéro (1–4), ou appuie sur { $arg1 }{ " pour installer uniquement le journal : " }
+installer-select-components-by-number-1-4-or = Choisis les composants par numéro (1–4), ou appuie sur { $arg1 }{ " pour le journal uniquement : " }
 
 installer-selected-binary-is-unavailable-for-service-removal = le binaire sélectionné est indisponible pour supprimer le service { $arg1 }
 
