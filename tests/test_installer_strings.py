@@ -5,6 +5,7 @@
 
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -60,37 +61,40 @@ class TestInstallerStrings(unittest.TestCase):
     def test_production_refuses_draft_locale(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
             path = Path(tmp) / "install.sh"
-            for loc in ("es-419", "de", "it", "te", "th", "my", "hi", "zh-Hans"):
+            for loc in ("es-419", "de", "it", "te", "th", "my", "hi", "zh-Hans", "fr"):
                 with self.assertRaisesRegex(Refusal, "production installer must use en-US"):
                     build_installer(REPO_ROOT, path, is_production=True, locale=loc)
                 self.assertFalse(path.exists())
 
-    def test_zh_hans_draft_stays_out_of_production_and_reaches_development(self):
-        ftl = REPO_ROOT / TRANSLATIONS_DIR / "zh-Hans.ftl"
-        self.assertFalse(ftl.exists())
-        self.assertEqual(parse_pattern("打开{ $arg1 }了", "zh-Hans"), ["打开", 1, "了"])
+    def test_draft_locales_stay_out_of_production_and_reach_development(self):
         with self.assertRaisesRegex(Refusal, "unsupported Fluent placeable"):
             parse_pattern("打开{$arg1}了", "zh-Hans")
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
-            prod = Path(tmp) / "install.sh"
-            dev = Path(tmp) / "install-zh-Hans.sh"
-            build_installer(REPO_ROOT, prod, is_production=True)
+            root = Path(tmp)
+            for directory in ("compat", "pins", "helpers", "handlers", ENGLISH_CATALOG.parent):
+                shutil.copytree(REPO_ROOT / directory, root / directory)
+            shutil.copy2(REPO_ROOT / "install.sh.in", root)
+            translations = root / TRANSLATIONS_DIR
+            translations.mkdir()
+
+            prod = root / "install.sh"
+            build_installer(root, prod, is_production=True)
             before = prod.read_bytes()
-            self.assertNotIn("打开".encode(), before)
-            try:
-                ftl.write_text(
-                    "installer-all-selected-components-installed-successfully = 打开solstone在手机上。\n",
-                    encoding="utf-8",
-                )
-                build_installer(REPO_ROOT, prod, is_production=True)
-                after = prod.read_bytes()
-                self.assertEqual(after, before)
-                self.assertNotIn("打开".encode(), after)
-                build_installer(REPO_ROOT, dev, is_production=False, locale="zh-Hans")
-                self.assertIn("打开solstone在手机上。", dev.read_text(encoding="utf-8"))
-            finally:
-                ftl.unlink(missing_ok=True)
-            self.assertFalse(ftl.exists())
+            for locale, value in (
+                ("zh-Hans", "打开solstone在手机上。"),
+                ("fr", "solstone\u00a0: texte témoin\u202f!"),
+            ):
+                with self.subTest(locale=locale):
+                    (translations / f"{locale}.ftl").write_text(
+                        f"installer-all-selected-components-installed-successfully = {value}\n",
+                        encoding="utf-8",
+                    )
+                    dev = root / f"install-{locale}.sh"
+                    build_installer(root, dev, is_production=False, locale=locale)
+                    self.assertIn(value, dev.read_text(encoding="utf-8"))
+                    build_installer(root, prod, is_production=True)
+                    self.assertEqual(prod.read_bytes(), before)
+                    self.assertNotIn(value.encode("utf-8"), before)
 
     def test_multiple_draft_locales_coexist_in_lock_and_track_staleness_independently(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
@@ -112,7 +116,11 @@ class TestInstallerStrings(unittest.TestCase):
             (tr_dir / "hi.ftl").write_text("installer-hello = { $arg1 } खोलें\n", encoding="utf-8")
             (tr_dir / "zh-Hans.ftl").write_text("installer-hello = 打开{ $arg1 }了\n", encoding="utf-8")
 
-            for loc in ("es-419", "de", "it", "th", "my", "hi", "zh-Hans"):
+            (tr_dir / "fr.ftl").write_text(
+                "installer-hello = solstone\u00a0: { $arg1 }\u202f!\n", encoding="utf-8",
+            )
+
+            for loc in ("es-419", "de", "it", "th", "my", "hi", "zh-Hans", "fr"):
                 update_source_lock(root, acknowledge_locale=loc)
 
             for loc, expected in (
@@ -123,6 +131,7 @@ class TestInstallerStrings(unittest.TestCase):
                 ("my", [1, "ကိုဖွင့်ပါ"]),
                 ("hi", [1, " खोलें"]),
                 ("zh-Hans", ["打开", 1, "了"]),
+                ("fr", ["solstone\u00a0: ", 1, "\u202f!"]),
             ):
                 merged = read_locale_catalog(root, locale=loc)
                 self.assertEqual(merged["installer-hello"], expected)
@@ -142,7 +151,7 @@ class TestInstallerStrings(unittest.TestCase):
                 encoding="utf-8",
             )
             update_source_lock(root)
-            for loc in ("es-419", "de", "it", "th", "my", "hi", "zh-Hans"):
+            for loc in ("es-419", "de", "it", "th", "my", "hi", "zh-Hans", "fr"):
                 st_after = locale_status(root, loc)
                 self.assertEqual(st_after["fresh"], [])
                 self.assertEqual(st_after["stale"], ["installer-hello"])
@@ -152,7 +161,7 @@ class TestInstallerStrings(unittest.TestCase):
             self.assertEqual(locale_status(root, "de")["fresh"], ["installer-hello"])
             self.assertEqual(locale_status(root, "es-419")["stale"], ["installer-hello"])
             self.assertEqual(locale_status(root, "it")["stale"], ["installer-hello"])
-            for loc in ("th", "my", "hi", "zh-Hans"):
+            for loc in ("th", "my", "hi", "zh-Hans", "fr"):
                 self.assertEqual(locale_status(root, loc)["stale"], ["installer-hello"])
 
     def test_draft_locale_overlays_translations_falls_back_and_tracks_staleness(self):
