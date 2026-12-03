@@ -52,7 +52,7 @@ installer-another-platform-installation-holds-the-tree-lock = { $arg1 } पर �
 
 installer-appeared-during-installation-nothing-was-replaced = इंस्टॉलेशन के दौरान { $arg1 } मिला। कुछ भी बदला नहीं गया।
 
-installer-architecture-is-not-supported-by-solstone-platform = solstone प्लेटफ़ॉर्म पर { $arg1 } आर्किटेक्चर का समर्थन नहीं है
+installer-architecture-is-not-supported-by-solstone-platform = solstone प्लेटफ़ॉर्म पर { $arg1 } आर्किटेक्चर समर्थित नहीं है
 
 installer-arrays-are-not-permitted-in-journal-manifests = जर्नल मैनिफ़ेस्ट में ऐरे की अनुमति नहीं है
 
@@ -434,7 +434,7 @@ installer-invalid-checksum-filename = चेकसम में फ़ाइल 
 
 installer-invalid-component-selection = घटक का अमान्य चुनाव '{ $arg1 }'
 
-installer-invalid-component-selection-to-skip-the-menu = घटक का अमान्य चुनाव '{ $arg1 }' (मेन्यू छोड़ने के लिए चलाएँ: { $arg2 }। विकल्प: { $arg3 })
+installer-invalid-component-selection-to-skip-the-menu = घटक का अमान्य चुनाव '{ $arg1 }' (मेनू छोड़ने के लिए चलाएँ: { $arg2 }। विकल्प: { $arg3 })
 
 installer-invalid-installer-origin = इंस्टॉलर का ऑरिजिन अमान्य है: { $arg1 }
 
@@ -632,13 +632,13 @@ installer-needs-an-absolute-directory = { $arg1 } के लिए डायर�
 
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } के लिए { $arg3 } चाहिए, जो नहीं मिला। कुछ नहीं बदला गया। ठीक करने के लिए { $arg4 } छोड़ दें। इंस्टॉलर अपना डिफ़ॉल्ट ट्री रूट इस्तेमाल करेगा।
 
-installer-never-open-the-component-menu-select-components = घटकों का मेन्यू कभी न खोलें। सीधे घटक चुनें।
+installer-never-open-the-component-menu-select-components = घटकों का मेनू कभी न खोलें। सीधे घटक चुनें।
 
-installer-next-open-solstone-from-your-app-menu = अब ऐप मेन्यू से solstone खोलें। उसका "जर्नल" टैब इस कंप्यूटर पर जर्नल ढूँढ़ता है या दूसरे कंप्यूटर के जर्नल का जोड़ी बनाने वाला लिंक लेता है।
+installer-next-open-solstone-from-your-app-menu = अब ऐप मेनू से solstone खोलें। उसका "जर्नल" टैब इस कंप्यूटर पर जर्नल ढूँढ़ता है या दूसरे कंप्यूटर के जर्नल का जोड़ी बनाने वाला लिंक लेता है।
 
 installer-no-component-selection-was-made = कोई घटक नहीं चुना गया
 
-installer-no-component-selection-was-made-to-skip = कोई घटक नहीं चुना गया (मेन्यू छोड़ने के लिए चलाएँ: { $arg1 }। विकल्प: { $arg2 })
+installer-no-component-selection-was-made-to-skip = कोई घटक नहीं चुना गया (मेनू छोड़ने के लिए चलाएँ: { $arg1 }। विकल्प: { $arg2 })
 
 installer-no-installed-components-were-detected-for-upgrade = अपग्रेड के लिए कोई इंस्टॉल किया गया घटक नहीं मिला
 
@@ -670,7 +670,7 @@ installer-one-of-them-is-needed-to-download = solstone डाउनलोड क
 
 installer-operating-system-is-not-supported-by-solstone = solstone पर ऑपरेटिंग सिस्टम { $arg1 } समर्थित नहीं है
 
-installer-or-open-solstone-from-your-app-menu = या अपने ऐप मेन्यू से solstone खोलें। उसका "जर्नल" टैब आपका जर्नल ढूँढ़ता है और एक बार दबाने पर कनेक्शन बन जाता है।
+installer-or-open-solstone-from-your-app-menu = या अपने ऐप मेनू से solstone खोलें। उसका "जर्नल" टैब आपका जर्नल ढूँढ़ता है और एक बार दबाने पर कनेक्शन बन जाता है।
 
 installer-origin-is-not-approved = ऑरिजिन मंज़ूर नहीं है: { $arg1 }
 
@@ -918,7 +918,7 @@ installer-the-version-it-selects-has-no-record = यह जो वर्शन �
 
 installer-the-version-it-selects-is-not-a = यह जो वर्शन चुनता है, वह वास्तविक डायरेक्टरी नहीं है
 
-installer-then-open-solstone-from-your-app-menu = फिर अपने ऐप मेन्यू से solstone खोलें। उसका "जर्नल" टैब आपका जर्नल ढूँढ़ता है और एक बार दबाने पर कनेक्शन बन जाता है।
+installer-then-open-solstone-from-your-app-menu = फिर अपने ऐप मेनू से solstone खोलें। उसका "जर्नल" टैब आपका जर्नल ढूँढ़ता है और एक बार दबाने पर कनेक्शन बन जाता है।
 
 installer-then-run-on-this-computer-and-open = फिर इस कंप्यूटर पर { $arg1 } { $arg2 } चलाएँ और उससे दिखाया गया लिंक एक मिनट के अंदर दूसरे कंप्यूटर पर खोलें।
 
@@ -1092,7 +1092,7 @@ installer-was-not-found = नहीं मिला
 
 installer-was-not-moved-into-place = { $arg1 } को उसकी जगह पर नहीं ले जाया गया
 
-installer-without-a-selection-an-interactive-terminal-shows = कुछ न चुनने पर इंटरैक्टिव टर्मिनल घटकों का मेन्यू दिखाता है।
+installer-without-a-selection-an-interactive-terminal-shows = कुछ न चुनने पर इंटरैक्टिव टर्मिनल घटकों का मेनू दिखाता है।
 
 installer-without-this-installer-s-record-so-this = इसके लिए इस इंस्टॉलर का रिकॉर्ड नहीं है, इसलिए यह इंस्टॉलर इसे नहीं बदलेगा। कुछ नहीं बदला गया।
 
