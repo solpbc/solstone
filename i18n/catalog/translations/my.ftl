@@ -568,7 +568,7 @@ installer-linux-a-new-journal-does-not-update = linux တွင် ဂျာန�
 
 installer-linux-requires-or-and = Linux အတွက် { $arg1 } သို့မဟုတ် { $arg2 } တစ်ခုခုနှင့် { $arg3 }၊ { $arg4 }၊ { $arg5 }၊ { $arg6 } လိုသည်။
 
-installer-list-the-signed-release-catalogue = လက်မှတ်ထိုးထားသည့် ဖြန့်ချိမှု ကတ်တလောက်ကို စာရင်းပြ
+installer-list-the-signed-release-catalogue = လက်မှတ်ထိုးထားသည့် ဖြန့်ချိမှု စာရင်းကို စာရင်းပြပါ။
 
 installer-macos-did-not-accept-the = macos က { $arg1 } { $arg2 } ကို လက်မခံပါ။
 
@@ -586,7 +586,7 @@ installer-manifest-catalogue-revision-exceeds-maximum-digits = မန်နီ�
 
 installer-manifest-catalogue-revision-is-invalid = မန်နီဖက်စ်ဖိုင်၏ { $arg1 } မမှန်ပါ။
 
-installer-manifest-contains-duplicate-keys = မန်နီဖက်စ်ဖိုင်တွင် သော့များ ထပ်နေသည် ({ $arg1 })။
+installer-manifest-contains-duplicate-keys = မန်နီဖက်စ်ဖိုင်တွင် ကီးများ ထပ်နေသည် ({ $arg1 })။
 
 installer-manifest-is-missing-required-field = မန်နီဖက်စ်ဖိုင်တွင် လိုအပ်သော အကွက် { $arg1 } မပါပါ။
 
@@ -596,9 +596,9 @@ installer-manifest-lane-is-invalid = မန်နီဖက်စ်ဖိုင�
 
 installer-manifest-minimum-installer-revision-is-invalid = မန်နီဖက်စ်ဖိုင်တွင် သတ်မှတ်ထားသော ထည့်သွင်းရေးပရိုဂရမ်၏ အနည်းဆုံး ပြင်ဆင်ချက်အဆင့် မမှန်ပါ။
 
-installer-manifest-platform-key-id-does-not-match = မန်နီဖက်စ်ဖိုင်၏ ပလက်ဖောင်း သော့ ID က အတွင်းထည့်ထားသည့် pin နှင့် မကိုက်ညီပါ။
+installer-manifest-platform-key-id-does-not-match = မန်နီဖက်စ်ဖိုင်၏ ပလက်ဖောင်း ကီး ID က အတွင်းထည့်ထားသည့် pin နှင့် မကိုက်ညီပါ။
 
-installer-manifest-platform-key-id-is-invalid = မန်နီဖက်စ်ဖိုင်၏ ပလက်ဖောင်း သော့ ID မမှန်ပါ။
+installer-manifest-platform-key-id-is-invalid = မန်နီဖက်စ်ဖိုင်၏ ပလက်ဖောင်း ကီး ID မမှန်ပါ။
 
 installer-manifest-platform-version-does-not-match-the = မန်နီဖက်စ်ဖိုင်၏ ပလက်ဖောင်း ဗားရှင်းက တောင်းဆိုထားသော အညွှန်းနှင့် မကိုက်ညီပါ။
 
@@ -614,7 +614,7 @@ installer-minisign-became-unavailable-during-verification-run-the = စစ်ဆ
 
 installer-missing-release-field = { "ဖြန့်ချိမှု အကွက် မပါပါ: " }
 
-installer-move-solstone-for-tmux-into-the-solstone = solstone for tmux ကို solstone အက်ပ်ထဲ ရွှေ့မလား။ { $arg1 } သို့မဟုတ် { $arg2 } ဖြေပါ{ ": " }
+installer-move-solstone-for-tmux-into-the-solstone = solstone for tmux ကို solstone အက်ပ်ထဲ ရွှေ့မည်လား။ { $arg1 } သို့မဟုတ် { $arg2 } ဖြေပါ{ ": " }
 
 installer-multi-hop-redirect-or-non-200-code = { $arg2 } မှ အဆင့်ဆင့် လိပ်စာလွှဲခြင်း သို့မဟုတ် 200 မဟုတ်သည့် ကုဒ် ({ $arg1 }) ရရှိသည်။
 
@@ -630,11 +630,11 @@ installer-needs-a-value-see = { $arg1 } အတွက် တန်ဖိုး �
 
 installer-needs-an-absolute-directory = { $arg1 } အတွက် ဖိုင်လမ်းညွှန် လမ်းကြောင်းအပြည့်အစုံ လိုသည်။
 
-installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } အတွက် လိုအပ်သည့် { $arg3 } ကို ရှာမတွေ့ပါ။ ဘာမှ မပြောင်းထားပါ။ ပြင်ရန် { $arg4 } ကို ချန်ခဲ့ပါ။ ထည့်သွင်းရေးပရိုဂရမ်က မူလ ဖိုင်အဆင့်ဆင့် လမ်းကြောင်းကို သုံးမည်။
+installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } အတွက် လိုအပ်သည့် { $arg3 } ကို ရှာမတွေ့ပါ။ ဘာကိုမျှ မပြောင်းထားပါ။ ပြင်ရန် { $arg4 } ကို ချန်ခဲ့ပါ။ ထည့်သွင်းရေးပရိုဂရမ်က မူလ ဖိုင်အဆင့်ဆင့် လမ်းကြောင်းကို သုံးမည်။
 
 installer-never-open-the-component-menu-select-components = အစိတ်အပိုင်း မီနူးကို မဖွင့်ပါ။ အစိတ်အပိုင်းများကို အတိအကျ ရွေးပါ။
 
-installer-next-open-solstone-from-your-app-menu = နောက်တစ်ဆင့် — အက်ပ်မီနူးမှ solstone ကို ဖွင့်ပါ။ ၎င်း၏ ဂျာနယ်တဘ်က ဒီကွန်ပျူတာရှိ ဂျာနယ်ကို ရှာပေးသည် သို့မဟုတ် အခြားကွန်ပျူတာရှိ ဂျာနယ်မှ တွဲချိတ်လင့်ခ်ကို လက်ခံသည်။
+installer-next-open-solstone-from-your-app-menu = နောက်တစ်ဆင့် — အက်ပ်မီနူးမှ solstone ကို ဖွင့်ပါ။ ၎င်း၏ ဂျာနယ်တဘ်က ဤကွန်ပျူတာရှိ ဂျာနယ်ကို ရှာပေးသည် သို့မဟုတ် အခြားကွန်ပျူတာရှိ ဂျာနယ်မှ တွဲချိတ်လင့်ခ်ကို လက်ခံသည်။
 
 installer-no-component-selection-was-made = အစိတ်အပိုင်း မရွေးထားပါ။
 
@@ -648,9 +648,9 @@ installer-noncanonical-release-line = စံပုံစံမလိုက်သ
 
 installer-nor = { $arg1 } { $arg2 }၊ { $arg3 }
 
-installer-notarized-app-bundles-in-app-updates-remain = { $arg1 } ရှိ notarization အတည်ပြုထားသည့် အက်ပ်စုစည်းဖိုင်များ ဖြစ်သည်။ အပ်ဒိတ်များကို အက်ပ်တစ်ခုချင်း၏ အတွင်းမှာပဲ လုပ်သည်။
+installer-notarized-app-bundles-in-app-updates-remain = { $arg1 } ရှိ notarization အတည်ပြုထားသည့် အက်ပ်စုစည်းဖိုင်များ ဖြစ်သည်။ အပ်ဒိတ်များကို အက်ပ်တစ်ခုချင်း၏ အတွင်း၌သာ လုပ်ဆောင်သည်။
 
-installer-nothing-in-your-journal-was-removed-the = { $arg1 }။ ဂျာနယ်ထဲမှ ဘာကိုမျှ မဖယ်ရှားထားပါ။ { $arg2 } အရင် { $arg3 } ကွန်မန်းကို ထပ်သုံးပါ။ ဂျာနယ် ထည့်သွင်းမှုကို အပြီးသတ်ပေးမည်။
+installer-nothing-in-your-journal-was-removed-the = { $arg1 }။ ဂျာနယ်ထဲမှ ဘာကိုမျှ မဖယ်ရှားထားပါ။ { $arg2 } တူညီသည့် { $arg3 } ကွန်မန်းကို ထပ်သုံးပါ။ ဂျာနယ် ထည့်သွင်းမှုကို အပြီးသတ်ပေးမည်။
 
 installer-notice = အသိပေးချက် — { $arg1 }
 
@@ -658,11 +658,11 @@ installer-notice-was-installed-but-its-disk-image = အသိပေးချက�
 
 installer-on-linux-without-a-terminal-choose-components = တာမီနယ်မရှိသည့် linux တွင် အစိတ်အပိုင်းများကို { $arg1 } ဖြင့် ရွေးပါ။
 
-installer-on-this-computer-the-solstone-app-won = အက်ပ်ထဲတွင် မဖွင့်မချင်း solstone အက်ပ်က ဒီကွန်ပျူတာရှိ မျက်နှာပြင်၊ အသံနှင့် ဒက်စတော့ အသုံးပြုမှုကို လက်မခံပါ။
+installer-on-this-computer-the-solstone-app-won = အက်ပ်ထဲတွင် မဖွင့်မချင်း solstone အက်ပ်က ဤကွန်ပျူတာရှိ မျက်နှာပြင်၊ အသံနှင့် ဒက်စတော့ အသုံးပြုမှုကို လက်မခံပါ။
 
-installer-once-the-problem-above-is-fixed-run = အပေါ်က ပြဿနာကို ပြင်ပြီးလျှင် သုံးရန်
+installer-once-the-problem-above-is-fixed-run = အထက်ပါ ပြဿနာကို ပြင်ပြီးလျှင်
 
-installer-once-the-problem-above-is-fixed-run-2 = အပေါ်က ပြဿနာကို ပြင်ပြီးလျှင် သုံးရန်
+installer-once-the-problem-above-is-fixed-run-2 = အထက်ပါ ပြဿနာကို ပြင်ပြီးလျှင်
 
 installer-one-json-result-on-stdout-diagnostics-on = stdout တွင် { $arg1 } ရလဒ်တစ်ခု၊ stderr တွင် ပြဿနာ စစ်ဆေးချက်များ
 
@@ -708,7 +708,7 @@ installer-package-query-returned-malformed-identity = ပက်ကေ့ချ�
 
 installer-package-query-returned-malformed-output = ပက်ကေ့ချ် မေးမြန်းချက်မှ ဖွဲ့စည်းပုံမမှန်သော ရလဒ်ကို ပြန်ပေးသည်။
 
-installer-package-receipt-for-does-not-match-this = { $arg1 } အတွက် ပက်ကေ့ချ် ထည့်သွင်းမှုမှတ်တမ်းက ဒီစက်၏ လမ်းကြောင်းနှင့် မကိုက်ညီပါ။
+installer-package-receipt-for-does-not-match-this = { $arg1 } အတွက် ပက်ကေ့ချ် ထည့်သွင်းမှုမှတ်တမ်းက ဤစက်၏ လမ်းကြောင်းနှင့် မကိုက်ညီပါ။
 
 installer-package-receipt-for-is-malformed = { $arg1 } အတွက် ပက်ကေ့ချ် ထည့်သွင်းမှုမှတ်တမ်း ဖွဲ့စည်းပုံ မှားနေသည်။
 
@@ -720,7 +720,7 @@ installer-package-remains-installed = ပက်ကေ့ချ် { $arg1 } က�
 
 installer-package-route-requires-install-it-or-use = ပက်ကေ့ချ် လမ်းကြောင်းအတွက် { $arg1 } လိုသည်။ ထည့်သွင်းပါ သို့မဟုတ် ဖိုင်အဆင့်ဆင့် လမ်းကြောင်းကို သုံးပါ။
 
-installer-package-state-for-has-no-ownership-receipt = { $arg1 } အတွက် ပက်ကေ့ချ် အခြေအနေမှာ ပိုင်ဆိုင်မှုမှတ်တမ်း မရှိပါ။
+installer-package-state-for-has-no-ownership-receipt = { $arg1 } အတွက် ပက်ကေ့ချ် အခြေအနေတွင် ပိုင်ဆိုင်မှုမှတ်တမ်း မရှိပါ။
 
 installer-package-state-for-needs-inspection-with = { $arg1 } အတွက် ပက်ကေ့ချ် အခြေအနေကို { $arg2 } ဖြင့် စစ်ဆေးရန် လိုသည်။
 
@@ -734,9 +734,9 @@ installer-platform-identity-field-must-be-an-integer = { "ပလက်ဖော�
 
 installer-platform-signature = ပလက်ဖောင်း လက်မှတ်
 
-installer-preview-complete-no-changes-made = ကြိုကြည့်မှု ပြီးပြီ။ ဘာမှ မပြောင်းထားပါ။
+installer-preview-complete-no-changes-made = ကြိုကြည့်မှု ပြီးပြီ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
-installer-preview-complete-no-changes-made-2 = ကြိုကြည့်မှု ပြီးပြီ။ ဘာမှ မပြောင်းထားပါ
+installer-preview-complete-no-changes-made-2 = ကြိုကြည့်မှု ပြီးပြီ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
 installer-production-installer-origin-must-be = ထုတ်လုပ်ရေး ထည့်သွင်းရေးပရိုဂရမ်၏ မူလလိပ်စာသည် { $arg1 } ဖြစ်ရမည်။
 
@@ -752,23 +752,23 @@ installer-redirect-scheme-or-authority-change-forbidden = လိပ်စာလ�
 
 installer-remove-selected-owned-software-keep-your-journal = ပိုင်ဆိုင်ပြီး ရွေးထားသည့် ဆော့ဖ်ဝဲကို ဖယ်ရှားသည်။ ဂျာနယ်နှင့် ဒေတာကို ဆက်သိမ်းထားသည်။
 
-installer-replace-and-with-this-computer-s-login = { $arg1 } နှင့် { $arg2 } နေရာတွင် ဒီကွန်ပျူတာ၏ { $arg3 } ဝင်ရောက်မည့်အမည်နှင့် လိပ်စာကို အစားထိုးပြီး ထိုတာမီနယ်ကို ဖွင့်ထားပါ။ ဒုတိယ ပို့တ်က ဒီကွန်ပျူတာရှိ အေးဂျင့်ကို အခြားကွန်ပျူတာ၏ ဘရောက်ဇာမှ ချိတ်ဆက်မှု အပြီးသတ်နိုင်စေသည်။
+installer-replace-and-with-this-computer-s-login = { $arg1 } နှင့် { $arg2 } နေရာတွင် ဤကွန်ပျူတာ၏ { $arg3 } ဝင်ရောက်မည့်အမည်နှင့် လိပ်စာကို အစားထိုးပြီး ထိုတာမီနယ်ကို ဖွင့်ထားပါ။ ဒုတိယ ပို့တ်က ဤကွန်ပျူတာရှိ အေးဂျင့်ကို အခြားကွန်ပျူတာ၏ ဘရောက်ဇာမှ ချိတ်ဆက်မှု အပြီးသတ်နိုင်စေသည်။
 
-installer-replace-and-with-this-computer-s-login-2 = { $arg1 } နှင့် { $arg2 } နေရာတွင် ဒီကွန်ပျူတာ၏ { $arg3 } ဝင်ရောက်မည့်အမည်နှင့် လိပ်စာကို အစားထိုးပါ။ ထိုတာမီနယ်ကို ဖွင့်ထားပြီး အခြားကွန်ပျူတာမှာ { $arg4 }{ $arg5 } ကို ဖွင့်ပါ။ ဒုတိယ ပို့တ်က ဒီကွန်ပျူတာရှိ အေးဂျင့်ကို ထိုဘရောက်ဇာမှ ချိတ်ဆက်မှု အပြီးသတ်နိုင်စေသည်။
+installer-replace-and-with-this-computer-s-login-2 = { $arg1 } နှင့် { $arg2 } နေရာတွင် ဤကွန်ပျူတာ၏ { $arg3 } ဝင်ရောက်မည့်အမည်နှင့် လိပ်စာကို အစားထိုးပါ။ ထိုတာမီနယ်ကို ဖွင့်ထားပြီး အခြားကွန်ပျူတာတွင် { $arg4 }{ $arg5 } ကို ဖွင့်ပါ။ ဒုတိယ ပို့တ်က ဤကွန်ပျူတာရှိ အေးဂျင့်ကို ထိုဘရောက်ဇာမှ ချိတ်ဆက်မှု အပြီးသတ်နိုင်စေသည်။
 
 installer-response-exceeds-bytes = { $arg1 } တုံ့ပြန်ချက်က { $arg2 } ဘိုက်ထက် ကျော်နေသည်။
 
 installer-rpm-is-required-to-detect-package-ownership = ပက်ကေ့ချ် ပိုင်ဆိုင်မှုကို သိရှိရန် { $arg1 } လိုသည်။
 
-installer-run = သုံးပါ
+installer-run = ယခု
 
-installer-run-2 = သုံးပါ
+installer-run-2 = ယခု
 
 installer-run-the-installer-as-the-person-who = solstone ကို သုံးမည့် အကောင့်ဖြင့် ထည့်သွင်းရေးပရိုဂရမ်ကို သုံးပါ သို့မဟုတ် { $arg1 } ကို ထည့်ပေးပြီး ထိုအကောင့်ဖြင့် ဝန်ဆောင်မှုများ စီစဉ်သတ်မှတ်ပါ။
 
-installer-run-the-same-command-again = အရင် { $arg1 } ကွန်မန်းကို ထပ်သုံးပါ။
+installer-run-the-same-command-again = တူညီသည့် { $arg1 } ကွန်မန်းကို ထပ်သုံးပါ။
 
-installer-run-this-package-command-answer-or = ဒီပက်ကေ့ချ် ကွန်မန်းကို သုံးမလား။ { $arg1 } သို့မဟုတ် { $arg2 } ဖြေပါ။
+installer-run-this-package-command-answer-or = ဤပက်ကေ့ချ် ကွန်မန်းကို သုံးမည်လား။ { $arg1 } သို့မဟုတ် { $arg2 } ဖြေပါ။
 
 installer-schema-1-manifest-must-not-contain-catalogue = schema 1 မန်နီဖက်စ်ဖိုင်တွင် { $arg1 } မပါရပါ။
 
@@ -792,9 +792,9 @@ installer-selected-components-uninstalled-successfully = ရွေးထား�
 
 installer-selected-mac-apps-installed-successfully-open-them = ရွေးထားသည့် mac အက်ပ်များကို ထည့်သွင်းပြီး။ ကနဦး စီစဉ်သတ်မှတ်မှု အပြီးသတ်ရန်နှင့် အပ်ဒိတ်များ ရယူရန် အက်ပ်များကို ဖွင့်ပါ။
 
-installer-selects-the-supported-app-set-for-this = { $arg1 } သည် ဒီကွန်ပျူတာအတွက် ပံ့ပိုးထားသော အက်ပ်များကို ရွေးပေးသည်။
+installer-selects-the-supported-app-set-for-this = { $arg1 } သည် ဤကွန်ပျူတာအတွက် ပံ့ပိုးထားသော အက်ပ်များကို ရွေးပေးသည်။
 
-installer-service-operation-failed-see-diagnostics-above = { $arg1 } ဝန်ဆောင်မှု လုပ်ဆောင်ချက် မအောင်မြင်ပါ။ အပေါ်က ပြဿနာ စစ်ဆေးချက်များကို ကြည့်ပါ။
+installer-service-operation-failed-see-diagnostics-above = { $arg1 } ဝန်ဆောင်မှု လုပ်ဆောင်ချက် မအောင်မြင်ပါ။ အထက်ပါ ပြဿနာ စစ်ဆေးချက်များကို ကြည့်ပါ။
 
 installer-service-removal-failed-for = { $arg1 } အတွက် ဝန်ဆောင်မှု ဖယ်ရှားခြင်း မအောင်မြင်ပါ။
 
@@ -804,7 +804,7 @@ installer-sha256-mismatch-for-expected-got = { $arg2 } အတွက် { $arg1 }
 
 installer-show-each-linux-package-installation-command-and = linux ပက်ကေ့ချ် ထည့်သွင်းသည့် ကွန်မန်း တစ်ခုချင်းစီကို ပြပြီး အတည်ပြုချက်ကို စောင့်ပါ။
 
-installer-show-this-help-with-return-it-as = ဒီအကူအညီကို ပြပါ။ { $arg1 } ပါလျှင် { $arg2 } အဖြစ် ပြန်ပေးပါ။
+installer-show-this-help-with-return-it-as = ဤအကူအညီကို ပြပါ။ { $arg1 } ပါလျှင် { $arg2 } အဖြစ် ပြန်ပေးပါ။
 
 installer-solstone-for-linux = { "\u000alinux အတွက် solstone:\u000a" }
 
@@ -812,9 +812,9 @@ installer-solstone-for-mac = { "\u000amac အတွက် solstone:\u000a" }
 
 installer-solstone-for-tmux-was-not-moved-a = solstone for tmux ကို မရွှေ့ထားပါ။ လိုအပ်သည့် ဆက်တင်တစ်ခုကို သိမ်းမရပါ။
 
-installer-solstone-for-tmux-was-not-moved-into = solstone for tmux ကို solstone အက်ပ်ထဲ မရွှေ့ထားပါ။ ရွှေ့ရန် ဒီထည့်သွင်းရေးပရိုဂရမ်ကို ပုံမှန်အကောင့်ဖြင့် သုံးပါ။ root အဖြစ် မသုံးပါနှင့်။
+installer-solstone-for-tmux-was-not-moved-into = solstone for tmux ကို solstone အက်ပ်ထဲ မရွှေ့ထားပါ။ ရွှေ့ရန် ဤထည့်သွင်းရေးပရိုဂရမ်ကို ပုံမှန်အကောင့်ဖြင့် သုံးပါ။ root အဖြစ် မသုံးပါနှင့်။
 
-installer-solstone-for-tmux-was-not-moved-into-2 = solstone for tmux ကို solstone အက်ပ်ထဲ မရွှေ့ထားပါ။ ဒီကွန်ပျူတာမှာ အဲဒီလို ရွှေ့မရသေးပါ။
+installer-solstone-for-tmux-was-not-moved-into-2 = solstone for tmux ကို solstone အက်ပ်ထဲ မရွှေ့ထားပါ။ ဤကွန်ပျူတာတွင် ထိုသို့ ရွှေ့မရသေးပါ။
 
 installer-solstone-for-tmux-was-not-moved-into-3 = solstone for tmux ကို solstone အက်ပ်ထဲ မရွှေ့ထားပါ။ { $arg1 }{ $arg2 } ကို ဖန်တီးမရပါ။
 
@@ -830,13 +830,13 @@ installer-sudo-authentication-failed = { $arg1 } အထောက်အထား 
 
 installer-terminal-is-part-of-the-solstone-app = တာမီနယ်သည် solstone အက်ပ်၏ အစိတ်အပိုင်း ဖြစ်သည်။ desktop ကို ရွေးပါ။
 
-installer-test-seam-forced-package-global-refresh-failure = စမ်းသပ်မှုအတွက် ပြင်ဆင်ထားသည့် နေရာက ပက်ကေ့ချ်အားလုံးကို ပြန်စစ်ရာတွင် ပြဿနာ ဖြစ်စေခဲ့သည်။
+installer-test-seam-forced-package-global-refresh-failure = စမ်းသပ်မှုအတွက် ပြင်ဆင်ထားသည့် နေရာက ပက်ကေ့ချ် ထည့်သွင်းမှုမှတ်တမ်း၏ အထွေထွေပြန်လည်ပြင်ဆင်မှုကို မအောင်မြင်စေခဲ့သည်။
 
-installer-that-option-applies-only-to-linux-installs = အဲဒီရွေးချယ်စရာက linux တွင် ထည့်သွင်းရာ၌သာ သက်ဆိုင်သည်။
+installer-that-option-applies-only-to-linux-installs = ထိုရွေးချယ်စရာက linux တွင် ထည့်သွင်းရာ၌သာ သက်ဆိုင်သည်။
 
-installer-the-browser-could-not-open-open-the = ဘရောက်ဇာ ဖွင့်မရပါ။ အပေါ်က ကနဦး စီစဉ်သတ်မှတ်မှု လင့်ခ်ကို ဖွင့်ပါ။
+installer-the-browser-could-not-open-open-the = ဘရောက်ဇာ ဖွင့်မရပါ။ အထက်ပါ ကနဦး စီစဉ်သတ်မှတ်မှု လင့်ခ်ကို ဖွင့်ပါ။
 
-installer-the-browser-could-not-open-run-the = ဘရောက်ဇာ ဖွင့်မရပါ။ အပေါ်က ကွန်မန်းကို သုံးပါ။
+installer-the-browser-could-not-open-run-the = ဘရောက်ဇာ ဖွင့်မရပါ။ အထက်ပါ ကွန်မန်းကို သုံးပါ။
 
 installer-the-desktop-app-isn-t-available-for = { $arg1 } အတွက် ဒက်စတော့ အက်ပ် မရနိုင်ပါ။ tmux ကိုလည်း ထည့်သွင်းမထားပါ။ { $arg2 } ကို ထည့်သွင်းနေသည်။
 
@@ -852,29 +852,29 @@ installer-the-files-the-package-installed-are-not = { $arg1 } ပက်ကေ့
 
 installer-the-has-an-invalid-code-signature = { $arg1 } { $arg2 } ၏ ကုဒ်လက်မှတ် မမှန်ပါ။
 
-installer-the-has-the-wrong-bundle-identifier = { $arg1 } { $arg2 } မှာ bundle ID မှားနေသည်။
+installer-the-has-the-wrong-bundle-identifier = { $arg1 } { $arg2 } တွင် bundle ID မှားနေသည်။
 
 installer-the-has-the-wrong-signing-team = { $arg1 } { $arg2 } ၏ လက်မှတ်ထိုးသည့် အဖွဲ့ မှားနေသည်။
 
-installer-the-installed-journal-does-not-declare-this = ထည့်သွင်းထားသည့် ဂျာနယ်က ဒီဗားရှင်းအဟောင်းသည် ၎င်း၏ အခြေအနေကို ဖတ်နိုင်ကြောင်း မဖော်ပြထားပါ။ ဘာမှ မပြောင်းထားပါ။ နောက်ဆုံး ဖြန့်ချိမှုကို ထည့်သွင်းရန် { $arg1 } မပါဘဲ ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
+installer-the-installed-journal-does-not-declare-this = ထည့်သွင်းထားသည့် ဂျာနယ်က ဤဗားရှင်းအဟောင်းသည် ၎င်း၏ အခြေအနေကို ဖတ်နိုင်ကြောင်း မဖော်ပြထားပါ။ ဘာကိုမျှ မပြောင်းထားပါ။ နောက်ဆုံး ဖြန့်ချိမှုကို ထည့်သွင်းရန် { $arg1 } မပါဘဲ ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
 
 installer-the-installer-uses-from-or-downloads-a = ထည့်သွင်းရေးပရိုဂရမ်က { $arg2 } မှ { $arg1 } ကို သုံးသည် သို့မဟုတ် သတ်မှတ်ထားသည့် မိတ္တူကို ဒေါင်းလုဒ်လုပ်သည်။
 
-installer-the-journal-in-could-not-be-identified = { $arg1 } ရှိ ဂျာနယ်ကို မည်သည့်အရာဖြစ်ကြောင်း မသိနိုင်သဖြင့် ဒီထည့်သွင်းရေးပရိုဂရမ်က လွှဲမယူခဲ့ပါ — { $arg2 }။ ဘာမှ မပြောင်းထားပါ။ အကူအညီကို { $arg3 } တွင် ကြည့်ပါ။
+installer-the-journal-in-could-not-be-identified = { $arg1 } ရှိ ဂျာနယ်ကို မည်သည့်အရာဖြစ်ကြောင်း မသိနိုင်သဖြင့် ဤထည့်သွင်းရေးပရိုဂရမ်က လွှဲမယူခဲ့ပါ — { $arg2 }။ ဘာကိုမျှ မပြောင်းထားပါ။ အကူအညီကို { $arg3 } တွင် ကြည့်ပါ။
 
-installer-the-journal-in-follows-the-lane-to = { $arg1 } ရှိ ဂျာနယ်က { $arg2 } ဖြန့်ချိမှု လမ်းကြောင်းကို သုံးသည်။ အဲဒီလမ်းကြောင်းအတိုင်း ဆက်သုံးရန် { $arg3 } { $arg4 } ဖြင့် အရင် ကွန်မန်းကို ထပ်သုံးပါ။ ဘာမှ မပြောင်းထားပါ။
+installer-the-journal-in-follows-the-lane-to = { $arg1 } ရှိ ဂျာနယ်က { $arg2 } ဖြန့်ချိမှု လမ်းကြောင်းကို သုံးသည်။ ထိုလမ်းကြောင်းအတိုင်း ဆက်သုံးရန် { $arg3 } { $arg4 } ဖြင့် တူညီသည့် ကွန်မန်းကို ထပ်သုံးပါ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
-installer-the-journal-in-is-installed-as-to = { $arg1 } ရှိ ဂျာနယ်ကို { $arg2 } အဖြစ် ထည့်သွင်းထားသည်။ အပ်ဒိတ်လုပ်ရန် { $arg3 } { $arg4 } ဖြင့် အရင် ကွန်မန်းကို ထပ်သုံးပါ။ ဘာမှ မပြောင်းထားပါ။
+installer-the-journal-in-is-installed-as-to = { $arg1 } ရှိ ဂျာနယ်ကို { $arg2 } အဖြစ် ထည့်သွင်းထားသည်။ အပ်ဒိတ်လုပ်ရန် { $arg3 } { $arg4 } ဖြင့် တူညီသည့် ကွန်မန်းကို ထပ်သုံးပါ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
-installer-the-journal-in-was-installed-by-the = { $arg1 } ရှိ ဂျာနယ်ကို ဂျာနယ်၏ ကိုယ်ပိုင် ထည့်သွင်းရေးပရိုဂရမ်က ထည့်သွင်းခဲ့သည်။ ဒီထည့်သွင်းရေးပရိုဂရမ်ဖြင့် ဖြုတ်ရန် အရင် { $arg2 } ဖြင့် သုံးပါ။ ထိုနေရာမှာပင် ဂျာနယ်ကို လွှဲယူပေးမည်။ ပြီးလျှင် ဖြုတ်ပါ။ ဘာမှ မပြောင်းထားပါ။
+installer-the-journal-in-was-installed-by-the = { $arg1 } ရှိ ဂျာနယ်ကို ဂျာနယ်၏ ကိုယ်ပိုင် ထည့်သွင်းရေးပရိုဂရမ်က ထည့်သွင်းခဲ့သည်။ ဤထည့်သွင်းရေးပရိုဂရမ်ဖြင့် ဖြုတ်ရန် { $arg2 } ဖြင့် ဦးစွာ သုံးပါ။ ထိုနေရာ၌ပင် ဂျာနယ်ကို လွှဲယူပေးမည်။ ပြီးလျှင် ဖြုတ်ပါ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
-installer-the-journal-installed-and-is-ready-to = { $arg1 }။ ဂျာနယ် ထည့်သွင်းပြီး သုံးနိုင်ပြီ။ ဒီထည့်သွင်းရေးပရိုဂရမ်က ထည့်သွင်းပြီးကြောင်း မှတ်သားမရပါ။ အပေါ်က ပြဿနာကို ပြင်ပြီးလျှင် မှတ်သားရန် အရင် { $arg2 } ကွန်မန်းကို ထပ်သုံးပါ။
+installer-the-journal-installed-and-is-ready-to = { $arg1 }။ ဂျာနယ် ထည့်သွင်းပြီး သုံးနိုင်ပြီ။ ဤထည့်သွင်းရေးပရိုဂရမ်က ထည့်သွင်းပြီးကြောင်း မှတ်သားမရပါ။ အထက်ပါ ပြဿနာကို ပြင်ပြီးလျှင် မှတ်သားရန် တူညီသည့် { $arg2 } ကွန်မန်းကို ထပ်သုံးပါ။
 
 installer-the-journal-installer-did-not-verify-the = Journal ထည့်သွင်းရေးပရိုဂရမ်က ရှိပြီးသား ဖိုင်များကို စစ်ဆေးအတည်မပြုခဲ့ပါ။
 
-installer-the-journal-is-installed-but-its-model = ဂျာနယ် ထည့်သွင်းပြီးသော်လည်း ၎င်း၏ မော်ဒယ် ထည့်သွင်းမှု မပြီးပါ။ ဂျာနယ်ထဲမှ ဘာကိုမျှ မဖယ်ရှားထားပါ။ အပြီးသတ်ရန် { $arg1 } { $arg2 } ကို သုံးပြီးနောက် { $arg3 } ကို သုံးပါ။
+installer-the-journal-is-installed-but-its-model = ဂျာနယ် ထည့်သွင်းပြီးသော်လည်း ၎င်း၏ မော်ဒယ် ထည့်သွင်းမှု မပြီးပါ။ ဂျာနယ်ထဲမှ ဘာကိုမျှ မဖယ်ရှားထားပါ။ အပြီးသတ်ရန် { $arg1 } { $arg2 } ကို သုံးပြီးနောက် { $arg3 }
 
-installer-the-journal-was-not-installed-so-the = { $arg1 }။ ဂျာနယ် ထည့်သွင်းမထားပါ။ { $arg2 } အရင် { $arg3 } ကွန်မန်းကို ထပ်သုံးပါ။
+installer-the-journal-was-not-installed-so-the = { $arg1 }။ ဂျာနယ် ထည့်သွင်းမထားသဖြင့် { $arg2 } တူညီသည့် { $arg3 } ကွန်မန်းကို ထပ်သုံးပါ။
 
 installer-the-mac-app-installer-does-not-remove = mac အက်ပ် ထည့်သွင်းရေးပရိုဂရမ်က အက်ပ်များကို မဖယ်ရှားပါ။
 
@@ -890,17 +890,17 @@ installer-the-package-database-lists-something-other-than = ပက်ကေ့�
 
 installer-the-package-does-not-match-the-signed = { $arg1 }{ $arg2 } ပက်ကေ့ချ်က လက်မှတ်ထိုးထားသည့် ဖြန့်ချိမှုနှင့် မကိုက်ညီပါ။
 
-installer-the-package-on-this-computer-is-for = ဒီကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ်က { $arg2 } အတွက်ဖြစ်ပြီး ဒီဖြန့်ချိမှုက { $arg3 } အတွက် ဖြစ်သည်။
+installer-the-package-on-this-computer-is-for = ဤကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ်က { $arg2 } အတွက်ဖြစ်ပြီး ဤဖြန့်ချိမှုက { $arg3 } အတွက် ဖြစ်သည်။
 
-installer-the-package-on-this-computer-is-newer = ဒီကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ် { $arg2 } က ဒီဖြန့်ချိမှုထက် ပိုသစ်သည်။
+installer-the-package-on-this-computer-is-newer = ဤကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ် { $arg2 } က ဤဖြန့်ချိမှုထက် ပိုသစ်သည်။
 
-installer-the-package-on-this-computer-is-not = ဒီကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ် ထည့်သွင်းမှု မပြီးသေးပါ။ { $arg2 } ဖြင့် အရင် စစ်ဆေးပါ။
+installer-the-package-on-this-computer-is-not = ဤကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ် ထည့်သွင်းမှု မပြီးသေးပါ။ { $arg2 } ဖြင့် ဦးစွာ စစ်ဆေးပါ။
 
-installer-the-package-on-this-computer-now-updates = ဒီကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ်ကို အခု ဒီထည့်သွင်းရေးပရိုဂရမ်ဖြင့် အပ်ဒိတ်လုပ်သည်။
+installer-the-package-on-this-computer-now-updates = ဤကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ်ကို ယခု ဤထည့်သွင်းရေးပရိုဂရမ်ဖြင့် အပ်ဒိတ်လုပ်သည်။
 
 installer-the-signing-identity-could-not-be-read = { $arg1 } { $arg2 } ၏ လက်မှတ်ထိုးသူ အထောက်အထားကို ဖတ်မရပါ။
 
-installer-the-solstone-app-can-t-start-on = လိုအပ်သော လိုင်ဘရီများ ထည့်သွင်းမထားသဖြင့် ဒီကွန်ပျူတာမှာ solstone အက်ပ် စတင်မရသေးပါ{ $arg1 }။ { $arg2 } ဖြင့် လိုင်ဘရီများကို ထည့်သွင်းပြီး အရင် ကွန်မန်းကို ထပ်သုံးပါ။
+installer-the-solstone-app-can-t-start-on = လိုအပ်သော လိုင်ဘရီများ ထည့်သွင်းမထားသဖြင့် ဤကွန်ပျူတာတွင် solstone အက်ပ် စတင်မရသေးပါ{ $arg1 }။ { $arg2 } ဖြင့် လိုင်ဘရီများကို ထည့်သွင်းပြီး တူညီသည့် ကွန်မန်းကို ထပ်သုံးပါ။
 
 installer-the-solstone-app-could-not-take-over = solstone အက်ပ်က solstone for tmux ကို လွှဲယူမရပါ — { $arg1 }
 
@@ -912,37 +912,37 @@ installer-the-version-it-selects-does-not-match = ၎င်းရွေးသေ
 
 installer-the-version-it-selects-does-not-match-2 = ၎င်းရွေးသော ဗားရှင်းက ၎င်း၏ ဖြန့်ချိမှုမှတ်တမ်းနှင့် မကိုက်ညီပါ။
 
-installer-the-version-it-selects-has-an-invalid = ၎င်းရွေးသော ဗားရှင်းမှာ digest မှတ်တမ်း မမှန်ပါ။
+installer-the-version-it-selects-has-an-invalid = ၎င်းရွေးသော ဗားရှင်းတွင် digest မှတ်တမ်း မမှန်ပါ။
 
-installer-the-version-it-selects-has-no-record = ၎င်းရွေးသော ဗားရှင်းမှာ { $arg1 } မှတ်တမ်း မရှိပါ။
+installer-the-version-it-selects-has-no-record = ၎င်းရွေးသော ဗားရှင်းတွင် { $arg1 } မှတ်တမ်း မရှိပါ။
 
 installer-the-version-it-selects-is-not-a = ၎င်းရွေးသော ဗားရှင်းက တကယ့် ဖိုင်လမ်းညွှန် မဟုတ်ပါ။
 
 installer-then-open-solstone-from-your-app-menu = ပြီးလျှင် အက်ပ်မီနူးမှ solstone ကို ဖွင့်ပါ။ ၎င်း၏ ဂျာနယ်တဘ်က ဂျာနယ်ကို ရှာပေးပြီး တစ်ချက်နှိပ်ရုံဖြင့် ချိတ်ဆက်သည်။
 
-installer-then-run-on-this-computer-and-open = ပြီးလျှင် ဒီကွန်ပျူတာမှာ { $arg1 } { $arg2 } ကို သုံးပါ။ ပြပေးသည့် လင့်ခ်ကို တစ်မိနစ်အတွင်း အခြားကွန်ပျူတာမှာ ဖွင့်ပါ။
+installer-then-run-on-this-computer-and-open = ပြီးလျှင် ဤကွန်ပျူတာတွင် { $arg1 } { $arg2 } ကို သုံးပါ။ ပြပေးသည့် လင့်ခ်ကို တစ်မိနစ်အတွင်း အခြားကွန်ပျူတာတွင် ဖွင့်ပါ။
 
-installer-this-computer-has-a-second-journal-installation = ဒီကွန်ပျူတာရှိ { $arg1 } တွင် ဂျာနယ်၏ ကိုယ်ပိုင် ထည့်သွင်းရေးပရိုဂရမ်ဖြင့် ထည့်သွင်းထားသော ဒုတိယဂျာနယ် ရှိသည်။ ဒါကြောင့် ဒီထည့်သွင်းရေးပရိုဂရမ်က နှစ်ခုလုံးကို မပြောင်းပါ။ ဘာမှ မပြောင်းထားပါ။ အကူအညီကို { $arg2 } တွင် ကြည့်ပါ။
+installer-this-computer-has-a-second-journal-installation = ဤကွန်ပျူတာရှိ { $arg1 } တွင် ဂျာနယ်၏ ကိုယ်ပိုင် ထည့်သွင်းရေးပရိုဂရမ်ဖြင့် ထည့်သွင်းထားသော ဒုတိယဂျာနယ် ရှိသည်။ ထို့ကြောင့် ဤထည့်သွင်းရေးပရိုဂရမ်က နှစ်ခုလုံးကို မပြောင်းပါ။ ဘာကိုမျှ မပြောင်းထားပါ။ အကူအညီကို { $arg2 } တွင် ကြည့်ပါ။
 
-installer-this-installer-could-not-put-back-its = { $arg1 }။ ဒီထည့်သွင်းရေးပရိုဂရမ်က { $arg2 } တွင် ထည့်သွင်းမှုမှတ်တမ်းကို ပြန်ထားမရပါ။
+installer-this-installer-could-not-put-back-its = { $arg1 }။ ဤထည့်သွင်းရေးပရိုဂရမ်က { $arg2 } တွင် ထည့်သွင်းမှုမှတ်တမ်းကို ပြန်ထားမရပါ။
 
-installer-this-installer-did-not-take-it-over = { $arg1 } ဒီထည့်သွင်းရေးပရိုဂရမ်က လွှဲမယူခဲ့ပါ။ ဘာမှ မပြောင်းထားပါ။
+installer-this-installer-did-not-take-it-over = { $arg1 } ဤထည့်သွင်းရေးပရိုဂရမ်က လွှဲမယူခဲ့ပါ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
-installer-this-installer-did-not-take-over-your = { $arg1 }။ ဒီထည့်သွင်းရေးပရိုဂရမ်က ဂျာနယ်ကို လွှဲမယူခဲ့ပါ။ { $arg2 } တွင် အရင်အတိုင်း အလုပ်လုပ်သည်။ { $arg3 } အရင် { $arg4 } ကွန်မန်းကို သုံးပြီး ထပ်စမ်းပါ။
+installer-this-installer-did-not-take-over-your = { $arg1 }။ ဤထည့်သွင်းရေးပရိုဂရမ်က ဂျာနယ်ကို လွှဲမယူခဲ့ပါ။ { $arg2 } တွင် ယခင်အတိုင်း အလုပ်လုပ်သည်။ { $arg3 } တူညီသည့် { $arg4 } ကွန်မန်းကို သုံးပြီး ထပ်စမ်းပါ။
 
-installer-this-installs-the-solstone-app-moves-solstone = solstone အက်ပ်ကို ထည့်သွင်းပြီး solstone for tmux ကို အဲဒီအက်ပ်ထဲ ရွှေ့ကာ solstone for tmux ကို ဖယ်ရှားမည်။ စောင့်နေဆဲ အရာများက solstone အက်ပ်မှတစ်ဆင့် ဂျာနယ်ထဲ ဝင်မည်။ မဝင်နိုင်သည့် အရာများ ဒီကွန်ပျူတာမှာ ကျန်မည်။
+installer-this-installs-the-solstone-app-moves-solstone = solstone အက်ပ်ကို ထည့်သွင်းပြီး solstone for tmux ကို ထိုအက်ပ်ထဲ ရွှေ့ကာ solstone for tmux ကို ဖယ်ရှားမည်။ စောင့်နေဆဲ အရာများက solstone အက်ပ်မှတစ်ဆင့် ဂျာနယ်ထဲ ဝင်မည်။ မဝင်နိုင်သည့် အရာများ ဤကွန်ပျူတာတွင် ကျန်မည်။
 
-installer-this-moves-solstone-for-tmux-into-the = solstone for tmux ကို solstone အက်ပ်ထဲ ရွှေ့ပြီး solstone for tmux ကို ဖယ်ရှားမည်။ စောင့်နေဆဲ အရာများက solstone အက်ပ်မှတစ်ဆင့် ဂျာနယ်ထဲ ဝင်မည်။ မဝင်နိုင်သည့် အရာများ ဒီကွန်ပျူတာမှာ ကျန်မည်။ solstone အက်ပ်ကို တွဲမချိတ်ရသေးလျှင် solstone for tmux သုံးနေသည့် ဂျာနယ်နှင့် တွဲချိတ်မည်။
+installer-this-moves-solstone-for-tmux-into-the = solstone for tmux ကို solstone အက်ပ်ထဲ ရွှေ့ပြီး solstone for tmux ကို ဖယ်ရှားမည်။ စောင့်နေဆဲ အရာများက solstone အက်ပ်မှတစ်ဆင့် ဂျာနယ်ထဲ ဝင်မည်။ မဝင်နိုင်သည့် အရာများ ဤကွန်ပျူတာတွင် ကျန်မည်။ solstone အက်ပ်ကို တွဲမချိတ်ရသေးလျှင် solstone for tmux သုံးနေသည့် ဂျာနယ်နှင့် တွဲချိတ်မည်။
 
-installer-this-older-journal-cannot-be-safely-installed = ဒီဂျာနယ် ဗားရှင်းအဟောင်းကို ဒီနေရာမှာ စိတ်ချစွာ ထည့်သွင်းမရပါ။ ဘာမှ မပြောင်းထားပါ။ နောက်ဆုံး ဖြန့်ချိမှုကို ထည့်သွင်းရန် { $arg1 } မပါဘဲ ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
+installer-this-older-journal-cannot-be-safely-installed = ဤဂျာနယ် ဗားရှင်းအဟောင်းကို ဤနေရာတွင် စိတ်ချစွာ ထည့်သွင်းမရပါ။ ဘာကိုမျှ မပြောင်းထားပါ။ နောက်ဆုံး ဖြန့်ချိမှုကို ထည့်သွင်းရန် { $arg1 } မပါဘဲ ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
 
-installer-this-package-route-cannot-install-an-older = ဒီပက်ကေ့ချ် လမ်းကြောင်းမှ ဂျာနယ် ဗားရှင်းအဟောင်းကို ထည့်သွင်းမရပါ။ ဘာမှ မပြောင်းထားပါ။ နောက်ဆုံး ဖြန့်ချိမှုကို ထည့်သွင်းရန် { $arg1 } မပါဘဲ ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
+installer-this-package-route-cannot-install-an-older = ဤပက်ကေ့ချ် လမ်းကြောင်းမှ ဂျာနယ် ဗားရှင်းအဟောင်းကို ထည့်သွင်းမရပါ။ ဘာကိုမျှ မပြောင်းထားပါ။ နောက်ဆုံး ဖြန့်ချိမှုကို ထည့်သွင်းရန် { $arg1 } မပါဘဲ ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
 
-installer-this-release-cannot-verify-the-installed-journal = ဒီဖြန့်ချိမှုဖြင့် ထည့်သွင်းထားသည့် ဂျာနယ်ပရိုဂရမ်ကို စစ်ဆေးအတည်ပြုမရပါ။ လက်ရှိ ထည့်သွင်းမှုကို စစ်ဆေးအတည်ပြုရန် { $arg1 } မှ ဂျာနယ် ထည့်သွင်းရေးပရိုဂရမ်ကို သုံးပါ။ ထည့်သွင်းမှုမှတ်တမ်းမှ ထည့်သွင်းထားသည့် လမ်းကြောင်းရှေ့ဆက်၊ အခန်းကဏ္ဍနှင့် ဂျာနယ်ဗားရှင်းကို ထည့်ပေးပါ။
+installer-this-release-cannot-verify-the-installed-journal = ဤဖြန့်ချိမှုဖြင့် ထည့်သွင်းထားသည့် ဂျာနယ်ပရိုဂရမ်ကို စစ်ဆေးအတည်ပြုမရပါ။ လက်ရှိ ထည့်သွင်းမှုကို စစ်ဆေးအတည်ပြုရန် { $arg1 } မှ ဂျာနယ် ထည့်သွင်းရေးပရိုဂရမ်ကို သုံးပါ။ ထည့်သွင်းမှုမှတ်တမ်းမှ ထည့်သွင်းထားသည့် လမ်းကြောင်းရှေ့ဆက်၊ အခန်းကဏ္ဍနှင့် ဂျာနယ်ဗားရှင်းကို ထည့်ပေးပါ။
 
-installer-this-release-has-no-file-inventory-for = ဒီဖြန့်ချိမှုမှာ { $arg1 } ပက်ကေ့ချ်အတွက် ဖိုင်စာရင်း မရှိပါ။
+installer-this-release-has-no-file-inventory-for = ဤဖြန့်ချိမှုတွင် { $arg1 } ပက်ကေ့ချ်အတွက် ဖိုင်စာရင်း မရှိပါ။
 
-installer-this-release-s-file-inventory-for-the = ဒီဖြန့်ချိမှု၏ { $arg1 } ပက်ကေ့ချ်အတွက် ဖိုင်စာရင်းကို သုံးမရပါ။
+installer-this-release-s-file-inventory-for-the = ဤဖြန့်ချိမှု၏ { $arg1 } ပက်ကေ့ချ်အတွက် ဖိုင်စာရင်းကို သုံးမရပါ။
 
 installer-tmux-artifact-digest-is-invalid = Tmux ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်၏ digest မမှန်ပါ။
 
@@ -1002,13 +1002,13 @@ installer-tmux-target-manifest-is-missing-the-selected = Tmux ပစ်မှတ
 
 installer-tmux-target-schema-version-is-unsupported = Tmux ပစ်မှတ် { $arg1 } ကို မပံ့ပိုးပါ။
 
-installer-to-add-the-solstone-app-on-this = ဒီကွန်ပျူတာမှာ solstone အက်ပ်ကို ထည့်ရန် သုံးရန် —
+installer-to-add-the-solstone-app-on-this = ဤကွန်ပျူတာတွင် solstone အက်ပ်ကို ထည့်ရန် သုံးရန် —
 
 installer-to-finish-setup-open-your-journal-s = ကနဦး စီစဉ်သတ်မှတ်မှုကို အပြီးသတ်ရန် ဂျာနယ်လိပ်စာ အဆုံးတွင် { $arg1 } ထည့်ပြီး ဖွင့်ပါ။ ပုံမှန်အားဖြင့် { $arg2 } ဖြစ်သည်။
 
 installer-to-get-updates-through-your-system-s = စနစ်၏ အပ်ဒိတ်ကိရိယာမှတစ်ဆင့် အပ်ဒိတ်များရရန် solstone သိုမှီးရာကို ထည့်ပါ — { $arg1 }
 
-installer-to-use-the-apps-in-this-shell = ဒီ shell တွင် အက်ပ်များ သုံးရန် — . "{ $arg1 }/solstone/env"
+installer-to-use-the-apps-in-this-shell = ဤ shell တွင် အက်ပ်များ သုံးရန် — . "{ $arg1 }/solstone/env"
 
 installer-tree-receipt-directory-is-not-writable = ဖိုင်အဆင့်ဆင့် ထည့်သွင်းမှုမှတ်တမ်း ဖိုင်လမ်းညွှန် { $arg1 } တွင် ရေးမရပါ။
 
@@ -1032,7 +1032,7 @@ installer-tree-receipt-path-is-not-a-regular = ဖိုင်အဆင့်ဆ
 
 installer-tree-state-for-changed-before-installation = မထည့်သွင်းမီ { $arg1 } အတွက် ဖိုင်အဆင့်ဆင့် အခြေအနေ ပြောင်းသွားသည်။
 
-installer-tree-state-for-has-no-ownership-receipt = { $arg1 } အတွက် ဖိုင်အဆင့်ဆင့် အခြေအနေမှာ ပိုင်ဆိုင်မှုမှတ်တမ်း မရှိပါ။
+installer-tree-state-for-has-no-ownership-receipt = { $arg1 } အတွက် ဖိုင်အဆင့်ဆင့် အခြေအနေတွင် ပိုင်ဆိုင်မှုမှတ်တမ်း မရှိပါ။
 
 installer-tree-state-for-is-incomplete = { $arg1 } အတွက် ဖိုင်အဆင့်ဆင့် အခြေအနေ မပြည့်စုံပါ။
 
@@ -1050,7 +1050,7 @@ installer-unknown-argument = အသိအမှတ်မပြုသည့် �
 
 installer-unknown-field = { "မသိသော အကွက်: " }
 
-installer-unknown-key = { "မသိသော သော့: " }
+installer-unknown-key = { "မသိသော ကီး: " }
 
 installer-unknown-or-empty-release-field = မသိသော သို့မဟုတ် အလွတ် ဖြန့်ချိမှု အကွက်
 
@@ -1060,7 +1060,7 @@ installer-unrecognized-component = မသိသော အစိတ်အပိ�
 
 installer-unrecognized-mac-component = မသိသော mac အစိတ်အပိုင်း — { $arg1 }
 
-installer-unsafe-native-manifest-key = { "native မန်နီဖက်စ်ဖိုင်တွင် စိတ်မချရသော သော့: " }
+installer-unsafe-native-manifest-key = { "native မန်နီဖက်စ်ဖိုင်တွင် စိတ်မချရသော ကီး: " }
 
 installer-unsupported-architecture-for-desktop = Desktop အတွက် မပံ့ပိုးသော ဗိသုကာပုံစံ — { $arg1 }
 
@@ -1072,7 +1072,7 @@ installer-unsupported-url-scheme = မပံ့ပိုးသော URL လိ�
 
 installer-unterminated-string = အဆုံးသတ်မထားသော စာသား
 
-installer-update-only-components-already-owned-by-this = ဒီထည့်သွင်းရေးပရိုဂရမ်က ပိုင်ဆိုင်ထားပြီးသား အစိတ်အပိုင်းများကိုသာ အပ်ဒိတ်လုပ်ပါ။
+installer-update-only-components-already-owned-by-this = ဤထည့်သွင်းရေးပရိုဂရမ်က ပိုင်ဆိုင်ထားပြီးသား အစိတ်အပိုင်းများကိုသာ အပ်ဒိတ်လုပ်ပါ။
 
 installer-url-contains-forbidden-fragment = URL တွင် ခွင့်မပြုသော fragment ပါသည် — { $arg1 }
 
@@ -1094,18 +1094,18 @@ installer-was-not-moved-into-place = { $arg1 } ကို ထားရမည့�
 
 installer-without-a-selection-an-interactive-terminal-shows = ဘာမျှ မရွေးလျှင် တုံ့ပြန်နိုင်သည့် တာမီနယ်က အစိတ်အပိုင်း မီနူးကို ပြသည်။
 
-installer-without-this-installer-s-record-so-this = ဒီထည့်သွင်းရေးပရိုဂရမ်၏ မှတ်တမ်း မရှိသဖြင့် ၎င်းက မပြောင်းပါ။ ဘာမှ မပြောင်းထားပါ။
+installer-without-this-installer-s-record-so-this = ဤထည့်သွင်းရေးပရိုဂရမ်၏ မှတ်တမ်း မရှိသဖြင့် ၎င်းက မပြောင်းပါ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
 installer-your-journal-and-the-solstone-app-update = ဂျာနယ်နှင့် solstone အက်ပ်က အလိုအလျောက် အပ်ဒိတ်လုပ်သည်။ တစ်ရက်တစ်ကြိမ် ဗားရှင်းအသစ် ရှိမရှိ စစ်ဆေးပြီး နောက်ခံတွင် ထည့်သွင်းသည်။ ဂျာနယ်က အလိုအလျောက် ပြန်မစတင်ပါ။ နောက်တစ်ကြိမ် စတင်ချိန်တွင် ဗားရှင်းအသစ်ကို သုံးမည်။ ပိတ်ရန် — { $arg1 }
 
-installer-your-journal-now-updates-with-this-installer = အခု ဂျာနယ်ကို ရှိနေသည့်နေရာ { $arg1 } မှာပဲ ဒီထည့်သွင်းရေးပရိုဂရမ်ဖြင့် အပ်ဒိတ်လုပ်သည်။
+installer-your-journal-now-updates-with-this-installer = ယခု ဂျာနယ်ကို ရှိနေသည့်နေရာ { $arg1 } ၌ပင် ဤထည့်သွင်းရေးပရိုဂရမ်ဖြင့် အပ်ဒိတ်လုပ်သည်။
 
 installer-your-journal-updates-itself-once-a-day = ဂျာနယ်က အလိုအလျောက် အပ်ဒိတ်လုပ်သည်။ တစ်ရက်တစ်ကြိမ် ဗားရှင်းအသစ် ရှိမရှိ စစ်ဆေးပြီး နောက်ခံတွင် ထည့်သွင်းသည်။ ဂျာနယ် နောက်တစ်ကြိမ် စတင်ချိန်တွင် ဗားရှင်းအသစ်ကို သုံးမည်။ ပိတ်ရန် — { $arg1 }
 
-installer-your-journal-was-updated-where-it-is = { $arg1 }။ ဂျာနယ်ကို ရှိနေသည့်နေရာ { $arg2 } မှာပဲ အပ်ဒိတ်လုပ်ပြီး။ ဒီထည့်သွင်းရေးပရိုဂရမ်က လွှဲယူခဲ့ခြင်း မရှိပါ။ အပေါ်က ပြဿနာကို ပြင်ပြီးလျှင် အရင် { $arg3 } ကွန်မန်းကို ထပ်သုံးပါ။
+installer-your-journal-was-updated-where-it-is = { $arg1 }။ ဂျာနယ်ကို ရှိနေသည့်နေရာ { $arg2 } ၌ပင် အပ်ဒိတ်လုပ်ခဲ့သော်လည်း ဤထည့်သွင်းရေးပရိုဂရမ်က လွှဲယူခဲ့ခြင်း မရှိပါ။ အထက်ပါ ပြဿနာကို ပြင်ပြီးလျှင် တူညီသည့် { $arg3 } ကွန်မန်းကို ထပ်သုံးပါ။
 
 installer-your-package-manager = သုံးနေသည့် ပက်ကေ့ချ် စီမံကိရိယာ
 
 installer-journal-viewer-dependencies = ဂျာနယ်က ဘရောက်ဇာထဲတွင် ဖွင့်မည်။ သီးခြားဝင်းဒိုးအတွက် ဒက်စတော့ လိုင်ဘရီများ ထည့်သွင်းရန် { $arg1 } ကို သုံးပါ။
 
-installer-journal-viewer-system-package = ဂျာနယ်က ဘရောက်ဇာထဲတွင် ဖွင့်မည်။ ဒီကွန်ပျူတာမှာ ဂျာနယ်ဝင်းဒိုး သုံးရန် AppArmor ပရိုဖိုင်ပါသည့် solstone ဒက်စတော့ စနစ်ပက်ကေ့ချ်ကို ထည့်သွင်းပါ။
+installer-journal-viewer-system-package = ဂျာနယ်က ဘရောက်ဇာထဲတွင် ဖွင့်မည်။ ဤကွန်ပျူတာတွင် ဂျာနယ်ဝင်းဒိုး သုံးရန် AppArmor ပရိုဖိုင်ပါသည့် solstone ဒက်စတော့ စနစ်ပက်ကေ့ချ်ကို ထည့်သွင်းပါ။
