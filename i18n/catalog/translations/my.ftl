@@ -18,17 +18,17 @@ installer-4-tmux-only = { "  4) tmux သာ\u000a" }
 
 installer-a-home-directory-is-required-to-check = ဂျာနယ် ထည့်သွင်းထားခြင်း ရှိမရှိ စစ်ဆေးရန် ပင်မဖိုင်လမ်းညွှန် လိုသည်။
 
-installer-a-journal-is-already-installed-for-help = ဂျာနယ် ထည့်သွင်းထားပြီးဖြစ်သည် { $arg1 } အကူအညီကို { $arg2 } တွင် ကြည့်ပါ။
+installer-a-journal-is-already-installed-for-help = ဂျာနယ် ထည့်သွင်းထားပြီးဖြစ်သည်။ { $arg1 } အကူအညီကို { $arg2 } တွင် ကြည့်ပါ။
 
-installer-a-journal-is-already-installed-from-a = ဂျာနယ်ကို { $arg1 } သို့မဟုတ် { $arg2 } ပက်ကေ့ချ်မှ ထည့်သွင်းထားပြီးဖြစ်သည် { $arg3 } ဒီထည့်သွင်းရေးပရိုဂရမ်ဖြင့် ဖြုတ်ရန် အရင် { $arg4 } နှင့် အသုံးပြုပြီး ထည့်သွင်းထားမှုကို စာရင်းသွင်းပါ။ ပြီးလျှင် ဖြုတ်ပါ။
+installer-a-journal-is-already-installed-from-a = ဂျာနယ်ကို { $arg1 } သို့မဟုတ် { $arg2 } ပက်ကေ့ချ်မှ ထည့်သွင်းထားပြီးဖြစ်သည်။ { $arg3 } ဤထည့်သွင်းရေးပရိုဂရမ်ဖြင့် ဖြုတ်ရန် { $arg4 } ဖြင့် ဦးစွာ အသုံးပြုပြီး ထည့်သွင်းထားမှုကို စာရင်းသွင်းပါ။ ပြီးလျှင် ဖြုတ်ပါ။
 
-installer-a-journal-is-already-installed-from-a-2 = ဂျာနယ်ကို { $arg1 } သို့မဟုတ် { $arg2 } ပက်ကေ့ချ်မှ ထည့်သွင်းထားပြီးဖြစ်သည် { $arg3 } ဒီထည့်သွင်းရေးပရိုဂရမ်ဖြင့် အပ်ဒိတ်လုပ်ရန် { $arg4 } နှင့် အသုံးပြုပါ။
+installer-a-journal-is-already-installed-from-a-2 = ဂျာနယ်ကို { $arg1 } သို့မဟုတ် { $arg2 } ပက်ကေ့ချ်မှ ထည့်သွင်းထားပြီးဖြစ်သည်။ { $arg3 } ဤထည့်သွင်းရေးပရိုဂရမ်ဖြင့် အပ်ဒိတ်လုပ်ရန် ယင်းအစား { $arg4 } ဖြင့် အသုံးပြုပါ။
 
-installer-a-journal-is-already-installed-in = { $arg1 } တွင် ဂျာနယ် ထည့်သွင်းထားပြီးဖြစ်သည် { $arg2 }
+installer-a-journal-is-already-installed-in = { $arg1 } တွင် ဂျာနယ် ထည့်သွင်းထားပြီးဖြစ်သည်။ { $arg2 }
 
-installer-a-journal-is-already-installed-in-to = { $arg1 } တွင် ဂျာနယ် ထည့်သွင်းထားပြီးဖြစ်သည် { $arg2 } ထိုဂျာနယ်ကို အပြီးသတ်ရန် သို့မဟုတ် အပ်ဒိတ်လုပ်ရန် { $arg3 } ကို သုံးပါ။
+installer-a-journal-is-already-installed-in-to = { $arg1 } တွင် ဂျာနယ် ထည့်သွင်းထားပြီးဖြစ်သည်။ { $arg2 } ထိုဂျာနယ်ကို အပြီးသတ်ရန် သို့မဟုတ် အပ်ဒိတ်လုပ်ရန် { $arg3 } ကို သုံးပါ။
 
-installer-a-journal-package-is-installed-on-this = ဒီကွန်ပျူတာမှာ ဂျာနယ်ပက်ကေ့ချ်တစ်ခုလည်း ထည့်သွင်းထားသည်။
+installer-a-journal-package-is-installed-on-this = ဤကွန်ပျူတာတွင် ဂျာနယ်ပက်ကေ့ချ်တစ်ခုလည်း ထည့်သွင်းထားသည်။
 
 installer-absolute-install-directory-default = ထည့်သွင်းမည့် ဖိုင်လမ်းညွှန်၏ လမ်းကြောင်းအပြည့်အစုံ (မူလတန်ဖိုး — { $arg1 })
 
@@ -38,7 +38,7 @@ installer-after-setup-open-and-choose-pair-a = ကနဦး စီစဉ်သ�
 
 installer-after-setup-run-and-choose-pair-a = ကနဦး စီစဉ်သတ်မှတ်ပြီးလျှင် { $arg1 } { $arg2 } ကို သုံးပြီး တွဲချိတ်လင့်ခ် ပြုလုပ်ရန် စက် တွဲချိတ် ကို ရွေးပါ။
 
-installer-after-setup-run-on-this-computer-open = ကနဦး စီစဉ်သတ်မှတ်ပြီးလျှင် ဒီကွန်ပျူတာမှာ { $arg1 } { $arg2 } ကို သုံးပါ။ တစ်မိနစ်အတွင်း အခြားကွန်ပျူတာမှာ လင့်ခ်ကို ဖွင့်ပြီး တွဲချိတ်လင့်ခ် ပြုလုပ်ရန် စက် တွဲချိတ် ကို ရွေးပါ။
+installer-after-setup-run-on-this-computer-open = ကနဦး စီစဉ်သတ်မှတ်ပြီးလျှင် ဤကွန်ပျူတာတွင် { $arg1 } { $arg2 } ကို သုံးပါ။ တစ်မိနစ်အတွင်း အခြားကွန်ပျူတာတွင် လင့်ခ်ကို ဖွင့်ပြီး တွဲချိတ်လင့်ခ် ပြုလုပ်ရန် စက် တွဲချိတ် ကို ရွေးပါ။
 
 installer-all-selected-components-installed-successfully = ရွေးထားသည့် အစိတ်အပိုင်းအားလုံးကို ထည့်သွင်းပြီး။
 
@@ -46,7 +46,7 @@ installer-an-empty-package-receipt-was-left-at = { $arg1 } တွင် ပက�
 
 installer-an-existing-journal-installation-uses-the-low = ရှိပြီးသား ဂျာနယ် ထည့်သွင်းမှုက အခြေခံ ဂျာနယ် စတင်ပြင်ဆင်မှုကို သုံးသည်။ { $arg1 } { $arg2 } ဖြင့် အပ်ဒိတ်လုပ်ပါ။
 
-installer-and-nothing-was-changed-to-fix-then = { $arg1 } { $arg2 } နှင့် { $arg3 }။ ဘာမှ မပြောင်းထားပါ။ ပြင်ရန် { $arg4 } ကို လုပ်ပြီး ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
+installer-and-nothing-was-changed-to-fix-then = { $arg1 } { $arg2 }။ { $arg3 } ဘာကိုမျှ မပြောင်းထားပါ။ ပြင်ဆင်ရန်: { $arg4 } (ပြီးလျှင် ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။)
 
 installer-another-platform-installation-holds-the-tree-lock = အခြား ပလက်ဖောင်း ထည့်သွင်းမှုတစ်ခုက { $arg1 } တွင် ဖိုင်အဆင့်ဆင့်အတွက် သော့ကို ရယူထားသည်။
 
@@ -58,7 +58,7 @@ installer-arrays-are-not-permitted-in-journal-manifests = ဂျာနယ် မ
 
 installer-available-mac-components-journal-app-solstone-app = mac အတွက် ရနိုင်သည့် အစိတ်အပိုင်းများ — ဂျာနယ်အက်ပ်၊ solstone အက်ပ်
 
-installer-bootstrap-contract-version-is-unsupported-requires-2 = စတင်ပြင်ဆင်မှု စာချုပ်ပုံစံ ဗားရှင်း { $arg1 } ကို မပံ့ပိုးပါ (>= 2 လိုသည်)။
+installer-bootstrap-contract-version-is-unsupported-requires-2 = စတင်ပြင်ဆင်မှု အင်တာဖေ့စ် သဘောတူသတ်မှတ်ချက် ဗားရှင်း { $arg1 } ကို မပံ့ပိုးပါ (>= 2 လိုသည်)။
 
 installer-bootstrap-revision-is-unsupported-requires-2 = စတင်ပြင်ဆင်မှု ပြင်ဆင်ချက်အဆင့် { $arg1 } ကို မပံ့ပိုးပါ (>= 2 လိုသည်)။
 
@@ -106,7 +106,7 @@ installer-could-not-detach-the-verified-disk-image = စစ်ဆေးအတည
 
 installer-could-not-discard-empty-tree-uninstall-receipt = ဖိုင်အဆင့်ဆင့် ဖြုတ်မှုမှတ်တမ်း အလွတ်ကို ပယ်ဖျက်မရပါ။
 
-installer-could-not-download-and-verify-minisign-check = { $arg1 } ကို ဒေါင်းလုဒ်လုပ်ပြီး စစ်ဆေးအတည်ပြုမရပါ။ ချိတ်ဆက်မှု သို့မဟုတ် { $arg2 } ကို စစ်ဆေးပြီး ထပ်စမ်းပါ။
+installer-could-not-download-and-verify-minisign-check = { $arg1 } ကို ဒေါင်းလုဒ်လုပ်ပြီး စစ်ဆေးအတည်ပြုမရပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပါ သို့မဟုတ် { $arg2 } (ပြီးလျှင် ထပ်စမ်းပါ။)
 
 installer-could-not-extract-into-its-content-addressed = { $arg1 } ကို ၎င်း၏ အကြောင်းအရာအလိုက် လိပ်စာသတ်မှတ်ထားသည့် နေရာသို့ ဖြည်ထုတ်မရပါ။
 
@@ -114,7 +114,7 @@ installer-could-not-extract-the-verified-archive = စစ်ဆေးအတည�
 
 installer-could-not-install-in = { $arg1 } ကို { $arg2 } တွင် ထည့်သွင်းမရပါ။
 
-installer-could-not-keep-a-copy-of-the = ဂျာနယ်ကို လွှဲယူခြင်း မပြုမီ ထည့်သွင်းမှုမှတ်တမ်း မိတ္တူ သိမ်းမရပါ။ ဘာမှ မပြောင်းထားပါ။
+installer-could-not-keep-a-copy-of-the = ဂျာနယ်ကို လွှဲယူခြင်း မပြုမီ ထည့်သွင်းမှုမှတ်တမ်း မိတ္တူ သိမ်းမရပါ။ ဘာကိုမျှ မပြောင်းထားပါ။
 
 installer-could-not-make-executable = { $arg1 } ကို လည်ပတ်နိုင်အောင် လုပ်မရပါ။
 
@@ -262,7 +262,7 @@ installer-desktop-artifacts-array-is-invalid = ဒက်စတော့ ဘီ�
 
 installer-desktop-artifacts-must-be-an-array = ဒက်စတော့ ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်များသည် array ဖြစ်ရမည်။
 
-installer-desktop-cargo-lock-digest-is-invalid = ဒက်စတော့ Cargo.lock ဖိုင်ထဲက digest မမှန်ပါ။
+installer-desktop-cargo-lock-digest-is-invalid = ဒက်စတော့ Cargo.lock ဖိုင်ထဲရှိ digest မမှန်ပါ။
 
 installer-desktop-native-artifact-does-not-match-the = ဒက်စတော့ native ဘီလ်ဒ်မှ ထွက်လာသည့် ဖိုင်က ရွေးထားသော ပလက်ဖောင်း အချက်အလက်နှင့် မကိုက်ညီပါ။
 
@@ -310,17 +310,17 @@ installer-dpkg-query-is-required-to-detect-package = ပက်ကေ့ချ်
 
 installer-duplicate-checksum-filename = { "စစ်ဆေးပေါင်းလဒ် ဖိုင်အမည် ထပ်နေသည်: " }
 
-installer-duplicate-key = { "သော့ ထပ်နေသည်: " }
+installer-duplicate-key = { "ကီး ထပ်နေသည်: " }
 
 installer-duplicate-release-field = { "ဖြန့်ချိမှု အကွက် ထပ်နေသည်: " }
 
 installer-empty-checksum-file = စစ်ဆေးပေါင်းလဒ် ဖိုင် အလွတ်
 
-installer-enable-and-run = { $arg1 } ({ $arg2 }) ကို ဖွင့်သုံးပြီး { $arg3 } ကို လည်ပတ်ပါ။
+installer-enable-and-run = { $arg1 } ({ $arg2 }) ကို ဖွင့်သုံးပြီး { $arg3 } ကို လည်ပတ်ပါ
 
 installer-escaped-desktop-security-field = { "ဒက်စတော့ လုံခြုံရေးအကွက်ကို escape လုပ်ထားသည်: " }
 
-installer-escaped-native-manifest-key = native မန်နီဖက်စ်ဖိုင်၏ သော့ကို escape လုပ်ထားသည်
+installer-escaped-native-manifest-key = native မန်နီဖက်စ်ဖိုင်၏ ကီးကို escape လုပ်ထားသည်
 
 installer-escaped-tmux-security-field = { "tmux လုံခြုံရေးအကွက်ကို escape လုပ်ထားသည်: " }
 
@@ -340,9 +340,9 @@ installer-expected-comma = ကော်မာ လိုသည်
 
 installer-expected-comma-in-array = array တွင် ကော်မာ လိုသည်
 
-installer-expected-string-key = စာသားအမျိုးအစား သော့ လိုသည်
+installer-expected-string-key = စာသားအမျိုးအစား ကီး လိုသည်
 
-installer-extra-data-at-end-of-json = { $arg1 } အဆုံးမှာ အပိုဒေတာ ပါနေသည်
+installer-extra-data-at-end-of-json = { $arg1 } အဆုံးတွင် အပိုဒေတာ ပါနေသည်
 
 installer-failed-to-download = { $arg1 } ဒေါင်းလုဒ်လုပ်မှု မအောင်မြင်ပါ။
 
@@ -378,15 +378,15 @@ installer-injected-tree-uninstall-interruption = ဖိုင်အဆင့်�
 
 installer-install-directory = ထည့်သွင်းရာ ဖိုင်လမ်းညွှန် — { $arg1 }
 
-installer-install-from = { $arg1 } ကို { $arg2 } မှ ထည့်သွင်းပါ။
+installer-install-from = { $arg1 } ကို { $arg2 } မှ ထည့်သွင်းပါ
 
-installer-install-from-your-distribution-s-packages = { $arg1 } ကို သုံးနေသည့် ဖြန့်ချိမှု၏ ပက်ကေ့ချ်များမှ ထည့်သွင်းပါ။
+installer-install-from-your-distribution-s-packages = { $arg1 } ကို သုံးနေသည့် ဖြန့်ချိမှု၏ ပက်ကေ့ချ်များမှ ထည့်သွင်းပါ
 
 installer-install-handler-failed-for = { $arg1 } အတွက် ထည့်သွင်းမှု ကိုင်တွယ်သည့် အစိတ်အပိုင်း အလုပ်မလုပ်ပါ။
 
 installer-install-handler-is-missing-for = { $arg1 } အတွက် ထည့်သွင်းမှု ကိုင်တွယ်သည့် အစိတ်အပိုင်း မရှိပါ။
 
-installer-install-receipt-for-has-the-wrong-role = { $arg1 } အတွက် ထည့်သွင်းမှုမှတ်တမ်းမှာ အခန်းကဏ္ဍ မှားနေသည်။
+installer-install-receipt-for-has-the-wrong-role = { $arg1 } အတွက် ထည့်သွင်းမှုမှတ်တမ်းတွင် အခန်းကဏ္ဍ မှားနေသည်။
 
 installer-install-receipt-for-is-malformed = { $arg1 } အတွက် ထည့်သွင်းမှုမှတ်တမ်း ဖွဲ့စည်းပုံ မှားနေသည်။
 
@@ -420,7 +420,7 @@ installer-installed-package-identity-did-not-match-candidate = ထည့်သ�
 
 installer-installed-package-version-is-newer-than-candidate = ထည့်သွင်းထားသော ပက်ကေ့ချ် { $arg1 } ဗားရှင်း { $arg2 } က ရွေးထားသော { $arg3 } ထက် ပိုသစ်သည်။
 
-installer-installed-state-for-has-no-platform-receipt = { $arg1 } အတွက် ထည့်သွင်းမှုအခြေအနေမှာ ပလက်ဖောင်း ထည့်သွင်းမှုမှတ်တမ်း မရှိပါ။ ထည့်သွင်းထားသည့် ဖိုင်များကို ဆက်သိမ်းထားပါ။ ပလက်ဖောင်းက ပိုင်ဆိုင်ကြောင်း အတည်မပြုနိုင်ပါ။
+installer-installed-state-for-has-no-platform-receipt = { $arg1 } အတွက် ထည့်သွင်းမှုအခြေအနေတွင် ပလက်ဖောင်း ထည့်သွင်းမှုမှတ်တမ်း မရှိပါ။ ထည့်သွင်းထားသည့် ဖိုင်များကို ဆက်သိမ်းထားပါ။ ပလက်ဖောင်းက ပိုင်ဆိုင်ကြောင်း အတည်မပြုနိုင်ပါ။
 
 installer-installer-field-must-be-a-string = { "ထည့်သွင်းရေးပရိုဂရမ် အကွက်သည် စာသား ဖြစ်ရမည်: " }
 
@@ -444,13 +444,13 @@ installer-invalid-platform-version = ပလက်ဖောင်း ဗားရ
 
 installer-invalid-release-lane = ဖြန့်ချိမှု လမ်းကြောင်း မမှန်ပါ — { $arg1 }
 
-installer-is-already-installed-updates-stay-inside-the = { $arg1 } ကို ထည့်သွင်းထားပြီးဖြစ်သည်။ အပ်ဒိတ်များကို အက်ပ်ထဲမှာပဲ လုပ်သည်။
+installer-is-already-installed-updates-stay-inside-the = { $arg1 } ကို ထည့်သွင်းထားပြီးဖြစ်သည်။ အပ်ဒိတ်များကို အက်ပ်အတွင်း၌သာ လုပ်ဆောင်သည်။
 
 installer-is-not-an-available-applications-directory = { $arg1 } က သုံးနိုင်သည့် အက်ပ်ဖိုင်လမ်းညွှန် မဟုတ်ပါ။
 
-installer-is-not-one-of-the-choices = '{ $arg1 }{ "' သည် ရွေးချယ်စရာများထဲမှာ မပါပါ။\u000a" }
+installer-is-not-one-of-the-choices = '{ $arg1 }{ "' သည် ရွေးချယ်စရာများထဲတွင် မပါပါ။\u000a" }
 
-installer-is-not-writable-download-the-app-and = { $arg1 } တွင် ရေးမရပါ။ အက်ပ်ကို ဒေါင်းလုဒ်လုပ်ပြီး { $arg2 } ဖြင့် အဲဒီနေရာကို ရွှေ့ပါ။
+installer-is-not-writable-download-the-app-and = { $arg1 } တွင် ရေးမရပါ။ အက်ပ်ကို ဒေါင်းလုဒ်လုပ်ပြီး { $arg2 } ဖြင့် ထိုနေရာသို့ ရွှေ့ပါ။
 
 installer-it-is-needed-so-that-two-installs = ထည့်သွင်းမှုနှစ်ခု တစ်ပြိုင်နက် မလည်ပတ်စေရန် လိုသည်။
 
@@ -464,7 +464,7 @@ installer-its-current-pointer-is-unreadable = ၎င်း၏ လက်ရှိ
 
 installer-its-current-pointer-leaves-its-own-tree = ၎င်း၏ လက်ရှိနေရာညွှန်းသည် ၎င်းပိုင် ဖိုင်အဆင့်ဆင့်၏ အပြင်ဘက်ကို ညွှန်းသည်။
 
-installer-its-install-receipt-does-not-record-signature = ၎င်း၏ ထည့်သွင်းမှုမှတ်တမ်းမှာ လက်မှတ် စစ်ဆေးအတည်ပြုမှုကို ရေးမထားပါ။
+installer-its-install-receipt-does-not-record-signature = ၎င်း၏ ထည့်သွင်းမှုမှတ်တမ်းတွင် လက်မှတ် စစ်ဆေးအတည်ပြုမှုကို ရေးမထားပါ။
 
 installer-its-install-receipt-has-an-unsupported-schema = ၎င်း၏ ထည့်သွင်းမှုမှတ်တမ်းက မပံ့ပိုးသည့် schema ကို သုံးထားသည်။
 
@@ -510,7 +510,7 @@ installer-journal-current-target-is-missing = ဂျာနယ်၏ လက်ရ
 
 installer-journal-install-receipt-does-not-match-installed = ဂျာနယ် ထည့်သွင်းမှုမှတ်တမ်းက ထည့်သွင်းထားမှု အခြေအနေနှင့် မကိုက်ညီပါ။
 
-installer-journal-installation-did-not-finish-see-its = ဂျာနယ် ထည့်သွင်းမှု မပြီးပါ။ အပေါ်က ရလဒ်ကို ကြည့်ပါ။
+installer-journal-installation-did-not-finish-see-its = ဂျာနယ် ထည့်သွင်းမှု မပြီးပါ။ အထက်ပါ ရလဒ်ကို ကြည့်ပါ။
 
 installer-journal-launcher-does-not-match-installed-state = ဂျာနယ် ဖွင့်ပေးသည့် ပရိုဂရမ်က ထည့်သွင်းထားမှု အခြေအနေနှင့် မကိုက်ညီပါ။
 
@@ -552,7 +552,7 @@ installer-journal-selected-filename-does-not-match-its = ဂျာနယ်အ�
 
 installer-journal-selected-route-is-invalid = ဂျာနယ်အတွက် ရွေးထားသော လမ်းကြောင်း မမှန်ပါ။
 
-installer-journal-setup-did-not-finish-see-its = ဂျာနယ် ကနဦး စီစဉ်သတ်မှတ်မှု မပြီးပါ။ အပေါ်က ရလဒ်ကို ကြည့်ပါ။ ပြဿနာကို ပြင်ပြီးလျှင် အရင် { $arg1 } ကွန်မန်းကို ထပ်သုံးပါ။ မော်ဒယ် ထည့်သွင်းမှု မပြီးပါက { $arg2 } { $arg3 } ကို အရင်သုံးပါ။
+installer-journal-setup-did-not-finish-see-its = ဂျာနယ် ကနဦး စီစဉ်သတ်မှတ်မှု မပြီးပါ။ အထက်ပါ ရလဒ်ကို ကြည့်ပါ။ ပြဿနာကို ပြင်ပြီးလျှင် တူညီသည့် { $arg1 } ကွန်မန်းကို ထပ်သုံးပါ။ မော်ဒယ် ထည့်သွင်းမှု မပြီးပါက { $arg2 } { $arg3 } ကို ဦးစွာ သုံးပါ။
 
 installer-journal-solstone-journal-role-journal-cli-version = { "  - journal: solstone ဂျာနယ် (အခန်းကဏ္ဍ: journal/cli၊ ဗားရှင်း: " }{ $arg1 }{ ")\u000a" }
 
