@@ -856,7 +856,6 @@ installer-the-has-the-wrong-bundle-identifier = { $arg1 } { $arg2 } का ब�
 
 installer-the-has-the-wrong-signing-team = { $arg1 } { $arg2 } की हस्ताक्षर करने वाली टीम गलत है
 
-installer-the-installed-journal-does-not-declare-this = इंस्टॉल किए गए जर्नल ने इस पुराने वर्शन को अपनी स्थिति पढ़ने में सक्षम घोषित नहीं किया है। कुछ नहीं बदला गया। सबसे नई रिलीज़ इंस्टॉल करने के लिए { $arg1 } के बिना इंस्टॉलर फिर चलाएँ।
 
 installer-the-installer-uses-from-or-downloads-a = इंस्टॉलर { $arg2 } से { $arg1 } इस्तेमाल करता है या उसका तय वर्शन डाउनलोड करता है।
 
@@ -934,9 +933,7 @@ installer-this-installs-the-solstone-app-moves-solstone = इससे solstone 
 
 installer-this-moves-solstone-for-tmux-into-the = इससे tmux के लिए solstone, solstone ऐप में चला जाएगा और tmux के लिए solstone हट जाएगा। उसकी बाकी सामग्री solstone ऐप से आपके जर्नल में जाएगी। जो सामग्री वहाँ नहीं जा पाएगी, वह इसी कंप्यूटर पर रहेगी। अगर solstone ऐप की जोड़ी अभी नहीं बनी है, तो वह उसी जर्नल से जोड़ी बनाएगा जिसका इस्तेमाल tmux के लिए solstone करता है।
 
-installer-this-older-journal-cannot-be-safely-installed = यह पुराना जर्नल यहाँ सुरक्षित रूप से इंस्टॉल नहीं हो सकता। कुछ नहीं बदला गया। सबसे नई रिलीज़ इंस्टॉल करने के लिए { $arg1 } के बिना इंस्टॉलर फिर चलाएँ।
 
-installer-this-package-route-cannot-install-an-older = पैकेज का यह रूट पुराना जर्नल इंस्टॉल नहीं कर सकता। कुछ नहीं बदला गया। सबसे नई रिलीज़ इंस्टॉल करने के लिए { $arg1 } के बिना इंस्टॉलर फिर चलाएँ।
 
 installer-this-release-cannot-verify-the-installed-journal = यह रिलीज़ इंस्टॉल किए गए जर्नल प्रोग्राम का सत्यापन नहीं कर सकती। मौजूदा इंस्टॉलेशन को सत्यापित करने के लिए { $arg1 } वाला जर्नल इंस्टॉलर चलाएँ और इंस्टॉलेशन रिकॉर्ड में दर्ज प्रीफ़िक्स, भूमिका और जर्नल वर्शन दें।
 

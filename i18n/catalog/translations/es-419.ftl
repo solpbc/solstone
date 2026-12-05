@@ -856,7 +856,6 @@ installer-the-has-the-wrong-bundle-identifier = El identificador de bundle de { 
 
 installer-the-has-the-wrong-signing-team = El equipo de firma de { $arg1 } { $arg2 } es incorrecto
 
-installer-the-installed-journal-does-not-declare-this = el diario instalado no declara que esta versión más antigua pueda leer su estado. no se cambió nada. vuelve a ejecutar el instalador sin { $arg1 } para instalar la versión más reciente.
 
 installer-the-installer-uses-from-or-downloads-a = El instalador usa { $arg1 } de { $arg2 } o descarga una copia de una versión fijada.
 
@@ -934,9 +933,7 @@ installer-this-installs-the-solstone-app-moves-solstone = esto instala la app de
 
 installer-this-moves-solstone-for-tmux-into-the = esto traslada solstone para tmux a la app de solstone y quita solstone para tmux. lo que tenga en espera llega a tu diario a través de la app de solstone. lo que no se pueda enviar se queda en esta computadora. si la app de solstone todavía no está vinculada, se vincula con el diario que usa solstone para tmux.
 
-installer-this-older-journal-cannot-be-safely-installed = este diario más antiguo no se puede instalar aquí de forma segura. no se cambió nada. vuelve a ejecutar el instalador sin { $arg1 } para instalar la versión más reciente.
 
-installer-this-package-route-cannot-install-an-older = esta ruta de paquete no puede instalar un diario más antiguo. no se cambió nada. vuelve a ejecutar el instalador sin { $arg1 } para instalar la versión más reciente.
 
 installer-this-release-cannot-verify-the-installed-journal = Esta versión no puede verificar el programa del diario instalado. Para verificar la instalación actual, usa el instalador del diario de { $arg1 } con el prefijo instalado, el rol y la versión del diario de su recibo de instalación.
 

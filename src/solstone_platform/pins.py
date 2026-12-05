@@ -31,6 +31,10 @@ LINUX_REPO_OPENPGP_KEY_ID = "5BF7582BF7EBA751"
 LINUX_REPO_OPENPGP_ASC_SHA256 = "dced05bb053606766e5ae54f2bf0ae30a41d0f0f9b483c0d5a663be085909abf"
 LINUX_REPO_OPENPGP_GPG_SHA256 = "973587f0c6e926f312bef65e94812a9dcb0e7ad98f7541e6c1a958853b4d65e7"
 
+# Production update ML-DSA-65 generation-1 root public key (raw 1,952 bytes)
+UPDATE_PQ_ROOT_BYTES = 1952
+UPDATE_PQ_ROOT_SHA256 = "fb5e780adab5e79a9afabc56b3cb83410f97ae0f4adf431170b382e935cc22bd"
+
 
 @dataclass(frozen=True)
 class OpenPGPPin:
@@ -129,6 +133,20 @@ def _verify_constant_synchronization() -> None:
     if not openpgp_pin.gpg_bytes or (openpgp_pin.gpg_bytes[0] & 0x80) == 0 or openpgp_pin.gpg_bytes[:4] == b"KBXf":
         raise Refusal(PIN_MISMATCH, "packaged linux-repo.gpg must be an RFC 4880 binary OpenPGP packet, not KBXf")
 
+    # Verify packaged update ML-DSA-65 root public key pin
+    pq_root_bytes = load_packaged_pq_root_pin()
+    if len(pq_root_bytes) != UPDATE_PQ_ROOT_BYTES:
+        raise Refusal(
+            PIN_MISMATCH,
+            f"packaged update-pq-root.pub length mismatch: {len(pq_root_bytes)} vs {UPDATE_PQ_ROOT_BYTES}",
+        )
+    pq_root_sha = hashlib.sha256(pq_root_bytes).hexdigest()
+    if pq_root_sha != UPDATE_PQ_ROOT_SHA256:
+        raise Refusal(
+            PIN_MISMATCH,
+            f"packaged update-pq-root.pub sha256 mismatch: {pq_root_sha} vs {UPDATE_PQ_ROOT_SHA256}",
+        )
+
 
 def load_packaged_openpgp_pin() -> OpenPGPPin:
     """Load the official Linux package repository OpenPGP public key pin from package resources."""
@@ -151,6 +169,25 @@ def load_packaged_openpgp_pin() -> OpenPGPPin:
 def require_production_openpgp_pin(repo_root: Optional[Path] = None) -> OpenPGPPin:
     """Load production Linux repository OpenPGP pin from packaged resources, ignoring caller repo_root."""
     return load_packaged_openpgp_pin()
+
+
+def load_packaged_pq_root_pin() -> bytes:
+    """Load the raw 1,952-byte production ML-DSA-65 update root public key from package resources."""
+    try:
+        res = importlib.resources.files("solstone_platform.pin_resources")
+        return (res / "update-pq-root.pub").read_bytes()
+    except Exception as err:
+        raise Refusal(PRODUCTION_UNAVAILABLE, f"packaged update-pq-root.pub pin unavailable: {err}") from err
+
+
+def require_production_pq_root_pin(repo_root: Optional[Path] = None) -> bytes:
+    """Load and check the production ML-DSA-65 root public key pin from package resources."""
+    raw = load_packaged_pq_root_pin()
+    if len(raw) != UPDATE_PQ_ROOT_BYTES:
+        raise Refusal(PIN_MISMATCH, f"packaged update-pq-root.pub length mismatch: {len(raw)} vs {UPDATE_PQ_ROOT_BYTES}")
+    if hashlib.sha256(raw).hexdigest() != UPDATE_PQ_ROOT_SHA256:
+        raise Refusal(PIN_MISMATCH, "packaged update-pq-root.pub sha256 mismatch")
+    return raw
 
 
 # Verify at import time

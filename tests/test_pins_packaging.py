@@ -3,6 +3,7 @@
 
 """Tests for packaged pin resources, synchronization, and isolated verification."""
 
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -16,11 +17,15 @@ from solstone_platform.pins import (
     JOURNAL_KEY_ID,
     PLATFORM_KEY_ID,
     TMUX_KEY_ID,
+    UPDATE_PQ_ROOT_BYTES,
+    UPDATE_PQ_ROOT_SHA256,
     _verify_constant_synchronization,
     embedded_pins,
     load_packaged_pin,
+    load_packaged_pq_root_pin,
     parse_minisign_pub,
     require_production_platform_pin,
+    require_production_pq_root_pin,
 )
 
 
@@ -174,6 +179,40 @@ class TestPinsPackaging(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(proc.returncode, 0, f"Sync check failed: {proc.stderr}")
+
+    def test_pq_root_pin_matches_repo_and_constants(self):
+        repo_pin = (self.repo_root / "pins" / "update-pq-root.pub").read_bytes()
+        pkg_pin = load_packaged_pq_root_pin()
+        req_pin = require_production_pq_root_pin()
+        self.assertEqual(len(repo_pin), UPDATE_PQ_ROOT_BYTES)
+        self.assertEqual(UPDATE_PQ_ROOT_BYTES, 1952)
+        self.assertEqual(hashlib.sha256(repo_pin).hexdigest(), UPDATE_PQ_ROOT_SHA256)
+        self.assertEqual(
+            UPDATE_PQ_ROOT_SHA256,
+            "fb5e780adab5e79a9afabc56b3cb83410f97ae0f4adf431170b382e935cc22bd",
+        )
+        self.assertEqual(pkg_pin, repo_pin)
+        self.assertEqual(req_pin, repo_pin)
+
+    def test_pq_root_pin_drift_detection_fails_on_import(self):
+        for label, payload in (
+            ("wrong-length", b"\x00" * 64),
+            ("wrong-digest", b"\x42" * UPDATE_PQ_ROOT_BYTES),
+        ):
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp_prefix:
+                prefix_path = Path(tmp_prefix)
+                dest_pkg = prefix_path / "solstone_platform"
+                shutil.copytree(self.repo_root / "src" / "solstone_platform", dest_pkg)
+                (dest_pkg / "pin_resources" / "update-pq-root.pub").write_bytes(payload)
+                proc = subprocess.run(
+                    [sys.executable, "-c", "import solstone_platform.pins"],
+                    cwd=str(prefix_path),
+                    env={"PYTHONPATH": str(prefix_path), "PATH": "/usr/bin:/bin"},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("pin-mismatch", proc.stderr)
 
 
 if __name__ == "__main__":

@@ -856,7 +856,6 @@ installer-the-has-the-wrong-bundle-identifier = L’identifiant de paquet de { $
 
 installer-the-has-the-wrong-signing-team = L’équipe de signature de { $arg1 } { $arg2 } est incorrecte
 
-installer-the-installed-journal-does-not-declare-this = le journal installé n’indique pas que cette ancienne version peut lire son état. rien n’a changé. relance l’installateur sans { $arg1 } pour installer la dernière version.
 
 installer-the-installer-uses-from-or-downloads-a = L’installateur utilise { $arg1 } depuis { $arg2 } ou télécharge la copie de référence.
 
@@ -934,9 +933,7 @@ installer-this-installs-the-solstone-app-moves-solstone = cette opération insta
 
 installer-this-moves-solstone-for-tmux-into-the = cette opération transfère solstone pour tmux dans l’app solstone, puis supprime solstone pour tmux. ce qui est encore en attente va dans ton journal via l’app solstone. ce qui ne peut pas y aller reste sur cet ordinateur. si l’app solstone n’est pas encore associée, elle s’associe au journal qu’utilise solstone pour tmux.
 
-installer-this-older-journal-cannot-be-safely-installed = impossible d’installer sans risque cette ancienne version du journal ici. rien n’a changé. relance l’installateur sans { $arg1 } pour installer la dernière version.
 
-installer-this-package-route-cannot-install-an-older = ce mode d’installation par paquet ne peut pas installer une ancienne version du journal. rien n’a changé. relance l’installateur sans { $arg1 } pour installer la dernière version.
 
 installer-this-release-cannot-verify-the-installed-journal = Cette version ne peut pas vérifier le programme du journal installé. Pour vérifier l’installation actuelle, utilise l’installateur du journal depuis { $arg1 } avec le préfixe, le rôle et la version installée indiqués dans le reçu d’installation.
 

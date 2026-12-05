@@ -17,6 +17,11 @@ from solstone_platform.pins import (
     require_production_openpgp_pin,
     require_production_platform_pin,
 )
+from solstone_platform.pq_auth import (
+    PQ_PRODUCT_LINUX_TREE,
+    build_pq_handoff,
+    publish_pq_renewal,
+)
 from solstone_platform.publish import publish_release
 from solstone_platform.recut import prepare_recut
 from solstone_platform.repo_publish import build_repos, publish_repos
@@ -113,6 +118,68 @@ def main(argv: list[str] | None = None) -> int:
     expectations = p_pub.add_mutually_exclusive_group()
     expectations.add_argument("--expected-latest-receipt", type=Path, help="prepare-recut receipt binding the expected base")
     expectations.add_argument("--expect-latest-absent", action="store_true", help="Explicitly authorize the first platform publication")
+    p_pub.add_argument("--require-pq", action="store_true", help="Require ML-DSA-65 second-signature inputs during publish")
+    p_pub.add_argument("--pq-verifier-bin", type=Path, help="External ML-DSA-65 verifier binary")
+    p_pub.add_argument("--pq-trust", type=Path, help="Path to signed trust.cbor bundle")
+    p_pub.add_argument("--pq-offer", type=Path, help="Path to signed offer.cose")
+    p_pub.add_argument("--pq-policy", type=Path, help="Path to immutable signed policy .cose matching trust.cbor")
+    p_pub.add_argument("--pq-transition", type=Path, action="append", default=[], help="Path to immutable root transition .cbor (repeatable)")
+    p_pub.add_argument("--pq-advisory", type=Path, help="Path to signed security advisory JSON")
+    p_pub.add_argument("--pq-advisory-sig", type=Path, help="Path to detached minisign signature for advisory JSON")
+    p_pub.add_argument("--pq-product", default=PQ_PRODUCT_LINUX_TREE, help="Update-auth product scope")
+    offer_exp = p_pub.add_mutually_exclusive_group()
+    offer_exp.add_argument("--pq-expected-prev-offer-sha256", help="Expected SHA-256 of currently published offer.cose")
+    offer_exp.add_argument("--pq-expect-offer-absent", action="store_true", help="Expect offer.cose pointer to be absent")
+    trust_exp = p_pub.add_mutually_exclusive_group()
+    trust_exp.add_argument("--pq-expected-prev-trust-sha256", help="Expected SHA-256 of currently published trust.cbor")
+    trust_exp.add_argument("--pq-expect-trust-absent", action="store_true", help="Expect trust.cbor pointer to be absent")
+    p_pub.add_argument("--pq-expected-prev-advisory-sha256", help="Expected SHA-256 of currently published advisory.json")
+    p_pub.add_argument("--pq-expected-prev-advisory-sig-sha256", help="Expected SHA-256 of currently published advisory.json.minisig")
+    p_pub.add_argument("--pq-expect-advisory-absent", action="store_true", help="Expect security advisory pointers to be absent")
+
+    # build-pq-handoff subcommand
+    p_handoff = subparsers.add_parser(
+        "build-pq-handoff",
+        help="Build solpbc-update-handoff/1 JSON and local staged origin tree offline",
+    )
+    p_handoff.add_argument("--manifest", type=Path, required=True, help="Path to platform.json")
+    p_handoff.add_argument("--signature", type=Path, required=True, help="Path to platform.json.minisig")
+    p_handoff.add_argument("--journal-dir", type=Path, required=True, help="Path to solstone-journal release dir")
+    p_handoff.add_argument("--desktop-dir", type=Path, required=True, help="Path to solstone-linux release dir")
+    p_handoff.add_argument("--installer-file", type=Path, required=True, help="Path to the named install.sh copy")
+    p_handoff.add_argument("--bootstrap-file", type=Path, help="Explicit path to bootstrap install.sh")
+    p_handoff.add_argument("--advisory", type=Path, help="Path to signed security advisory JSON")
+    p_handoff.add_argument("--advisory-sig", type=Path, help="Path to detached minisign signature for advisory JSON")
+    p_handoff.add_argument("--product", default=PQ_PRODUCT_LINUX_TREE, help="Update-auth product scope")
+    p_handoff.add_argument("--platform-pub", type=Path, help="Optional platform public key override for non-production fixtures")
+    p_handoff.add_argument("--out", type=Path, required=True, help="Output handoff JSON path")
+    p_handoff.add_argument("--staged-out", type=Path, required=True, help="Empty output directory for origin-relative staged bytes")
+
+    # publish-pq-renewal subcommand
+    p_renew = subparsers.add_parser(
+        "publish-pq-renewal",
+        help="Publish a renewed ML-DSA-65 offer and advisory on an unchanged lane without modifying latest",
+    )
+    p_renew.add_argument("--lane", required=True, choices=["release", "staging", "dev"], help="Release lane")
+    p_renew.add_argument("--product", default=PQ_PRODUCT_LINUX_TREE, help="Update-auth product scope")
+    p_renew.add_argument("--staged", type=Path, required=True, help="Local staged origin-relative release targets directory")
+    p_renew.add_argument("--pq-verifier-bin", type=Path, required=True, help="External ML-DSA-65 verifier binary")
+    p_renew.add_argument("--pq-trust", type=Path, required=True, help="Path to signed trust.cbor bundle")
+    p_renew.add_argument("--pq-offer", type=Path, required=True, help="Path to renewed offer.cose")
+    p_renew.add_argument("--pq-policy", type=Path, help="Path to immutable signed policy .cose (required when trust.cbor changes)")
+    p_renew.add_argument("--pq-transition", type=Path, action="append", default=[], help="Path to immutable root transition .cbor (repeatable)")
+    p_renew.add_argument("--advisory", type=Path, help="Path to signed security advisory JSON")
+    p_renew.add_argument("--advisory-sig", type=Path, help="Path to detached minisign signature for advisory JSON")
+    r_offer_exp = p_renew.add_mutually_exclusive_group()
+    r_offer_exp.add_argument("--expected-prev-offer-sha256", help="Expected SHA-256 of currently published offer.cose")
+    r_offer_exp.add_argument("--expect-offer-absent", action="store_true", help="Expect offer.cose pointer to be absent")
+    r_trust_exp = p_renew.add_mutually_exclusive_group()
+    r_trust_exp.add_argument("--expected-prev-trust-sha256", help="Expected SHA-256 of currently published trust.cbor")
+    r_trust_exp.add_argument("--expect-trust-absent", action="store_true", help="Expect trust.cbor pointer to be absent")
+    p_renew.add_argument("--expected-prev-advisory-sha256", help="Expected SHA-256 of currently published advisory.json")
+    p_renew.add_argument("--expected-prev-advisory-sig-sha256", help="Expected SHA-256 of currently published advisory.json.minisig")
+    p_renew.add_argument("--expect-advisory-absent", action="store_true", help="Expect security advisory pointers to be absent")
+    p_renew.add_argument("--acknowledge-production", action="store_true", help="Acknowledge production publishing")
 
     # prepare-recut subcommand
     p_recut = subparsers.add_parser("prepare-recut", help="Prepare a platform release from published components")
@@ -227,18 +294,132 @@ def main(argv: list[str] | None = None) -> int:
                 raise Refusal(PRODUCTION_UNAVAILABLE, "R2 destination configuration missing in environment")
 
             dest = R2Destination(config)
-            report = publish_release(
+            pq_any = any((
+                args.require_pq,
+                args.pq_verifier_bin is not None,
+                args.pq_trust is not None,
+                args.pq_offer is not None,
+                args.pq_policy is not None,
+                bool(args.pq_transition),
+                args.pq_advisory is not None,
+                args.pq_advisory_sig is not None,
+                args.pq_expected_prev_offer_sha256 is not None,
+                args.pq_expect_offer_absent,
+                args.pq_expected_prev_trust_sha256 is not None,
+                args.pq_expect_trust_absent,
+                args.pq_expected_prev_advisory_sha256 is not None,
+                args.pq_expected_prev_advisory_sig_sha256 is not None,
+                args.pq_expect_advisory_absent,
+            ))
+            pub_kwargs: dict[str, object] = {
+                "manifest_path": args.manifest,
+                "signature_path": args.signature,
+                "journal_dir": args.journal_dir,
+                "desktop_dir": args.desktop_dir,
+                "dest": dest,
+                "bootstrap_file": args.bootstrap_file,
+                "installer_file": args.installer_file,
+                "expected_latest_receipt": args.expected_latest_receipt,
+                "expect_latest_absent": args.expect_latest_absent,
+            }
+            if pq_any:
+                if not args.pq_verifier_bin or not args.pq_trust or not args.pq_offer:
+                    raise Refusal(
+                        SCHEMA_INVALID,
+                        "ML-DSA-65 publish requires --pq-verifier-bin, --pq-trust, and --pq-offer",
+                    )
+                pub_kwargs.update({
+                    "pq_verifier_bin": args.pq_verifier_bin,
+                    "pq_trust_path": args.pq_trust,
+                    "pq_offer_path": args.pq_offer,
+                    "pq_policy_path": args.pq_policy,
+                    "pq_transition_paths": args.pq_transition,
+                    "pq_advisory_path": args.pq_advisory,
+                    "pq_advisory_sig_path": args.pq_advisory_sig,
+                    "pq_product": args.pq_product,
+                    "pq_expected_prev_offer_sha256": args.pq_expected_prev_offer_sha256,
+                    "pq_expect_offer_absent": args.pq_expect_offer_absent,
+                    "pq_expected_prev_trust_sha256": args.pq_expected_prev_trust_sha256,
+                    "pq_expect_trust_absent": args.pq_expect_trust_absent,
+                    "pq_expected_prev_advisory_sha256": args.pq_expected_prev_advisory_sha256,
+                    "pq_expected_prev_advisory_sig_sha256": args.pq_expected_prev_advisory_sig_sha256,
+                    "pq_expect_advisory_absent": args.pq_expect_advisory_absent,
+                })
+            report = publish_release(**pub_kwargs)
+            print(f"Published {report.version} on lane '{report.lane}' (latest promoted: {report.latest_promoted})")
+
+        elif args.subcommand == "build-pq-handoff":
+            selected_pin = load_pin_file(args.platform_pub) if args.platform_pub else require_production_platform_pin(repo_root)
+            handoff = build_pq_handoff(
                 manifest_path=args.manifest,
                 signature_path=args.signature,
                 journal_dir=args.journal_dir,
                 desktop_dir=args.desktop_dir,
-                dest=dest,
-                bootstrap_file=args.bootstrap_file,
                 installer_file=args.installer_file,
-                expected_latest_receipt=args.expected_latest_receipt,
-                expect_latest_absent=args.expect_latest_absent,
+                bootstrap_file=args.bootstrap_file,
+                advisory_path=args.advisory,
+                advisory_sig_path=args.advisory_sig,
+                product=args.product,
+                platform_pin=selected_pin,
+                handoff_out=args.out,
+                staged_out=args.staged_out,
             )
-            print(f"Published {report.version} on lane '{report.lane}' (latest promoted: {report.latest_promoted})")
+            print(json.dumps({
+                "schema": handoff["schema"],
+                "product": handoff["product"],
+                "lane": handoff["lane"],
+                "coordinate": handoff["release"]["coordinate"],
+                "targets": len(handoff["targets"]),
+                "advisory_sha256": handoff["advisory"]["sha256"] if "advisory" in handoff else None,
+                "out": str(args.out),
+                "staged_out": str(args.staged_out),
+            }, sort_keys=True))
+
+        elif args.subcommand == "publish-pq-renewal":
+            if not args.acknowledge_production:
+                raise Refusal(PRODUCTION_UNAVAILABLE, "--acknowledge-production required for production publishing")
+            if os.environ.get("SOLSTONE_PLATFORM_PRODUCTION") != "ack":
+                raise Refusal(PRODUCTION_UNAVAILABLE, "SOLSTONE_PLATFORM_PRODUCTION=ack environment variable required")
+
+            config = R2Config.from_env()
+            if not config.endpoint or not config.bucket:
+                raise Refusal(PRODUCTION_UNAVAILABLE, "R2 destination configuration missing in environment")
+
+            dest = R2Destination(config)
+            report = publish_pq_renewal(
+                dest=dest,
+                lane=args.lane,
+                product=args.product,
+                staged_dir=args.staged,
+                pq_verifier_bin=args.pq_verifier_bin,
+                pq_trust_path=args.pq_trust,
+                pq_offer_path=args.pq_offer,
+                pq_policy_path=args.pq_policy,
+                pq_transition_paths=args.pq_transition,
+                advisory_path=args.advisory,
+                advisory_sig_path=args.advisory_sig,
+                expected_prev_offer_sha256=args.expected_prev_offer_sha256,
+                expect_offer_absent=args.expect_offer_absent,
+                expected_prev_trust_sha256=args.expected_prev_trust_sha256,
+                expect_trust_absent=args.expect_trust_absent,
+                expected_prev_advisory_sha256=args.expected_prev_advisory_sha256,
+                expected_prev_advisory_sig_sha256=args.expected_prev_advisory_sig_sha256,
+                expect_advisory_absent=args.expect_advisory_absent,
+            )
+            print(json.dumps({
+                "product": report.product,
+                "lane": report.lane,
+                "coordinate": report.coordinate,
+                "offer_sequence": report.offer_sequence,
+                "offer_sha256": report.offer_sha256,
+                "trust_sha256": report.trust_sha256,
+                "policy_generation": report.policy_generation,
+                "advisory_sequence": report.advisory_sequence,
+                "advisory_sha256": report.advisory_sha256,
+                "advisory_promoted": report.advisory_promoted,
+                "trust_promoted": report.trust_promoted,
+                "offer_promoted": report.offer_promoted,
+            }, sort_keys=True))
 
         elif args.subcommand == "prepare-recut":
             replacements: dict[str, str] = {}

@@ -1,0 +1,875 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 sol pbc
+
+"""Tests for installer ML-DSA-65 verification, self-detection, comp_dest safety, and forward-only checks."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from solstone_platform.canonical import canonical_json_bytes, parse_json_strict
+from solstone_platform.sign import ephemeral_keypair
+from tests.install_test_helpers import (
+    HermeticInstallerTestCase,
+    receipt_section,
+    setup_fake_sudo,
+    setup_package_launcher_spy,
+    setup_test_release_server,
+    sign_fixture_file,
+    write_path_stub,
+)
+from tools.build_installer import build_installer
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+HELPER_SCRIPT = REPO_ROOT / "helpers" / "solstone-pkg-helper.sh"
+
+
+def _write_pq_verifier_double(path: Path, *, log_file: Path, tag: str = "v1") -> Path:
+    """Create an executable solstone verifier double matching `solstone update --verify-target`."""
+    script = f"""#!{sys.executable}
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) >= 2 and args[0] == "update" and args[1] == "--verify-minisig":
+        flags = {{}}
+        i = 2
+        while i < len(args):
+            tok = args[i]
+            if not tok.startswith("--") or i + 1 >= len(args):
+                sys.exit(2)
+            flags[tok[2:]] = args[i + 1]
+            i += 2
+        for req in ("pubkey", "file", "sig"):
+            if req not in flags:
+                sys.exit(2)
+        for pkey in ("file", "sig"):
+            fp = Path(flags[pkey])
+            if fp.is_symlink() or not fp.is_file():
+                sys.stderr.write("refused: signature-invalid: not regular\\n")
+                sys.exit(1)
+        rec = {{
+            "mode": "verify-minisig",
+            "tag": {tag!r},
+            "argv0": sys.argv[0],
+            "pubkey": flags["pubkey"],
+            "file": flags["file"],
+            "sig": flags["sig"],
+        }}
+        with open({str(log_file)!r}, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec) + "\\n")
+        if os.environ.get("SOLSTONE_TEST_BUILTIN_MINISIG_FAIL") == "1":
+            sys.stderr.write("refused: signature-invalid: injected minisig refusal\\n")
+            sys.exit(1)
+        real_ms = os.environ.get("SOLSTONE_TEST_REAL_MINISIGN")
+        if real_ms:
+            import subprocess
+            proc = subprocess.run(
+                [real_ms, "-V", "-P", flags["pubkey"], "-m", flags["file"], "-x", flags["sig"]],
+                capture_output=True,
+            )
+            if proc.returncode != 0:
+                sys.stderr.write("refused: signature-invalid: real minisign rejected\\n")
+                sys.exit(1)
+        return
+    if len(args) < 2 or args[0] != "update" or args[1] != "--verify-target":
+        if args[:2] == ["journal", "--version"] or args == ["--version"]:
+            print("2.0.6")
+            return
+        sys.exit(2)
+    flags = {{}}
+    i = 2
+    while i < len(args):
+        tok = args[i]
+        if not tok.startswith("--") or i + 1 >= len(args):
+            sys.exit(2)
+        flags[tok[2:]] = args[i + 1]
+        i += 2
+    for req in ("trust", "offer", "lane", "arch", "path", "file"):
+        if req not in flags:
+            sys.exit(2)
+
+    file_p = Path(flags["file"])
+    if file_p.is_symlink() or not file_p.is_file():
+        sys.stderr.write("refused: target-file: not regular\\n")
+        sys.exit(1)
+    digest = hashlib.sha256(file_p.read_bytes()).hexdigest()
+    rec = {{
+        "tag": {tag!r},
+        "argv0": sys.argv[0],
+        "path": flags["path"],
+        "lane": flags["lane"],
+        "arch": flags["arch"],
+        "coordinate": flags.get("coordinate"),
+        "state_dir": flags.get("state-dir"),
+        "sha256": digest,
+        "length": file_p.stat().st_size,
+    }}
+    with open({str(log_file)!r}, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec) + "\\n")
+
+    offer = json.loads(Path(flags["offer"]).read_text(encoding="utf-8"))
+    trust = json.loads(Path(flags["trust"]).read_text(encoding="utf-8"))
+    if not trust.get("valid", True):
+        sys.stderr.write("refused: policy-invalid: bad trust\\n")
+        sys.exit(1)
+    if offer.get("lane") != flags["lane"]:
+        sys.stderr.write("refused: offer-scope: lane mismatch\\n")
+        sys.exit(1)
+    coord = flags.get("coordinate")
+    if coord is not None and offer.get("coordinate") != coord:
+        sys.stderr.write("refused: pq-offer-mismatch: coordinate mismatch\\n")
+        sys.exit(1)
+    if flags.get("state-dir"):
+        sf = Path(flags["state-dir"]) / "state.json"
+        if sf.is_symlink() or (sf.exists() and sf.read_text(encoding="utf-8").strip() == "REVOKED"):
+            sys.stderr.write("refused: signer-revoked: revoked in state\\n")
+            sys.exit(1)
+    expected = offer.get("targets", {{}}).get(flags["path"])
+    if expected is None:
+        sys.stderr.write(f"refused: target-missing: {{flags['path']}}\\n")
+        sys.exit(1)
+    if expected["arch"] not in ("any", flags["arch"]):
+        sys.stderr.write("refused: target-arch: arch mismatch\\n")
+        sys.exit(1)
+    if expected["sha256"] != digest or expected["length"] != file_p.stat().st_size:
+        sys.stderr.write(f"refused: target-mismatch: {{flags['path']}}\\n")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
+"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(script, encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _build_offer_for_server_root(
+    www_root: Path,
+    *,
+    lane: str,
+    coordinate: str,
+    arch: str = "x86_64",
+    omit_paths: set[str] | None = None,
+    corrupt_path: str | None = None,
+) -> tuple[bytes, bytes]:
+    omit = omit_paths or set()
+    targets = {}
+    for fp in sorted(www_root.rglob("*")):
+        if not fp.is_file():
+            continue
+        rel = fp.relative_to(www_root).as_posix()
+        if rel.startswith("solstone/update-auth/") or rel.endswith("/latest"):
+            continue
+        if rel in omit:
+            continue
+        data = fp.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if rel == corrupt_path:
+            digest = "0" * 64
+        t_arch = "any"
+        if "x86_64" in rel or "amd64" in rel:
+            t_arch = "x86_64"
+        elif "aarch64" in rel or "arm64" in rel:
+            t_arch = "aarch64"
+        targets[rel] = {"arch": t_arch, "length": len(data), "sha256": digest}
+    trust_bytes = json.dumps({"valid": True, "generation": 1}).encode("utf-8")
+    offer_bytes = json.dumps({"lane": lane, "coordinate": coordinate, "targets": targets}).encode("utf-8")
+    return trust_bytes, offer_bytes
+
+
+class TestPQInstaller(HermeticInstallerTestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir="/var/tmp", prefix="solstone-pq-inst-")
+        self.work = Path(self.tmp.name)
+        self.prefix = self.work / "prefix"
+        self.data_home = self.work / "data"
+        self.config_home = self.work / "config"
+        self.etc_root = self.work / "etc"
+        self.lock_dir = self.work / "lock"
+        self.bin_dir = self.work / "bin"
+        self.fake_db = self.work / "db"
+        self.fake_root = self.work / "fake-root"
+        for d in (self.data_home, self.config_home, self.etc_root, self.lock_dir, self.bin_dir, self.fake_db, self.fake_root):
+            d.mkdir(parents=True)
+        setup_fake_sudo(self.bin_dir)
+        self.service_log = self.work / "service.log"
+        self.boot_args_log = self.work / "boot-args.log"
+        self.verifier_log = self.work / "verifier.jsonl"
+        self.env = {
+            **os.environ,
+            "PATH": f"{self.bin_dir}:{os.environ['PATH']}",
+            "XDG_DATA_HOME": str(self.data_home),
+            "XDG_CONFIG_HOME": str(self.config_home),
+            "SOLSTONE_ETC_ROOT": str(self.etc_root),
+            "SOLSTONE_LOCK_DIR": str(self.lock_dir),
+            "SOLSTONE_FAKE_PKG_DB": str(self.fake_db),
+            "SOLSTONE_FAKE_ROOT": str(self.fake_root),
+            "SOLSTONE_HELPER": str(HELPER_SCRIPT),
+            "SOLSTONE_TEST_SERVICE_LOG": str(self.service_log),
+            "SOLSTONE_BOOTSTRAP_ARGS_LOG": str(self.boot_args_log),
+            "SOLSTONE_FAKE_JOURNAL_LAUNCHER": str(setup_package_launcher_spy(self.bin_dir)),
+        }
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _read_verifier_calls(self) -> list[dict]:
+        if not self.verifier_log.exists():
+            return []
+        return [json.loads(ln) for ln in self.verifier_log.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+    def _build_server_and_installer(self, tag: str, sec, pub, pin, *, version="2.0.0", desktop_version="2.0.37", min_rev=20, boot_rev=5):
+        sdir = self.work / tag
+        sdir.mkdir(parents=True, exist_ok=True)
+        server, www = setup_test_release_server(
+            sdir,
+            sec,
+            pin,
+            version=version,
+            desktop_version=desktop_version,
+            min_installer_revision=min_rev,
+            bootstrap_revision=boot_rev,
+            bootstrap_journal_cli=True,
+        )
+        self.addCleanup(server.stop)
+        installer = sdir / "install.sh"
+        build_installer(
+            REPO_ROOT,
+            installer,
+            platform_pub_path=pub,
+            platform_key_id=pin.key_id,
+            origin=server.origin,
+            native_test_pins=server.native_pins,
+        )
+        return server, www, installer
+
+    def test_pq_flag_validation_and_production_loopback_refusal(self):
+        prod_inst = build_installer(REPO_ROOT, self.work / "prod-install.sh", is_production=True)
+        # Production build (TEST_SEAM=0) refuses http://127.0.0.1
+        proc_origin = subprocess.run(
+            [str(prod_inst), "--origin", "http://127.0.0.1:8080", "--json"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(proc_origin.returncode, 0)
+        self.assertEqual(json.loads(proc_origin.stdout)["root_code"], "origin-invalid")
+
+        # Partial PQ flags refused offline
+        for partial in (
+            ["--pq-verifier", "/bin/true"],
+            ["--pq-verifier=/bin/true", "--pq-trust=/dev/null"],
+            ["--pq-offer", "/dev/null"],
+            ["--pq-state-dir", str(self.work)],
+            ["--pq-verifier="],
+            ["--pq-trust", "--json"],
+        ):
+            with self.subTest(partial=partial):
+                proc = subprocess.run(
+                    [str(prod_inst), *partial, "--json"],
+                    env=self.env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertEqual(json.loads(proc.stdout)["root_code"], "missing-value")
+
+        # No skip-PQ flag accepted
+        for flag in ("--skip-pq", "--no-pq", "--disable-pq"):
+            proc = subprocess.run([str(prod_inst), flag, "--json"], env=self.env, capture_output=True, text=True)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(json.loads(proc.stdout)["root_code"], "unknown-argument")
+
+    def test_tree_pq_verification_flag_forwarding_and_canonicalized_verifier(self):
+        with ephemeral_keypair("pq tree") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("tree", sec, pub, pin)
+            trust_b, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0")
+            trust_f = self.work / "trust.cbor"
+            offer_f = self.work / "offer.cose"
+            state_d = self.work / "state"
+            state_d.mkdir(mode=0o700)
+            trust_f.write_bytes(trust_b)
+            offer_f.write_bytes(offer_b)
+
+            # First establish an owned journal install, then point $PREFIX/current to versions/2.0.6-pre
+            # holding our canonical verifier double. During the PQ upgrade, bootstrap flips $PREFIX/current
+            # to versions/2.0.6-fixture (whose solstone binary is NOT our verifier double)!
+            p_init = subprocess.run(
+                [
+                    str(installer), "--components", "journal", "--prefix", str(self.prefix),
+                    "--no-start", "--no-path", "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(p_init.returncode, 0, p_init.stdout + p_init.stderr)
+            pre_dir = self.prefix / "versions" / "2.0.6-pre"
+            shutil.copytree(self.prefix / "versions" / "2.0.6-fixture", pre_dir)
+            shutil.rmtree(self.prefix / "versions" / "2.0.6-fixture")
+            pre_bin = pre_dir / "bin" / "solstone"
+            _write_pq_verifier_double(pre_bin, log_file=self.verifier_log, tag="pre-canonical")
+            (self.prefix / "current").unlink()
+            (self.prefix / "current").symlink_to("versions/2.0.6-pre")
+            symlink_verifier = self.prefix / "current" / "bin" / "solstone"
+
+            proc = subprocess.run(
+                [
+                    str(installer),
+                    "--components", "journal,desktop",
+                    "--prefix", str(self.prefix),
+                    "--no-start", "--no-path",
+                    f"--pq-verifier={symlink_verifier}",
+                    "--pq-trust", str(trust_f),
+                    f"--pq-offer={offer_f}",
+                    "--pq-state-dir", str(state_d),
+                    "--json",
+                ],
+                env=self.env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(os.readlink(self.prefix / "current"), "versions/2.0.6-fixture")
+            report = json.loads(proc.stdout)
+            self.assertEqual(report["verification_layers"], "minisign+ml-dsa-65+digest")
+
+            calls = self._read_verifier_calls()
+            verified_paths = {c["path"] for c in calls}
+            expected_paths = {
+                "solstone/release/2.0.0/platform.json",
+                "solstone/release/2.0.0/platform.json.minisig",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.manifest.json",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.manifest.json.minisig",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.release",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.sha256",
+                "solstone/release/2.0.0/solstone-linux-2.0.37-linux-x86_64.rust-release-manifest.json",
+                "solstone/release/2.0.0/solstone-linux-2.0.37-linux-x86_64.rust-release-manifest.json.minisig",
+                "solstone-journal/release/2.0.6/solstone-journal-2.0.6-install.sh",
+                "solstone/release/2.0.0/solstone-linux-2.0.37-linux-x86_64.tar.gz",
+            }
+            self.assertTrue(expected_paths.issubset(verified_paths), f"missing: {expected_paths - verified_paths}")
+            # platform.json verified with --coordinate
+            plat_call = next(c for c in calls if c["path"] == "solstone/release/2.0.0/platform.json")
+            self.assertEqual(plat_call["coordinate"], "2.0.0")
+            # EVERY call (including desktop .tar.gz AFTER journal flipped current!) used pre-upgrade canonical path!
+            for c in calls:
+                self.assertEqual(c["tag"], "pre-canonical")
+                self.assertEqual(c["argv0"], str(pre_bin.resolve()))
+                self.assertEqual(c["state_dir"], str(state_d.resolve()))
+
+            # Delegated bootstrap received canonicalized --pq-* flags as --flag val
+            boot_args = self.boot_args_log.read_text(encoding="utf-8").splitlines()
+            idx_v = boot_args.index("--pq-verifier")
+            self.assertEqual(boot_args[idx_v + 1], str(pre_bin.resolve()))
+            self.assertIn("--pq-trust", boot_args)
+            self.assertIn("--pq-offer", boot_args)
+            idx_s = boot_args.index("--pq-state-dir")
+            self.assertEqual(boot_args[idx_s + 1], str(state_d.resolve()))
+
+            # Receipts record verification=minisign+ml-dsa-65
+            receipt_bytes = (self.data_home / "solstone" / "install.conf").read_bytes()
+            self.assertIn(b"verification=minisign+ml-dsa-65\n", receipt_section(receipt_bytes, "solstone"))
+            self.assertIn(b"verification=minisign+ml-dsa-65\n", receipt_section(receipt_bytes, "component:desktop"))
+
+    def test_tampered_fetched_files_refused_in_pq_mode(self):
+        with ephemeral_keypair("pq tamper") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("tamper", sec, pub, pin)
+            verifier = _write_pq_verifier_double(self.work / "solstone-v", log_file=self.verifier_log)
+            target_cases = [
+                "solstone/release/2.0.0/platform.json",
+                "solstone/release/2.0.0/platform.json.minisig",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.manifest.json",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.manifest.json.minisig",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.release",
+                "solstone/release/2.0.0/solstone-journal-2.0.6-linux-x86_64.sha256",
+                "solstone/release/2.0.0/solstone-linux-2.0.37-linux-x86_64.rust-release-manifest.json",
+                "solstone/release/2.0.0/solstone-linux-2.0.37-linux-x86_64.rust-release-manifest.json.minisig",
+                "solstone-journal/release/2.0.6/solstone-journal-2.0.6-install.sh",
+                "solstone/release/2.0.0/solstone-linux-2.0.37-linux-x86_64.tar.gz",
+            ]
+            for victim in target_cases:
+                with self.subTest(victim=victim):
+                    pfx = self.work / f"pfx-{abs(hash(victim))}"
+                    trust_b, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0", corrupt_path=victim)
+                    tf = self.work / "t.cbor"
+                    of = self.work / "o.cose"
+                    tf.write_bytes(trust_b)
+                    of.write_bytes(offer_b)
+                    proc = subprocess.run(
+                        [
+                            str(installer),
+                            "--components", "journal,desktop" if "journal" in victim else "desktop",
+                            "--prefix", str(pfx),
+                            "--no-start", "--no-path",
+                            "--pq-verifier", str(verifier),
+                            "--pq-trust", str(tf),
+                            "--pq-offer", str(of),
+                            "--json",
+                        ],
+                        env=self.env,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertNotEqual(proc.returncode, 0, victim)
+                    self.assertEqual(json.loads(proc.stdout)["root_code"], "signature-invalid", victim)
+                    self.assertFalse((pfx / "opt/solstone/desktop/current").exists())
+
+            # Latest coordinate mismatch against offer refused
+            trust_b, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.99")
+            (self.work / "t.cbor").write_bytes(trust_b)
+            (self.work / "o.cose").write_bytes(offer_b)
+            proc_coord = subprocess.run(
+                [
+                    str(installer), "--components", "desktop", "--prefix", str(self.work / "pfx-coord"),
+                    "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(self.work / "t.cbor"),
+                    "--pq-offer", str(self.work / "o.cose"), "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_coord.returncode, 0)
+            self.assertEqual(json.loads(proc_coord.stdout)["root_code"], "signature-invalid")
+
+            # Tampered package .deb refused before package manager invocation
+            trust_b, offer_b = _build_offer_for_server_root(
+                www, lane="release", coordinate="2.0.0",
+                corrupt_path="solstone/release/2.0.0/solstone-linux_2.0.37-1_amd64.deb",
+            )
+            (self.work / "t.cbor").write_bytes(trust_b)
+            (self.work / "o.cose").write_bytes(offer_b)
+            proc_pkg = subprocess.run(
+                [
+                    str(installer), "--route", "deb", "--components", "desktop",
+                    "--prefix", str(self.work / "pfx-pkg"),
+                    "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(self.work / "t.cbor"),
+                    "--pq-offer", str(self.work / "o.cose"), "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_pkg.returncode, 0)
+            self.assertEqual(json.loads(proc_pkg.stdout)["root_code"], "signature-invalid")
+            self.assertFalse((self.fake_db / "install.log").exists())
+
+    def test_desktop_comp_dest_dirty_replace_and_current_tamper_refusal(self):
+        with ephemeral_keypair("pq comp_dest") as (sec, pub, pin):
+            server_old, www_old, _ = self._build_server_and_installer(
+                "compdest-old", sec, pub, pin, version="2.0.0", desktop_version="2.0.37", boot_rev=2
+            )
+            _, www_new, installer = self._build_server_and_installer(
+                "compdest-new", sec, pub, pin, version="2.0.1", desktop_version="2.0.38", boot_rev=2
+            )
+            shutil.copytree(www_old / "solstone/release/2.0.0", www_new / "solstone/release/2.0.0")
+            # Install 2.0.37 cleanly first so desktop is owned and current points to 2.0.37.
+            p_old = subprocess.run(
+                [
+                    str(installer), "--components", "desktop", "--version", "2.0.0",
+                    "--prefix", str(self.prefix), "--no-start", "--no-path", "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(p_old.returncode, 0, p_old.stdout + p_old.stderr)
+            self.assertTrue(server_old.origin)
+
+            trust_b, offer_b = _build_offer_for_server_root(www_new, lane="release", coordinate="2.0.1")
+            tf = self.work / "t.cbor"
+            of = self.work / "o.cose"
+            tf.write_bytes(trust_b)
+            of.write_bytes(offer_b)
+            verifier = _write_pq_verifier_double(self.work / "solstone-v", log_file=self.verifier_log)
+
+            manifest = json.loads((www_new / "solstone/release/2.0.1/platform.json").read_text())
+            d_sha = manifest["components"]["desktop"]["arches"]["x86_64"]["tree"]["sha256"]
+            comp_dest = self.prefix / "opt/solstone/desktop" / f"2.0.38-{d_sha[:12]}"
+
+            # Case 1: leftover dirty comp_dest (NOT current) -> atomically replaced, planted file removed!
+            comp_dest.mkdir(parents=True)
+            planted = comp_dest / "planted-evil.txt"
+            planted.write_text("evil")
+            proc = subprocess.run(
+                [
+                    str(installer), "--components", "desktop", "--upgrade", "--version", "2.0.1",
+                    "--prefix", str(self.prefix), "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertFalse(planted.exists())
+
+            # Case 2: comp_dest IS current and receipt has pre-bridge verification=minisign -> NOT skipped!
+            # Planting a file inside active comp_dest MUST fail diff with digest-mismatch!
+            rcpt = self.data_home / "solstone" / "install.conf"
+            rcpt.write_text(rcpt.read_text().replace("verification=minisign+ml-dsa-65", "verification=minisign"))
+            planted.write_text("tampered-in-place")
+            proc_bad = subprocess.run(
+                [
+                    str(installer), "--components", "desktop", "--upgrade", "--version", "2.0.1",
+                    "--prefix", str(self.prefix), "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_bad.returncode, 0)
+            self.assertEqual(json.loads(proc_bad.stdout)["root_code"], "digest-mismatch")
+
+            # Removing the planted file allows clean re-verification and upgrades receipt to minisign+ml-dsa-65.
+            planted.unlink()
+            proc_ok = subprocess.run(
+                [
+                    str(installer), "--components", "desktop", "--upgrade", "--version", "2.0.1",
+                    "--prefix", str(self.prefix), "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout + proc_ok.stderr)
+            self.assertIn(b"verification=minisign+ml-dsa-65\n", receipt_section(rcpt.read_bytes(), "component:desktop"))
+
+    def test_pre_bridge_package_not_skipped_under_pq_mode(self):
+        with ephemeral_keypair("pq pkg upgrade") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("pkgconv", sec, pub, pin)
+            # First do a non-PQ fresh install of desktop (records verification=minisign).
+            p1 = subprocess.run(
+                [
+                    str(installer), "--route", "deb", "--components", "desktop",
+                    "--prefix", str(self.prefix), "--no-start", "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(p1.returncode, 0, p1.stdout + p1.stderr)
+            pkg_rcpt = self.etc_root / "solstone" / "install.conf"
+            self.assertIn(b"verification=minisign\n", pkg_rcpt.read_bytes())
+
+            # Now run in PQ mode against the SAME version: must NOT skip without fetching & PQ-verifying .deb!
+            trust_b, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0")
+            tf = self.work / "pt.cbor"
+            of = self.work / "po.cose"
+            tf.write_bytes(trust_b)
+            of.write_bytes(offer_b)
+            verifier = _write_pq_verifier_double(self.work / "solstone-v", log_file=self.verifier_log)
+            p2 = subprocess.run(
+                [
+                    str(installer), "--route", "deb", "--components", "desktop",
+                    "--prefix", str(self.prefix), "--no-start",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(p2.returncode, 0, p2.stdout + p2.stderr)
+            self.assertIn(
+                "solstone/release/2.0.0/solstone-linux_2.0.37-1_amd64.deb",
+                {c["path"] for c in self._read_verifier_calls()},
+            )
+            self.assertIn(b"verification=minisign+ml-dsa-65\n", pkg_rcpt.read_bytes())
+
+    def test_early_self_detection_tree_package_and_state_dir(self):
+        with ephemeral_keypair("pq selfdetect") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("selfdet", sec, pub, pin)
+            trust_b, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0")
+
+            # (a) PlatformPackage with installer_revision=24 and NO state.json activates PQ mode even on plain install.sh!
+            pkg_rcpt = self.etc_root / "solstone" / "install.conf"
+            pkg_rcpt.parent.mkdir(parents=True, exist_ok=True)
+            pkg_rcpt.write_text(
+                "[solstone]\nschema_version=1\nplatform_version=2.0.0\nlane=release\n"
+                f"origin=http://127.0.0.1:1\narch=x86_64\nverification=minisign\ninstaller_revision=24\n"
+                "[component:journal]\nrole=journal\nroute=deb\nphase=complete\nstatus=installed\n"
+                "package_name=solstone-journal\npackage_version=2.0.6\npackage_arch=amd64\n"
+                "service_policy=skip-service\nartifact_sha256=" + "a" * 64 + "\npayload_build_id=x\n",
+                encoding="utf-8",
+            )
+            # Without solstone binary -> fails closed BEFORE parsing platform.json!
+            saved_plat = (www / "solstone/release/2.0.0/platform.json").read_bytes()
+            (www / "solstone/release/2.0.0/platform.json").write_bytes(b"{broken json")
+            proc_fail = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_fail.returncode, 0)
+            self.assertEqual(json.loads(proc_fail.stdout)["root_code"], "verifier-missing")
+
+            # Add fake packaged solstone without trust.cbor/offer.cose -> fails closed with fetch-failed!
+            _write_pq_verifier_double(self.fake_root / "usr/bin/solstone", log_file=self.verifier_log, tag="pkg-self")
+            proc_no_pq = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_no_pq.returncode, 0)
+            self.assertEqual(json.loads(proc_no_pq.stdout)["root_code"], "fetch-failed")
+
+            # Publish trust.cbor and offer.cose + restore platform.json -> self-detected PQ succeeds!
+            (www / "solstone/release/2.0.0/platform.json").write_bytes(saved_plat)
+            ua = www / "solstone/update-auth/v1"
+            (ua / "solstone-linux-tree/release").mkdir(parents=True)
+            (ua / "trust.cbor").write_bytes(trust_b)
+            (ua / "solstone-linux-tree/release/offer.cose").write_bytes(offer_b)
+            proc_ok = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout + proc_ok.stderr)
+            self.assertEqual(json.loads(proc_ok.stdout)["verification_layers"], "minisign+ml-dsa-65+digest")
+            self.assertTrue(any(c["tag"] == "pkg-self" for c in self._read_verifier_calls()))
+
+            # (b) Existing production origin refuses loopback override on self-detection.
+            pkg_rcpt.write_text(pkg_rcpt.read_text().replace("http://127.0.0.1:1", "https://updates.solstone.app"))
+            proc_orig = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_orig.returncode, 0)
+            self.assertEqual(json.loads(proc_orig.stdout)["root_code"], "origin-invalid")
+            pkg_rcpt.unlink()
+            (self.fake_root / "usr/bin/solstone").unlink()
+
+            # (c) bootstrap_revision=5 in standalone receipt triggers PQ self-detection and fails closed without verifier.
+            standalone = Path(os.environ["HOME"]) / ".local/solstone-journal"
+            standalone.mkdir(parents=True)
+            (standalone / "install-receipt").write_text("schema_version=1\nbootstrap_revision=5\norigin=http://127.0.0.1:1\n")
+            (self.data_home / "solstone/install.conf").unlink()
+            proc_sa = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_sa.returncode, 0)
+            self.assertEqual(json.loads(proc_sa.stdout)["root_code"], "verifier-missing")
+            shutil.rmtree(standalone)
+
+            # (d) <data_dir>/update-auth/state.json triggers PQ self-detection even with no receipts.
+            st_dir = self.data_home / "solstone/update-auth"
+            st_dir.mkdir(parents=True)
+            (st_dir / "state.json").write_text("{}")
+            proc_st = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_st.returncode, 0)
+            self.assertEqual(json.loads(proc_st.stdout)["root_code"], "verifier-missing")
+
+    def test_bootstrap_takeover_verified_in_pq_mode(self):
+        with ephemeral_keypair("pq takeover") as (sec, pub, pin):
+            server, www, installer = self._build_server_and_installer("takeover", sec, pub, pin)
+            standalone = Path(os.environ["HOME"]) / ".local/solstone-journal"
+            vdir = standalone / "versions" / ("2.0.6-" + "a" * 12)
+            (vdir / "bin").mkdir(parents=True)
+            (vdir / ".release").write_text("version=2.0.6\n")
+            (vdir / ".archive-sha256").write_text("a" * 64 + "\n")
+            jbin = vdir / "bin" / "journal"
+            jbin.write_text("#!/bin/sh\necho journal 2.0.6\n")
+            jbin.chmod(0o755)
+            (standalone / "current").symlink_to(f"versions/{vdir.name}")
+            (standalone / "install-receipt").write_text(
+                f"schema_version=1\njournal_version=2.0.6\nlane=release\norigin={server.origin}\n"
+                "route=tree\nsignature_verification=verified\nrole=journal\nservice_policy=no-start\nsetup_status=complete\n"
+            )
+            trust_b, offer_b = _build_offer_for_server_root(
+                www, lane="release", coordinate="2.0.0",
+                corrupt_path="solstone-journal/release/2.0.6/solstone-journal-2.0.6-install.sh",
+            )
+            tf = self.work / "tt.cbor"
+            of = self.work / "to.cose"
+            tf.write_bytes(trust_b)
+            of.write_bytes(offer_b)
+            verifier = _write_pq_verifier_double(self.work / "solstone-v", log_file=self.verifier_log)
+            proc = subprocess.run(
+                [
+                    str(installer), "--components", "journal", "--prefix", str(self.prefix),
+                    "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(json.loads(proc.stdout)["root_code"], "signature-invalid")
+
+    def test_forward_only_recut_desktop_package_and_tmux_retirement(self):
+        with ephemeral_keypair("pq forward only") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("fwd", sec, pub, pin, desktop_version="2.0.38", boot_rev=2)
+            # Create schema-2 recuts 2.0.6-r1 and 2.0.6-r2 alongside base release.
+            for rev in (1, 2):
+                dst = www / "solstone/release" / f"2.0.6-r{rev}"
+                shutil.copytree(www / "solstone/release/2.0.0", dst)
+                obj = parse_json_strict((dst / "platform.json").read_bytes())
+                obj.update(schema_version=2, version="2.0.6", catalogue_revision=rev, minimum_installer_revision=20)
+                mp = dst / "platform.json"
+                mp.write_bytes(canonical_json_bytes(obj))
+                sign_fixture_file(mp, sec)
+
+            # Install 2.0.6-r2 desktop on tree route
+            p1 = subprocess.run(
+                [str(installer), "--components", "desktop", "--version", "2.0.6-r2", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(p1.returncode, 0, p1.stdout + p1.stderr)
+
+            # Lower recut revision 2.0.6-r1 refused with downgrade-refused!
+            p_recut = subprocess.run(
+                [str(installer), "--components", "desktop", "--upgrade", "--version", "2.0.6-r1", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(p_recut.returncode, 0)
+            self.assertEqual(json.loads(p_recut.stdout)["root_code"], "downgrade-refused")
+
+            # Lower desktop version (2.0.37 < 2.0.38) refused even when platform coordinate advances to 2.0.6-r3!
+            _, www_older_desk, _ = self._build_server_and_installer(
+                "fwd-older-desk", sec, pub, pin, version="2.0.0", desktop_version="2.0.37", boot_rev=2
+            )
+            rcpt = self.data_home / "solstone" / "install.conf"
+            dst3 = www / "solstone/release/2.0.6-r3"
+            shutil.copytree(www_older_desk / "solstone/release/2.0.0", dst3)
+            obj3 = parse_json_strict((dst3 / "platform.json").read_bytes())
+            obj3.update(schema_version=2, version="2.0.6", catalogue_revision=3, minimum_installer_revision=20)
+            mp3 = dst3 / "platform.json"
+            mp3.write_bytes(canonical_json_bytes(obj3))
+            sign_fixture_file(mp3, sec)
+            p_desk = subprocess.run(
+                [str(installer), "--components", "desktop", "--upgrade", "--version", "2.0.6-r3", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(p_desk.returncode, 0)
+            self.assertEqual(json.loads(p_desk.stdout)["root_code"], "downgrade-refused")
+
+            # Add 2.0.6-r4 carrying 2.0.38 desktop for package downgrade and tmux retirement checks below.
+            dst4 = www / "solstone/release/2.0.6-r4"
+            shutil.copytree(www / "solstone/release/2.0.6-r2", dst4)
+            obj4 = parse_json_strict((dst4 / "platform.json").read_bytes())
+            obj4["catalogue_revision"] = 4
+            mp4 = dst4 / "platform.json"
+            mp4.write_bytes(canonical_json_bytes(obj4))
+            sign_fixture_file(mp4, sec)
+
+            # Package route desktop downgrade refused with downgrade-refused!
+            rcpt.unlink()
+            shutil.rmtree(self.prefix)
+            pkg1 = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--version", "2.0.6-r2", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(pkg1.returncode, 0, pkg1.stdout + pkg1.stderr)
+            (self.fake_db / "deb" / "solstone-linux").write_text("INSTALLED solstone-linux 2.0.99-1 amd64\n")
+            pkg_rcpt = self.etc_root / "solstone" / "install.conf"
+            pkg_rcpt.write_text(pkg_rcpt.read_text().replace("package_version=2.0.38", "package_version=2.0.99-1"))
+            pkg_down = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--version", "2.0.6-r4", "--prefix", str(self.prefix), "--no-start", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(pkg_down.returncode, 0)
+            self.assertEqual(json.loads(pkg_down.stdout)["root_code"], "downgrade-refused")
+
+            # Retiring tmux (installed component:tmux, omitted from candidate 2.0.6-r4) is NOT refused as a downgrade!
+            pkg_rcpt.unlink()
+            (self.fake_db / "deb" / "solstone-linux").unlink()
+            if self.prefix.exists():
+                shutil.rmtree(self.prefix)
+            p_base = subprocess.run(
+                [str(installer), "--components", "desktop", "--version", "2.0.6-r2", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(p_base.returncode, 0, p_base.stdout + p_base.stderr)
+            # Add a recorded retired component:tmux to the tree receipt.
+            tmux_sec = (
+                "[component:tmux]\nrole=tmux\nplatform_version=2.0.6-r2\nlane=release\n"
+                f"origin=http://127.0.0.1:1\nroute=tree\nprefix={self.prefix}\narch=x86_64\n"
+                "version=2.0.38\nstatus=installed\n"
+            )
+            rcpt.write_text(rcpt.read_text() + tmux_sec)
+            p_retire = subprocess.run(
+                [str(installer), "--components", "desktop", "--upgrade", "--version", "2.0.6-r4", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(p_retire.returncode, 0, p_retire.stdout + p_retire.stderr)
+
+    def test_pq_mode_without_minisign_on_path_uses_builtin_verify_minisig(self):
+        real_minisign = shutil.which("minisign")
+        self.assertIsNotNone(real_minisign)
+        with ephemeral_keypair("pq builtin minisig") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("builtin-ms", sec, pub, pin)
+            trust_b, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0")
+            tf = self.work / "bt.cbor"
+            of = self.work / "bo.cose"
+            tf.write_bytes(trust_b)
+            of.write_bytes(offer_b)
+            verifier = _write_pq_verifier_double(self.work / "solstone-ms", log_file=self.verifier_log, tag="builtin")
+
+            # Construct a clean PATH containing required host tools EXCEPT minisign, and a curl guard
+            # ensuring install.sh never fetches solstone.app/install-tools in PQ mode.
+            no_ms_bin = self.work / "no-minisign-bin"
+            no_ms_bin.mkdir()
+            real_curl = shutil.which("curl")
+            self.assertIsNotNone(real_curl)
+            write_path_stub(
+                no_ms_bin,
+                "curl",
+                'for a do case "$a" in *install-tools*) echo "forbidden install-tools fetch" >&2; exit 99 ;; esac; done\n'
+                f'exec "{real_curl}" "$@"\n',
+            )
+            for tool in (
+                "sh", "awk", "sed", "grep", "head", "tail", "cut", "tr", "wc", "od", "dd",
+                "sha256sum", "tar", "gzip", "mkdir", "rm", "mv", "cp", "ln", "chmod",
+                "readlink", "mktemp", "dirname", "basename", "cat", "uname", "id", "flock",
+                "diff", "cmp", "sort", "ls", "python3", "ldd", "systemctl",
+            ):
+                if tool == "systemctl":
+                    write_path_stub(no_ms_bin, "systemctl", "exit 97\n")
+                    continue
+                found = shutil.which(tool)
+                if found:
+                    (no_ms_bin / tool).symlink_to(found)
+            self.assertFalse((no_ms_bin / "minisign").exists())
+
+            env_no_ms = {
+                **self.env,
+                "PATH": str(no_ms_bin),
+                "SOLSTONE_TEST_REAL_MINISIGN": real_minisign,
+            }
+            proc = subprocess.run(
+                [
+                    str(installer), "--components", "desktop",
+                    "--prefix", str(self.prefix), "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of),
+                    "--json",
+                ],
+                env=env_no_ms,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            calls = self._read_verifier_calls()
+            ms_calls = [c for c in calls if c.get("mode") == "verify-minisig"]
+            self.assertGreaterEqual(len(ms_calls), 2)
+            self.assertIn(pin.pubkey, {c["pubkey"] for c in ms_calls})
+            self.assertEqual(json.loads(proc.stdout)["verification_layers"], "minisign+ml-dsa-65+digest")
+
+            # Refusal twin: --verify-minisig returning 1 fails closed with signature-invalid.
+            env_fail = {**env_no_ms, "SOLSTONE_TEST_BUILTIN_MINISIG_FAIL": "1"}
+            proc_fail = subprocess.run(
+                [
+                    str(installer), "--components", "desktop",
+                    "--prefix", str(self.work / "pfx-ms-fail"), "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of),
+                    "--json",
+                ],
+                env=env_fail,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_fail.returncode, 0)
+            self.assertEqual(json.loads(proc_fail.stdout)["root_code"], "signature-invalid")
+
+
+if __name__ == "__main__":
+    unittest.main()

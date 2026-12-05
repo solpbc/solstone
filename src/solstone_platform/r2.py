@@ -41,6 +41,15 @@ R2_REQUEST_TIMEOUT_SECONDS = 900
 R2_READ_CHUNK_BYTES = 32 * 1024 * 1024
 
 _ALLOWED_LANES = ("release", "staging", "dev")
+_ALLOWED_PQ_PRODUCTS = ("solstone-linux-tree",)
+_JOURNAL_NATIVE_ARCHES = ("x86_64", "aarch64")
+_JOURNAL_NATIVE_SUFFIXES = (
+    "manifest.json",
+    "manifest.json.minisig",
+    "release",
+    "sha256",
+    "tar.gz",
+)
 _SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._+-]+$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _HEX16_RE = re.compile(r"^[0-9a-f]{16}$")
@@ -67,6 +76,10 @@ def _require_safe_segment(segment: str, key: str) -> None:
         raise Refusal(UNSAFE_FILENAME, f"invalid path segment '{segment}' in key '{key}'")
 
 
+def _is_hex64_suffixed(filename: str, suffix: str) -> bool:
+    return filename.endswith(suffix) and bool(_HEX64_RE.fullmatch(filename[: -len(suffix)]))
+
+
 def classify_destination_key(key: str) -> str:
     """Validate destination key confinement and return 'immutable' or 'pointer'."""
     if (
@@ -82,6 +95,40 @@ def classify_destination_key(key: str) -> str:
 
     parts = key.split("/")
 
+    if len(parts) >= 2 and parts[:2] == ["solstone", "update-auth"]:
+        if len(parts) == 4 and parts[2] == "v1" and parts[3] == "trust.cbor":
+            return "pointer"
+        if len(parts) == 5 and parts[2] == "v1" and parts[3] == "policies":
+            if _is_hex64_suffixed(parts[4], ".cose"):
+                return "immutable"
+            raise Refusal(UNSAFE_FILENAME, f"invalid update-auth policy filename in key: {key}")
+        if len(parts) == 5 and parts[2] == "v1" and parts[3] == "transitions":
+            if _is_hex64_suffixed(parts[4], ".cbor"):
+                return "immutable"
+            raise Refusal(UNSAFE_FILENAME, f"invalid update-auth transition filename in key: {key}")
+        if len(parts) == 6 and parts[2] == "v1" and parts[5] == "offer.cose":
+            if parts[3] not in _ALLOWED_PQ_PRODUCTS:
+                raise Refusal(UNSAFE_FILENAME, f"invalid update-auth product in key: {key}")
+            _require_valid_lane(parts[4])
+            return "pointer"
+        if len(parts) == 7 and parts[2] == "v1" and parts[5] == "offers":
+            if parts[3] not in _ALLOWED_PQ_PRODUCTS:
+                raise Refusal(UNSAFE_FILENAME, f"invalid update-auth product in key: {key}")
+            _require_valid_lane(parts[4])
+            if _is_hex64_suffixed(parts[6], ".cose"):
+                return "immutable"
+            raise Refusal(UNSAFE_FILENAME, f"invalid update-auth offer filename in key: {key}")
+        raise Refusal(UNSAFE_FILENAME, f"key '{key}' does not match allowed update-auth pattern")
+
+    if parts[0] == "security":
+        if len(parts) == 2 and parts[1] in ("advisory.json", "advisory.json.minisig"):
+            return "pointer"
+        if len(parts) == 3 and parts[1] == "advisories":
+            if _is_hex64_suffixed(parts[2], ".json") or _is_hex64_suffixed(parts[2], ".json.minisig"):
+                return "immutable"
+            raise Refusal(UNSAFE_FILENAME, f"invalid security advisory filename in key: {key}")
+        raise Refusal(UNSAFE_FILENAME, f"key '{key}' does not match allowed security advisory pattern")
+
     if len(parts) == 3 and parts[0] == "solstone" and parts[2] == "latest":
         _require_valid_lane(parts[1])
         return "pointer"
@@ -94,12 +141,19 @@ def classify_destination_key(key: str) -> str:
 
     if len(parts) == 4 and parts[0] == "solstone-journal":
         _require_valid_lane(parts[1])
-        _require_safe_segment(parts[2], key)
+        version_seg = parts[2]
+        _require_safe_segment(version_seg, key)
+        if version_seg in (".", ".."):
+            raise Refusal(UNSAFE_FILENAME, f"invalid solstone-journal version segment in key: {key}")
         filename = parts[3]
         _require_safe_segment(filename, key)
-        if not (filename.startswith("solstone-journal-") and filename.endswith("-install.sh")):
-            raise Refusal(UNSAFE_FILENAME, f"invalid solstone-journal bootstrap filename: {filename}")
-        return "immutable"
+        if filename.startswith("solstone-journal-") and filename.endswith("-install.sh"):
+            return "immutable"
+        for arch in _JOURNAL_NATIVE_ARCHES:
+            prefix = f"solstone-journal-{version_seg}-linux-{arch}."
+            if filename.startswith(prefix) and filename[len(prefix):] in _JOURNAL_NATIVE_SUFFIXES:
+                return "immutable"
+        raise Refusal(UNSAFE_FILENAME, f"invalid solstone-journal filename: {filename}")
 
     if len(parts) == 3 and parts[:2] == ["linux", "keys"]:
         if parts[2] not in _KEYRING_POINTER_FILES:

@@ -9,6 +9,10 @@ import sys
 
 TEXT_EXTS = {".py", ".json", ".ftl", ".md", ".sh", ".txt", ".pub", ".keyid", ".in", "Makefile", "LICENSE"}
 CANONICAL_JSON_FILES = {Path("examples/platform.json")}
+BINARY_FILES = {
+    Path("pins/update-pq-root.pub"),
+    Path("src/solstone_platform/pin_resources/update-pq-root.pub"),
+}
 
 
 def check_file(path: Path, *, require_trailing_newline: bool = True) -> list[str]:
@@ -46,6 +50,8 @@ def main() -> int:
 
         if path.suffix in TEXT_EXTS or path.name in TEXT_EXTS:
             relative_path = path.relative_to(repo_root)
+            if relative_path in BINARY_FILES:
+                continue
             errs = check_file(
                 path,
                 require_trailing_newline=relative_path not in CANONICAL_JSON_FILES,

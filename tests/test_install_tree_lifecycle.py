@@ -155,34 +155,24 @@ class TestInstallTreeLifecycle(HermeticInstallerTestCase):
                 # not let its older companion install before the refusal.
                 refused = self.run_install(installer, "tmux,journal", ["--upgrade", "--version", "2.0.0"])
                 self.assertNotEqual(refused.returncode, 0)
-                self.assertEqual(json.loads(refused.stdout)["root_code"], "compatibility-unknown")
+                self.assertEqual(json.loads(refused.stdout)["root_code"], "downgrade-refused")
                 self.assertEqual(before, snapshot())
 
+                # Updates are forward-only even when compatibility declarations
+                # or a retained version directory exist inside the 3-dir window.
                 native_receipt = self.prefix / "install-receipt"
                 native_receipt.write_text(native_receipt.read_text().replace("journal_state=existing", "journal_state=present"))
                 release = newer / ".release"
-                cases = (
-                    ("2.0.7", "journal-v2", "compatibility-unknown"),
-                    ("1.0.0", "journal-v3", "downgrade-epoch"),
-                    ("1.0.0", "journal-v2", "downgrade-window"),
-                )
-                for minimum, epoch, code in cases:
-                    with self.subTest(code=code):
-                        release.write_text(f"state_reader_min={minimum}\nstate_reader_max=2.0.7\nupgrade_epoch={epoch}\nretention_window=3\n")
-                        before = snapshot()
-                        refused = self.run_install(installer, "tmux,journal", ["--upgrade", "--version", "2.0.0"])
-                        self.assertNotEqual(refused.returncode, 0)
-                        self.assertEqual(json.loads(refused.stdout)["root_code"], code)
-                        self.assertEqual(before, snapshot())
-
-                # A compatible retained target still reaches the native
-                # bootstrap; the preflight must not disable all downgrades.
+                release.write_text("state_reader_min=1.0.0\nstate_reader_max=2.0.7\nupgrade_epoch=journal-v2\nretention_window=3\n")
                 manifest = json.loads((old.root_dir / "solstone/release/2.0.0/platform.json").read_bytes())
                 digest = manifest["components"]["journal"]["arches"]["x86_64"]["tree"]["sha256"]
                 retained = self.prefix / "versions" / ("2.0.6-" + digest[:12])
                 shutil.copytree(newer, retained)
-                accepted = self.run_install(installer, "tmux,journal", ["--upgrade", "--version", "2.0.0"])
-                self.assertEqual(accepted.returncode, 0, accepted.stderr)
+                before_retained = snapshot()
+                refused_retained = self.run_install(installer, "tmux,journal", ["--upgrade", "--version", "2.0.0"])
+                self.assertNotEqual(refused_retained.returncode, 0)
+                self.assertEqual(json.loads(refused_retained.stdout)["root_code"], "downgrade-refused")
+                self.assertEqual(before_retained, snapshot())
             finally:
                 old.stop()
                 new.stop()

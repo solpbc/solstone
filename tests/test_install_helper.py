@@ -309,6 +309,7 @@ class TestInstallHelper(HermeticInstallerTestCase):
                     platform_pub_path=pub,
                     platform_key_id=pin.key_id,
                     origin=server.origin,
+                    override_installer_revision=23,
                     native_test_pins=server.native_pins,
                 )
 
@@ -387,7 +388,7 @@ class TestInstallHelper(HermeticInstallerTestCase):
                 self.assertNotEqual(proc3.returncode, 0)
                 res3 = json.loads(proc3.stdout.strip())
                 self.assertEqual(res3["status"], "refusal")
-                self.assertEqual(res3["root_code"], "downgrade-route-unsupported")
+                self.assertEqual(res3["root_code"], "downgrade-refused")
                 self.assertEqual(receipt_file.read_bytes(), receipt_before)
                 self.assertEqual(pkg_file.read_bytes(), db_before)
                 self.assertEqual(log_file.read_bytes(), installs_before)
@@ -404,7 +405,7 @@ class TestInstallHelper(HermeticInstallerTestCase):
                 self.assertNotEqual(proc4.returncode, 0)
                 res4 = json.loads(proc4.stdout.strip())
                 self.assertEqual(res4["status"], "refusal")
-                self.assertEqual(res4["root_code"], "downgrade-route-unsupported")
+                self.assertEqual(res4["root_code"], "downgrade-refused")
                 self.assertEqual(receipt_file.read_bytes(), receipt_before)
                 self.assertEqual(pkg_file.read_bytes(), db_before)
                 self.assertEqual(log_file.read_bytes(), installs_before)

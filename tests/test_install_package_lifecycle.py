@@ -86,6 +86,7 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
             platform_pub_path=pub,
             platform_key_id=pin.key_id,
             origin=server.origin,
+            override_installer_revision=23,
             native_test_pins=server.native_pins,
         )
         return server, installer
@@ -412,7 +413,7 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
                 server.request_paths.clear()
                 downgrade = self.run_install(installer, "journal")
                 self.assertNotEqual(downgrade.returncode, 0)
-                self.assertEqual(json.loads(downgrade.stdout)["root_code"], "downgrade-route-unsupported")
+                self.assertEqual(json.loads(downgrade.stdout)["root_code"], "downgrade-refused")
                 self.assertEqual(self.receipt.read_bytes(), receipt_before)
                 self.assertEqual(journal_db.read_bytes(), db_epoch_before)
                 self.assertEqual(self.installs(), epoch_installs)

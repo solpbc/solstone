@@ -495,7 +495,7 @@ class PackageQualification(HermeticInstallerTestCase):
                         origin=self.server.origin, override_installer_revision=7, native_test_pins=self.server.native_pins,
                         template_path=ROOT / "qualify/install.sh.in.rev7")
         build_installer(ROOT, self.new, platform_pub_path=self.public, platform_key_id=self.pin.key_id,
-                        origin=self.server.origin, native_test_pins=self.server.native_pins)
+                        origin=self.server.origin, override_installer_revision=23, native_test_pins=self.server.native_pins)
         self.sentinel = self.driver.work_dir / "tree-data/synthetic-owner-record"
         self.sentinel.parent.mkdir(parents=True, exist_ok=True)
         self.sentinel.write_bytes(b"owner data\n")
@@ -544,8 +544,7 @@ class PackageQualification(HermeticInstallerTestCase):
         self.assertEqual(success.returncode, 0, success.stderr + success.stdout)
         current = self.driver.receipt.read_bytes()
         self.assertIn(b"platform_version=2.0.6-r1\n", current)
-        installer_rev = (ROOT / "compat" / "installer_revision").read_text(encoding="utf-8").strip()
-        self.assertIn(f"installer_revision={installer_rev}\n".encode(), current)
+        self.assertIn(b"installer_revision=23\n", current)
         self.assertEqual(receipt_section(current, "component:cli"), component)
         self.assertEqual(self.driver.installs(), installs)
         self.assertEqual(self.driver.setup_records(), setup)
@@ -586,7 +585,8 @@ class PackageQualification(HermeticInstallerTestCase):
         self.assertEqual(migrated.returncode, 0, migrated.stderr + migrated.stdout)
         self.assertEqual(receipt_section(self.driver.receipt.read_bytes(), "component:cli"), section)
         history = self.run_install(self.new, "9.0.0", "cli", "--route", "rpm", "--upgrade")
-        self.assertEqual(history.returncode, 0, history.stderr + history.stdout)
+        self.assertNotEqual(history.returncode, 0)
+        self.assertEqual(json.loads(history.stdout)["root_code"], "downgrade-refused")
         self.assertEqual(receipt_section(self.driver.receipt.read_bytes(), "component:cli"), section)
         self.assertEqual(len(self.driver.installs()), 1)
 

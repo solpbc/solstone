@@ -20,6 +20,21 @@ from solstone_platform.ingest import (
     verify_minisign_signature,
 )
 from solstone_platform.pins import embedded_pins, require_production_platform_pin
+from solstone_platform.pq_auth import (
+    ADVISORY_DOC_KEY,
+    PQ_PRODUCT_LINUX_TREE,
+    TRUST_KEY,
+    capture_pq_inputs,
+    offer_pointer_key,
+    promote_advisory_pointers,
+    promote_offer_pointer,
+    promote_trust_bundle_pointer,
+    run_promote_check,
+    run_verify,
+    verify_captured_pq_release,
+    verify_existing_immutable_bytes,
+    verify_pq_published_state,
+)
 from solstone_platform.refusals import (
     PUBLISH_INDETERMINATE,
     RELEASE_COHERENCE,
@@ -53,6 +68,13 @@ class PublishReport:
     signature_key: str
     latest_key: str
     latest_promoted: bool
+    pq_offer_sha256: Optional[str] = None
+    pq_offer_sequence: Optional[int] = None
+    pq_trust_sha256: Optional[str] = None
+    pq_policy_generation: Optional[int] = None
+    pq_advisory_sha256: Optional[str] = None
+    pq_advisory_sequence: Optional[int] = None
+    pq_offer_promoted: bool = False
 
 
 def compare_semver(a: str, b: str) -> int:
@@ -355,14 +377,182 @@ def _verify_base_release(dest: Destination, receipt: dict, platform_pin, snapsho
     return base_obj
 
 
+def _preflight_pq_pointers(dest: Destination, verified_pq, lane: str, work_dir: Path) -> None:
+    """Validate trust/offer/advisory ordering against current destination before issuing any PUT."""
+    cap = verified_pq.inputs
+    if verified_pq.advisory_sequence is not None and cap.advisory_bytes is not None:
+        cur_adv = dest.get(ADVISORY_DOC_KEY)
+        if cur_adv.is_ok() and cur_adv.body is not None and cur_adv.body != cap.advisory_bytes:
+            try:
+                cur_adv_doc = parse_json_strict(cur_adv.body)
+            except Refusal:
+                cur_adv_doc = None
+            if isinstance(cur_adv_doc, dict) and type(cur_adv_doc.get("sequence")) is int:
+                cur_seq = cur_adv_doc["sequence"]
+                if verified_pq.advisory_sequence < cur_seq:
+                    raise Refusal(
+                        ROLLBACK_REFUSED,
+                        f"candidate advisory sequence {verified_pq.advisory_sequence} is lower than current {cur_seq}",
+                    )
+                if verified_pq.advisory_sequence == cur_seq:
+                    raise Refusal(
+                        RELEASE_COHERENCE,
+                        f"conflicting advisory bytes at sequence {verified_pq.advisory_sequence}",
+                    )
+            if cap.expect_advisory_absent:
+                raise Refusal(RELEASE_COHERENCE, "advisory document expected absent, but different bytes exist")
+            if (
+                cap.expected_prev_advisory_sha256 is not None
+                and hashlib.sha256(cur_adv.body).hexdigest() != cap.expected_prev_advisory_sha256
+            ):
+                raise Refusal(RELEASE_COHERENCE, "advisory document digest mismatch against expected previous")
+        elif cur_adv.is_absent() and cap.expected_prev_advisory_sha256 is not None:
+            raise Refusal(RELEASE_COHERENCE, "advisory document expected previous digest, but object is absent")
+        elif not cur_adv.is_ok() and not cur_adv.is_absent():
+            raise Refusal(PUBLISH_INDETERMINATE, f"failed reading {ADVISORY_DOC_KEY}: {cur_adv.status}")
+
+    cur_trust = dest.get(TRUST_KEY)
+    trust_changing = not (cur_trust.is_ok() and cur_trust.body == cap.trust_bytes)
+    if trust_changing and cur_trust.is_ok() and cur_trust.body is not None:
+        if cap.expect_trust_absent:
+            raise Refusal(RELEASE_COHERENCE, "trust bundle expected absent, but different bytes exist")
+        if cap.expected_prev_trust_sha256 is not None and hashlib.sha256(cur_trust.body).hexdigest() != cap.expected_prev_trust_sha256:
+            raise Refusal(RELEASE_COHERENCE, "trust bundle digest mismatch against expected previous")
+        cur_trust_file = work_dir / "preflight-cur-trust.cbor"
+        cur_trust_file.write_bytes(cur_trust.body)
+        try:
+            cur_rep = run_verify(
+                cap.verifier_bin,
+                cap.root_pub_path,
+                cur_trust_file,
+                now_unix=cap.now_unix,
+            )
+            cur_gen = cur_rep.get("policy_generation")
+            if type(cur_gen) is int:
+                if verified_pq.policy_generation < cur_gen:
+                    raise Refusal(
+                        ROLLBACK_REFUSED,
+                        f"candidate policy_generation {verified_pq.policy_generation} is lower than current {cur_gen}",
+                    )
+                if verified_pq.policy_generation == cur_gen:
+                    raise Refusal(
+                        RELEASE_COHERENCE,
+                        f"conflicting trust bundle bytes at policy_generation {verified_pq.policy_generation}",
+                    )
+        except Refusal as err:
+            if err.name in (ROLLBACK_REFUSED, RELEASE_COHERENCE):
+                raise
+    elif trust_changing and cur_trust.is_absent():
+        if cap.expected_prev_trust_sha256 is not None:
+            raise Refusal(RELEASE_COHERENCE, "trust bundle expected previous digest, but object is absent")
+    elif not cur_trust.is_ok() and not cur_trust.is_absent():
+        raise Refusal(PUBLISH_INDETERMINATE, f"failed reading {TRUST_KEY}: {cur_trust.status}")
+
+    if trust_changing and cap.policy_path is None:
+        raise Refusal(
+            SCHEMA_INVALID,
+            "pq_policy_path is required whenever solstone/update-auth/v1/trust.cbor is created or updated",
+        )
+
+    ptr_key = offer_pointer_key(cap.product, lane)
+    cur_offer = dest.get(ptr_key)
+    if cur_offer.is_ok() and cur_offer.body is not None:
+        cur_offer_file = work_dir / "preflight-cur-offer.cose"
+        cur_offer_file.write_bytes(cur_offer.body)
+        pc = run_promote_check(
+            cap.verifier_bin,
+            cap.root_pub_path,
+            cap.trust_path,
+            cap.product,
+            lane,
+            cap.offer_path,
+            cur_offer_file,
+            candidate_sha256=cap.offer_sha256,
+            now_unix=cap.now_unix,
+        )
+        if pc["result"] == "promote":
+            cur_sha = hashlib.sha256(cur_offer.body).hexdigest()
+            if cap.expect_offer_absent:
+                raise Refusal(RELEASE_COHERENCE, f"offer pointer expected absent at {ptr_key}, found {cur_sha}")
+            if cap.expected_prev_offer_sha256 is not None and cur_sha != cap.expected_prev_offer_sha256:
+                raise Refusal(
+                    RELEASE_COHERENCE,
+                    f"offer pointer moved: expected previous {cap.expected_prev_offer_sha256}, read {cur_sha}",
+                )
+    elif cur_offer.is_absent():
+        if cap.expected_prev_offer_sha256 is not None:
+            raise Refusal(RELEASE_COHERENCE, f"offer pointer expected previous at {ptr_key}, but object is absent")
+        run_promote_check(
+            cap.verifier_bin,
+            cap.root_pub_path,
+            cap.trust_path,
+            cap.product,
+            lane,
+            cap.offer_path,
+            None,
+            candidate_sha256=cap.offer_sha256,
+            now_unix=cap.now_unix,
+        )
+    else:
+        raise Refusal(PUBLISH_INDETERMINATE, f"failed reading {ptr_key}: {cur_offer.status}")
+
+
+def _make_publish_report(
+    version: str,
+    lane: str,
+    manifest_key: str,
+    sig_key: str,
+    latest_key: str,
+    latest_promoted: bool,
+    verified_pq=None,
+    pq_offer_promoted: bool = False,
+) -> PublishReport:
+    if verified_pq is None:
+        return PublishReport(version, lane, manifest_key, sig_key, latest_key, latest_promoted)
+    return PublishReport(
+        version=version,
+        lane=lane,
+        manifest_key=manifest_key,
+        signature_key=sig_key,
+        latest_key=latest_key,
+        latest_promoted=latest_promoted,
+        pq_offer_sha256=verified_pq.inputs.offer_sha256,
+        pq_offer_sequence=verified_pq.offer_sequence,
+        pq_trust_sha256=verified_pq.inputs.trust_sha256,
+        pq_policy_generation=verified_pq.policy_generation,
+        pq_advisory_sha256=verified_pq.advisory_sha256,
+        pq_advisory_sequence=verified_pq.advisory_sequence,
+        pq_offer_promoted=pq_offer_promoted,
+    )
+
+
 def publish_release(*args, **kwargs) -> PublishReport:
     """Closed production publication entrypoint."""
     # Strict argument allowlist check BEFORE capture
+    pq_kw = {
+        "pq_verifier_bin",
+        "pq_trust_path",
+        "pq_offer_path",
+        "pq_policy_path",
+        "pq_transition_paths",
+        "pq_advisory_path",
+        "pq_advisory_sig_path",
+        "pq_product",
+        "pq_root_pub_path",
+        "pq_expected_prev_offer_sha256",
+        "pq_expect_offer_absent",
+        "pq_expected_prev_trust_sha256",
+        "pq_expect_trust_absent",
+        "pq_expected_prev_advisory_sha256",
+        "pq_expected_prev_advisory_sig_sha256",
+        "pq_expect_advisory_absent",
+        "pq_now_unix",
+    }
     allowed_kw = {
         "manifest_path", "signature_path", "journal_dir", "desktop_dir",
         "dest", "bootstrap_file", "expected_latest_receipt", "expect_latest_absent",
         "installer_file",
-    }
+    } | pq_kw
     if "tmux_dir" in kwargs:
         raise Refusal(UNSAFE_FILENAME, "publish_release received unexpected arguments outside closed allowlist")
     if len(args) > 6 or any(k not in allowed_kw for k in kwargs):
@@ -391,6 +581,17 @@ def publish_release(*args, **kwargs) -> PublishReport:
     receipt_path: Optional[Path] = Path(bound["expected_latest_receipt"]) if bound.get("expected_latest_receipt") else None
     expect_latest_absent = bool(bound.get("expect_latest_absent", False))
     installer_file: Optional[Path] = Path(bound["installer_file"]) if bound.get("installer_file") else None
+
+    pq_enabled = any(
+        bound.get(k) not in (None, False, (), [])
+        for k in pq_kw
+    )
+    if pq_enabled:
+        if not bound.get("pq_verifier_bin") or not bound.get("pq_trust_path") or not bound.get("pq_offer_path"):
+            raise Refusal(
+                SCHEMA_INVALID,
+                "PQ publication requires pq_verifier_bin, pq_trust_path, and pq_offer_path",
+            )
 
     is_fixture_dest = (
         type(dest) is FixtureDestination
@@ -421,6 +622,31 @@ def publish_release(*args, **kwargs) -> PublishReport:
         receipt_path=receipt_path,
         installer_file=installer_file,
     ) as snapshot:
+
+        captured_pq = None
+        if pq_enabled:
+            raw_transitions = bound.get("pq_transition_paths") or ()
+            captured_pq = capture_pq_inputs(
+                snapshot.snapshot_root / "pq",
+                verifier_bin=Path(bound["pq_verifier_bin"]),
+                trust_path=Path(bound["pq_trust_path"]),
+                offer_path=Path(bound["pq_offer_path"]),
+                product=str(bound.get("pq_product") or PQ_PRODUCT_LINUX_TREE),
+                policy_path=Path(bound["pq_policy_path"]) if bound.get("pq_policy_path") else None,
+                transition_paths=[Path(p) for p in raw_transitions],
+                advisory_path=Path(bound["pq_advisory_path"]) if bound.get("pq_advisory_path") else None,
+                advisory_sig_path=Path(bound["pq_advisory_sig_path"]) if bound.get("pq_advisory_sig_path") else None,
+                root_pub_path=Path(bound["pq_root_pub_path"]) if bound.get("pq_root_pub_path") else None,
+                expected_prev_offer_sha256=bound.get("pq_expected_prev_offer_sha256"),
+                expect_offer_absent=bool(bound.get("pq_expect_offer_absent", False)),
+                expected_prev_trust_sha256=bound.get("pq_expected_prev_trust_sha256"),
+                expect_trust_absent=bool(bound.get("pq_expect_trust_absent", False)),
+                expected_prev_advisory_sha256=bound.get("pq_expected_prev_advisory_sha256"),
+                expected_prev_advisory_sig_sha256=bound.get("pq_expected_prev_advisory_sig_sha256"),
+                expect_advisory_absent=bool(bound.get("pq_expect_advisory_absent", False)),
+                now_unix=bound.get("pq_now_unix"),
+                allow_non_production=is_fixture_dest,
+            )
 
         # 2. Fire post-capture hook only for authorized FixtureDestination
         if is_fixture_dest and dest._post_capture_hook is not None:
@@ -657,6 +883,23 @@ def publish_release(*args, **kwargs) -> PublishReport:
         latest_ct = "text/plain; charset=utf-8"
         latest_cc = "no-store, max-age=0"
 
+        verified_pq = None
+        pq_work_dir = snapshot.snapshot_root / "pq-work"
+        if captured_pq is not None:
+            pq_work_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            verified_pq = verify_captured_pq_release(
+                captured_pq,
+                manifest_obj=manifest_obj,
+                manifest_bytes=canonical_manifest,
+                signature_bytes=signature_bytes,
+                journal_dir=snapshot.journal_dir,
+                desktop_dir=snapshot.desktop_dir,
+                bootstrap_file=snapshot.bootstrap_file,
+                installer_file=snapshot.installer_file,
+                platform_pin=platform_pin,
+                work_dir=pq_work_dir,
+            )
+
         # Fence the release against the exact pointer observed during preparation.
         current_latest = dest.get(latest_key)
         expected_etag: str
@@ -670,8 +913,10 @@ def publish_release(*args, **kwargs) -> PublishReport:
                 _verify_immutable_object(dest, boot_key, bootstrap_claim[0], bootstrap_claim[1], bootstrap_claim[2])
                 _verify_immutable_object(dest, manifest_key, platform_manifest_claim[0], platform_manifest_claim[1], platform_manifest_claim[2])
                 _verify_immutable_object(dest, sig_key, platform_sig_claim[0], platform_sig_claim[1], platform_sig_claim[2])
+                if verified_pq is not None:
+                    verify_pq_published_state(dest, verified_pq, lane)
                 _verify_immutable_object(dest, latest_key, latest_body, latest_ct, latest_cc)
-                return PublishReport(version, lane, manifest_key, sig_key, latest_key, False)
+                return _make_publish_report(version, lane, manifest_key, sig_key, latest_key, False, verified_pq)
             if (
                 not current_latest.is_ok()
                 or current_latest.body != expected_base_body
@@ -702,6 +947,9 @@ def publish_release(*args, **kwargs) -> PublishReport:
             else:
                 raise Refusal(PUBLISH_INDETERMINATE, f"failed to read {latest_key}: {current_latest.status}")
 
+        if verified_pq is not None:
+            _preflight_pq_pointers(dest, verified_pq, lane, pq_work_dir)
+
         # Execute Phase 1: Claim natives
         for k, (b, ct, cc) in sorted(claims_to_make.items()):
             _claim_immutable_object(dest, k, b, ct, cc)
@@ -713,16 +961,72 @@ def publish_release(*args, **kwargs) -> PublishReport:
         _claim_immutable_object(dest, manifest_key, platform_manifest_claim[0], platform_manifest_claim[1], platform_manifest_claim[2])
         _claim_immutable_object(dest, sig_key, platform_sig_claim[0], platform_sig_claim[1], platform_sig_claim[2])
 
+        # Execute Phase 3b: Claim immutable advisory, policy, transition, and offer objects
+        if verified_pq is not None:
+            for k, (b, ct, cc) in sorted(verified_pq.immutable_claims.items()):
+                _claim_immutable_object(dest, k, b, ct, cc)
+
         # Execute Phase 4: Authoritative re-read and verify complete dependency set
         for k, (b, ct, cc) in sorted(claims_to_make.items()):
             _verify_immutable_object(dest, k, b, ct, cc)
         _verify_immutable_object(dest, boot_key, bootstrap_claim[0], bootstrap_claim[1], bootstrap_claim[2])
         _verify_immutable_object(dest, manifest_key, platform_manifest_claim[0], platform_manifest_claim[1], platform_manifest_claim[2])
         _verify_immutable_object(dest, sig_key, platform_sig_claim[0], platform_sig_claim[1], platform_sig_claim[2])
+        if verified_pq is not None:
+            for k, (b, ct, cc) in sorted(verified_pq.immutable_claims.items()):
+                _verify_immutable_object(dest, k, b, ct, cc)
+            for k, b in sorted(verified_pq.journal_native_readback.items()):
+                verify_existing_immutable_bytes(dest, k, b)
+
+        # Execute Phase 4b: CAS-promote advisory, trust bundle, and offer strictly before latest
+        pq_offer_promoted = False
+        if verified_pq is not None:
+            cap = verified_pq.inputs
+            if (
+                verified_pq.advisory_sequence is not None
+                and cap.advisory_bytes is not None
+                and cap.advisory_sig_bytes is not None
+            ):
+                promote_advisory_pointers(
+                    dest,
+                    cap.advisory_bytes,
+                    cap.advisory_sig_bytes,
+                    verified_pq.advisory_sequence,
+                    expected_prev_doc_sha256=cap.expected_prev_advisory_sha256,
+                    expected_prev_sig_sha256=cap.expected_prev_advisory_sig_sha256,
+                    expect_absent=cap.expect_advisory_absent,
+                )
+            promote_trust_bundle_pointer(
+                dest,
+                cap.verifier_bin,
+                cap.root_pub_path,
+                cap.trust_bytes,
+                verified_pq.policy_generation,
+                pq_work_dir,
+                expected_prev_trust_sha256=cap.expected_prev_trust_sha256,
+                expect_absent=cap.expect_trust_absent,
+                now_unix=cap.now_unix,
+            )
+            pq_offer_promoted = promote_offer_pointer(
+                dest,
+                cap.verifier_bin,
+                cap.root_pub_path,
+                cap.trust_path,
+                cap.product,
+                lane,
+                cap.offer_path,
+                cap.offer_bytes,
+                pq_work_dir,
+                expected_prev_offer_sha256=cap.expected_prev_offer_sha256,
+                expect_absent=cap.expect_offer_absent,
+                now_unix=cap.now_unix,
+            )
 
         if legacy_equal:
             _verify_immutable_object(dest, latest_key, latest_body, latest_ct, latest_cc)
-            return PublishReport(version, lane, manifest_key, sig_key, latest_key, False)
+            return _make_publish_report(
+                version, lane, manifest_key, sig_key, latest_key, False, verified_pq, pq_offer_promoted
+            )
 
         # Execute Phase 5 exactly once. Never adopt a newer pointer generation.
         cas_res = dest.compare_and_swap(
@@ -734,12 +1038,16 @@ def publish_release(*args, **kwargs) -> PublishReport:
         )
         if cas_res.is_ok():
             _verify_immutable_object(dest, latest_key, latest_body, latest_ct, latest_cc)
-            return PublishReport(version, lane, manifest_key, sig_key, latest_key, True)
+            return _make_publish_report(
+                version, lane, manifest_key, sig_key, latest_key, True, verified_pq, pq_offer_promoted
+            )
 
         reread = dest.get(latest_key)
         if reread.is_ok() and reread.body == latest_body:
             _verify_immutable_object(dest, latest_key, latest_body, latest_ct, latest_cc)
-            return PublishReport(version, lane, manifest_key, sig_key, latest_key, False)
+            return _make_publish_report(
+                version, lane, manifest_key, sig_key, latest_key, False, verified_pq, pq_offer_promoted
+            )
         if reread.is_ok() and reread.body is not None:
             observed = reread.body.decode("utf-8", errors="replace").strip()
             if compare_catalogue_coordinates(version, observed) < 0:

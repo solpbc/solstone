@@ -2102,6 +2102,10 @@
         "zh-Hans": "fd8f0bc5d13827fed8f89718881e3638e1344e7755dd5a3957d813d0379c0c84"
       }
     },
+    "installer-downgrade-refused": {
+      "source": "d6c1a1f26333c6d7a633e39910024526f615ea5ea437163d9dfccd3eaaeb1a8f",
+      "translations": {}
+    },
     "installer-download": {
       "source": "68ff63fb82e0e5dfec2a8496bf9afef608ad639ed552e740268eb537fa52067f",
       "translations": {
@@ -6036,20 +6040,6 @@
         "zh-Hans": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4"
       }
     },
-    "installer-the-installed-journal-does-not-declare-this": {
-      "source": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-      "translations": {
-        "de": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "es-419": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "fr": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "hi": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "it": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "my": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "te": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "th": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88",
-        "zh-Hans": "d8c0f59d9d43fc028f1d63bfa87004114a24a28b909d0de125b27d0859df2a88"
-      }
-    },
     "installer-the-installer-uses-from-or-downloads-a": {
       "source": "22e5a008d9f6a8047ca5220a63a24dc7fef30a6ce817a4e40639050438d28ae8",
       "translations": {
@@ -6580,34 +6570,6 @@
         "te": "b2f802853b7bf0d4d88810c54eebee1affdf89c42599c51d1946485aba0d50e9",
         "th": "b2f802853b7bf0d4d88810c54eebee1affdf89c42599c51d1946485aba0d50e9",
         "zh-Hans": "b2f802853b7bf0d4d88810c54eebee1affdf89c42599c51d1946485aba0d50e9"
-      }
-    },
-    "installer-this-older-journal-cannot-be-safely-installed": {
-      "source": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-      "translations": {
-        "de": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "es-419": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "fr": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "hi": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "it": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "my": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "te": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "th": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511",
-        "zh-Hans": "2729a0076263fafdff78fb4df1217b93ff9734f7431884be766cf82da50f0511"
-      }
-    },
-    "installer-this-package-route-cannot-install-an-older": {
-      "source": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-      "translations": {
-        "de": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "es-419": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "fr": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "hi": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "it": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "my": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "te": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "th": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca",
-        "zh-Hans": "f290593995e42e382559ba8f66827b7f442f1987e6b30f2e25de009d67a90eca"
       }
     },
     "installer-this-release-cannot-verify-the-installed-journal": {
