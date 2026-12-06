@@ -43,6 +43,9 @@ OPT_NON_INTERACTIVE=0
 OPT_CONFIRM_PACKAGE_COMMAND=0
 OPT_YES=0
 OPT_NO_START=0
+OPT_NO_START_COMPONENTS=""
+ORIG_OPT_NO_START=""
+TREE_MORE_PENDING=0
 OPT_NO_PATH=0
 OPT_NO_AUTO_UPDATE=0
 AUTO_UPDATE_FRESH=0
@@ -448,7 +451,7 @@ prune_app_versions() {
 # journal too old to know the switch refuses it, and nothing is said.
 enable_automatic_updates() {
     [ "$HOST_OS" = linux ] && [ "$AUTO_UPDATE_FRESH" -eq 1 ] && [ "$OPT_NO_AUTO_UPDATE" -eq 0 ] \
-        && [ "$OPT_NO_START" -eq 0 ] && [ "$OPT_UPGRADE" -eq 0 ] || return 0
+        && [ "$(component_no_start journal)" -eq 0 ] && [ "$OPT_UPGRADE" -eq 0 ] || return 0
     case " $SUCCEEDED_COMPONENTS " in *" journal "*) ;; *) return 0 ;; esac
     eau_bin="${JOURNAL_PREFIX:-$OPT_PREFIX}/current/bin/solstone"
     "$eau_bin" update --automatic on </dev/null >/dev/null 2>&1 || return 0
@@ -4800,10 +4803,10 @@ parse_args() {
     for arg do [ "$arg" != --json ] || OPT_JSON=1; done
     while [ "$#" -gt 0 ]; do
         case "$1" in
-            --components=|--lane=|--version=|--route=|--prefix=|--origin=|--pq-verifier=|--pq-trust=|--pq-offer=|--pq-state-dir=)
+            --components=|--no-start-components=|--lane=|--version=|--route=|--prefix=|--origin=|--pq-verifier=|--pq-trust=|--pq-offer=|--pq-state-dir=)
                 report_exit refusal missing-value "@{installer-needs-a-value-see:d ["${1%=}", "--help"]}@"
                 ;;
-            --components|--lane|--version|--route|--prefix|--origin|--pq-verifier|--pq-trust|--pq-offer|--pq-state-dir)
+            --components|--no-start-components|--lane|--version|--route|--prefix|--origin|--pq-verifier|--pq-trust|--pq-offer|--pq-state-dir)
                 if [ "$#" -lt 2 ] || [ -z "$2" ]; then
                     report_exit refusal missing-value "@{installer-needs-a-value-see:d ["$1", "--help"]}@"
                 fi
@@ -4928,6 +4931,14 @@ parse_args() {
                 OPT_NO_START=1
                 shift 1
                 ;;
+            --no-start-components)
+                add_no_start_components "$2"
+                shift 2
+                ;;
+            --no-start-components=*)
+                add_no_start_components "${1#*=}"
+                shift 1
+                ;;
             --no-path)
                 OPT_NO_PATH=1
                 shift 1
@@ -5039,6 +5050,68 @@ preverify_pq_package_components() {
     done
 }
 
+add_no_start_components() {
+    ansc_raw=$(printf '%s' "$1" | tr ',' ' ')
+    ansc_added=0
+    for ansc_c in $ansc_raw; do
+        case "$ansc_c" in
+            journal|cli|desktop|tmux)
+                case " $OPT_NO_START_COMPONENTS " in
+                    *" $ansc_c "*) ;;
+                    *) OPT_NO_START_COMPONENTS="${OPT_NO_START_COMPONENTS}${OPT_NO_START_COMPONENTS:+ }${ansc_c}" ;;
+                esac
+                ansc_added=1
+                ;;
+            *)
+                report_exit "refusal" "unknown-component" "@{installer-unrecognized-component:d ["$ansc_c"]}@"
+                ;;
+        esac
+    done
+    [ "$ansc_added" -eq 1 ] || report_exit refusal missing-value "@{installer-needs-a-value:d ["--no-start-components"]}@"
+}
+
+component_no_start() {
+    if [ "${ORIG_OPT_NO_START:-$OPT_NO_START}" -eq 1 ]; then
+        printf '1'
+        return 0
+    fi
+    case " $OPT_NO_START_COMPONENTS " in
+        *" $1 "*) printf '1' ;;
+        *) printf '0' ;;
+    esac
+}
+
+finalize_tree_receipt_complete() {
+    ftr_receipt=$(tree_receipt_path)
+    [ -f "$ftr_receipt" ] || return 0
+    [ "$(receipt_value "$ftr_receipt" solstone phase 2>/dev/null || true)" = "pending" ] || return 0
+    ftr_tmp="${ftr_receipt}.final.$$"
+    if ! {
+        printf "[solstone]\n"
+        printf "schema_version=1\n"
+        printf "platform_version=%s\n" "$RESOLVED_VERSION"
+        printf "lane=%s\n" "$OPT_LANE"
+        printf "origin=%s\n" "$OPT_ORIGIN"
+        printf "route=tree\n"
+        printf "prefix=%s\n" "$OPT_PREFIX"
+        printf "arch=%s\n" "$HOST_ARCH"
+        printf "verification=%s\n" "$(current_receipt_verification)"
+        printf "installer_revision=%s\n" "$INSTALLER_REVISION"
+        printf "phase=complete\n"
+    } > "$ftr_tmp"; then
+        rm -f "$ftr_tmp" 2>/dev/null || true
+        report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-the-tree-install-receipt:d}@"
+    fi
+    for ftr_comp in journal cli desktop tmux; do
+        if receipt_value "$ftr_receipt" "component:${ftr_comp}" role >/dev/null 2>&1; then
+            append_receipt_section "$ftr_receipt" "component:${ftr_comp}" "$ftr_tmp" \
+                || { rm -f "$ftr_tmp" 2>/dev/null || true; report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-the-receipt-section:d ["$ftr_comp"]}@"; }
+        fi
+    done
+    mv -Tf "$ftr_tmp" "$ftr_receipt" \
+        || { rm -f "$ftr_tmp" 2>/dev/null || true; report_exit "refusal" "receipt-write-failed" "@{installer-could-not-atomically-publish-the-tree-install:d}@"; }
+}
+
 run_tree_install() {
     tree_pending="$SELECTED_COMPONENTS"
     if [ "$PQ_ACTIVE" -eq 1 ]; then
@@ -5053,7 +5126,21 @@ run_tree_install() {
         done
         tree_pending="${pv_first}${pv_first:+${pv_rest:+ }}${pv_rest}"
     fi
+    rti_saved_no_start="$OPT_NO_START"
+    rti_saved_orig="$ORIG_OPT_NO_START"
+    rti_saved_more="$TREE_MORE_PENDING"
+    ORIG_OPT_NO_START="$OPT_NO_START"
+    rti_total=0
+    for _tc in $tree_pending; do rti_total=$((rti_total + 1)); done
+    rti_idx=0
     for tree_next in $tree_pending; do
+        rti_idx=$((rti_idx + 1))
+        if [ "$rti_idx" -lt "$rti_total" ] || { [ "${MOVE_DESKTOP_STEP:-0}" -eq 0 ] && [ -n "${PACKAGE_SELECTED_COMPONENTS:-}" ]; }; then
+            TREE_MORE_PENDING=1
+        else
+            TREE_MORE_PENDING=0
+        fi
+        OPT_NO_START=$(component_no_start "$tree_next")
         SELECTED_COMPONENTS="$tree_next"
         ATTEMPTED_COMPONENTS="${ATTEMPTED_COMPONENTS}${ATTEMPTED_COMPONENTS:+ }${tree_next}"
         # Each component owns its receipt and rollback boundary. Earlier success stays usable.
@@ -5071,6 +5158,9 @@ run_tree_install() {
             *) SUCCEEDED_COMPONENTS="${SUCCEEDED_COMPONENTS}${SUCCEEDED_COMPONENTS:+ }${tree_next}" ;;
         esac
     done
+    OPT_NO_START="$rti_saved_no_start"
+    ORIG_OPT_NO_START="$rti_saved_orig"
+    TREE_MORE_PENDING="$rti_saved_more"
     SELECTED_COMPONENTS="$tree_pending"
 }
 
@@ -5251,6 +5341,17 @@ run_tree_component() {
                 fi
                 MOVE_RECEIPT_ACTIVE=1
             fi
+            b_pq_rcpt_snap=""
+            b_pq_cur_before=""
+            b_pq_native_before=""
+            if [ "$PQ_ACTIVE" -eq 1 ] && [ -f "$receipt_file" ]; then
+                b_pq_rcpt_snap="${SCRATCH_DIR}/pq-receipt-before-journal.$$"
+                cp -p "$receipt_file" "$b_pq_rcpt_snap" || b_pq_rcpt_snap=""
+                b_pq_cur_before=$(readlink "${JOURNAL_PREFIX:-$OPT_PREFIX}/current" 2>/dev/null || true)
+                if [ -f "$b_native_receipt" ]; then
+                    b_pq_native_before=$(sha256sum "$b_native_receipt" | awk '{print $1}')
+                fi
+            fi
             record_journal_pending "$comp" "$b_component_version" "$receipt_file"
             NATIVE_ATTEMPTED=1
             b_status=0
@@ -5260,12 +5361,26 @@ run_tree_component() {
                 "$b_script" "$@" >&2 || b_status=$?
             fi
             if [ "$b_status" -eq "$JOURNAL_SETUP_MODELS_UNFINISHED" ]; then
+                rm -f "${b_pq_rcpt_snap:-}" 2>/dev/null || true
                 NATIVE_ATTEMPTED=0
                 report_exit "refusal" "setup-failed" "$(journal_models_unfinished_message "$(installed_journal_command "$b_component_version" "${JOURNAL_PREFIX:-$OPT_PREFIX}/current/bin")" "@{installer-run-the-same-command-again:d ["install.sh"]}@")"
             fi
             if [ "$b_status" -ne 0 ]; then
+                if [ "$PQ_ACTIVE" -eq 1 ] && [ -n "$b_pq_rcpt_snap" ] && [ -f "$b_pq_rcpt_snap" ]; then
+                    b_pq_cur_after=$(readlink "${JOURNAL_PREFIX:-$OPT_PREFIX}/current" 2>/dev/null || true)
+                    b_pq_native_after=""
+                    if [ -f "$b_native_receipt" ]; then
+                        b_pq_native_after=$(sha256sum "$b_native_receipt" | awk '{print $1}')
+                    fi
+                    if [ "$b_pq_cur_after" = "$b_pq_cur_before" ] && [ "$b_pq_native_after" = "$b_pq_native_before" ]; then
+                        mv -Tf "$b_pq_rcpt_snap" "$receipt_file" 2>/dev/null || true
+                    else
+                        rm -f "$b_pq_rcpt_snap" 2>/dev/null || true
+                    fi
+                fi
                 report_exit "refusal" "component-failed" "@{installer-journal-installation-did-not-finish-see-its:d}@"
             fi
+            rm -f "${b_pq_rcpt_snap:-}" 2>/dev/null || true
             if [ "$(plain_receipt_value "$b_native_receipt" signature_verification 2>/dev/null || true)" = skipped ]; then
                 report_exit refusal signature-invalid "@{installer-the-journal-installer-did-not-verify-the:d}@"
             fi
@@ -5484,18 +5599,28 @@ run_tree_component() {
         fi
     done
 
-    if [ "$all_selected_unchanged" -eq 1 ] && [ -n "$UNCHANGED_COMPONENTS" ] \
-        && global_receipt_matches_current "$receipt_file"; then
-        return 0
+    if [ "$all_selected_unchanged" -eq 1 ] && [ -n "$UNCHANGED_COMPONENTS" ]; then
+        if [ "${TREE_MORE_PENDING:-0}" -eq 1 ] || global_receipt_matches_current "$receipt_file"; then
+            return 0
+        fi
     fi
 
     # Write the canonical global section and selected component sections while
-    # retaining unselected component custody byte-for-byte.
+    # retaining unselected component custody byte-for-byte. While more selected
+    # components remain in this transaction, keep the global header at phase=pending
+    # and retain the prior platform_version so mixed states never read complete.
+    tr_global_phase="complete"
+    tr_global_platform_version="$RESOLVED_VERSION"
+    if [ "${TREE_MORE_PENDING:-0}" -eq 1 ]; then
+        tr_global_phase="pending"
+        tr_prior_plat=$(receipt_value "$receipt_file" solstone platform_version 2>/dev/null || true)
+        [ -z "$tr_prior_plat" ] || tr_global_platform_version="$tr_prior_plat"
+    fi
     receipt_tmp="${receipt_file}.tmp.$$"
     if ! {
         printf "[solstone]\n"
         printf "schema_version=1\n"
-        printf "platform_version=%s\n" "$RESOLVED_VERSION"
+        printf "platform_version=%s\n" "$tr_global_platform_version"
         printf "lane=%s\n" "$OPT_LANE"
         printf "origin=%s\n" "$OPT_ORIGIN"
         printf "route=tree\n"
@@ -5503,7 +5628,7 @@ run_tree_component() {
         printf "arch=%s\n" "$HOST_ARCH"
         printf "verification=%s\n" "$(current_receipt_verification)"
         printf "installer_revision=%s\n" "$INSTALLER_REVISION"
-        printf "phase=complete\n"
+        printf "phase=%s\n" "$tr_global_phase"
     } > "$receipt_tmp"; then
         tree_receipt_failure "@{installer-could-not-stage-the-tree-install-receipt:d}@"
     fi
@@ -5588,7 +5713,11 @@ run_package_install() {
     package_read_receipt
     preverify_pq_package_components "$SELECTED_COMPONENTS"
 
+    rpi_saved_no_start="$OPT_NO_START"
+    rpi_saved_orig="$ORIG_OPT_NO_START"
+    ORIG_OPT_NO_START="$OPT_NO_START"
     for comp in $SELECTED_COMPONENTS; do
+        OPT_NO_START=$(component_no_start "$comp")
         ATTEMPTED_COMPONENTS="${ATTEMPTED_COMPONENTS}${ATTEMPTED_COMPONENTS:+ }${comp}"
         PC_PUBLISH_INTENDED=0
         if [ "$comp" = "cli" ]; then
@@ -5763,6 +5892,8 @@ run_package_install() {
             *) report_exit "refusal" "ownership-unknown" "@{installer-installed-package-has-an-invalid-receipt-phase:d ["$PC_NAME"]}@" ;;
         esac
     done
+    OPT_NO_START="$rpi_saved_no_start"
+    ORIG_OPT_NO_START="$rpi_saved_orig"
 
     # If every selected component was already unchanged and no payload mutation occurred,
     # refresh the global section if needed without modifying component sections or running setup.
@@ -6874,10 +7005,15 @@ main() {
             for package_tool in $(package_route_tools); do
                 command -v "$package_tool" >/dev/null 2>&1 || report_exit refusal missing-package-tool "@{installer-package-route-requires-install-it-or-use:d ["$package_tool"]}@"
             done
-            if [ "$(id -u)" -eq 0 ] && [ "$OPT_NO_START" -eq 0 ]; then
-                case " $PACKAGE_SELECTED_COMPONENTS " in
-                    *" journal "*|*" desktop "*|*" tmux "*) report_exit refusal user-session-required "@{installer-run-the-installer-as-the-person-who:d ["--no-start"]}@" ;;
-                esac
+            if [ "$(id -u)" -eq 0 ]; then
+                for root_pkg_c in $PACKAGE_SELECTED_COMPONENTS; do
+                    case "$root_pkg_c" in
+                        journal|desktop|tmux)
+                            [ "$(component_no_start "$root_pkg_c")" -eq 1 ] \
+                                || report_exit refusal user-session-required "@{installer-run-the-installer-as-the-person-who:d ["--no-start"]}@"
+                            ;;
+                    esac
+                done
             fi
         fi
     fi
@@ -6912,6 +7048,9 @@ main() {
     SELECTED_COMPONENTS="$PACKAGE_SELECTED_COMPONENTS"
     if [ -n "$SELECTED_COMPONENTS" ]; then
         run_package_install
+    fi
+    if [ -n "$TREE_SELECTED_COMPONENTS" ] && [ -n "$PACKAGE_SELECTED_COMPONENTS" ]; then
+        finalize_tree_receipt_complete
     fi
     SELECTED_COMPONENTS="$requested_components"
 

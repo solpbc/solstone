@@ -1276,6 +1276,140 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertEqual(conf.read_bytes(), conf_before)
             self.assertEqual(jrcpt.read_bytes(), jrcpt_before)
 
+    def test_pq_single_transaction_no_start_components_single_fetch_and_pending_partial_receipt(self):
+        with ephemeral_keypair("pq single txn") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("singletxn", sec, pub, pin)
+            verifier = _write_pq_verifier_double(self.work / "solstone-v", log_file=self.verifier_log)
+            conf = self.data_home / "solstone/install.conf"
+            if conf.exists():
+                conf.unlink()
+            self.verifier_log.write_text("", encoding="utf-8")
+
+            good_trust, good_offer = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0")
+            tf = self.work / "st-t.cbor"
+            of = self.work / "st-o.cose"
+            tf.write_bytes(good_trust)
+            of.write_bytes(good_offer)
+
+            # Invalid --no-start-components fails closed.
+            proc_bad = subprocess.run(
+                [str(installer), "--components", "desktop", "--no-start-components", "bogus", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_bad.returncode, 0)
+            self.assertEqual(json.loads(proc_bad.stdout)["root_code"], "unknown-component")
+
+            # Single-transaction mixed policy: journal Start (no --no-start), desktop NoStart (no_start=1).
+            pfx = self.work / "pfx-singletxn"
+            boot_log = self.work / "boot-args.log"
+            env_boot = {**self.env, "SOLSTONE_BOOTSTRAP_ARGS_LOG": str(boot_log)}
+            proc = subprocess.run(
+                [
+                    str(installer),
+                    "--components", "journal,desktop",
+                    "--prefix", str(pfx),
+                    "--no-start-components", "desktop",
+                    "--no-path",
+                    "--pq-verifier", str(verifier),
+                    "--pq-trust", str(tf),
+                    "--pq-offer", str(of),
+                    "--json",
+                ],
+                env=env_boot, capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            boot_args = boot_log.read_text(encoding="utf-8").splitlines()
+            self.assertNotIn("--no-start", boot_args, boot_args)
+            conf_txt = conf.read_text(encoding="utf-8")
+            self.assertIn("platform_version=2.0.0\n", conf_txt)
+            self.assertIn("phase=complete\n", conf_txt)
+            _, _, desk_sec = conf_txt.partition("[component:desktop]")
+            self.assertIn("no_start=1\n", desk_sec, conf_txt)
+            # Desktop archive verified exactly ONCE (retained across preverify -> install, zero second read).
+            vlog_lines = self.verifier_log.read_text(encoding="utf-8").splitlines()
+            desk_verifies = [l for l in vlog_lines if "solstone-linux-2.0.37-linux-x86_64.tar.gz" in l]
+            self.assertEqual(len(desk_verifies), 1, desk_verifies)
+
+            # Partial-failure receipt honesty: if journal upgrades cleanly and desktop then fails
+            # (valid dual-signed desktop downgrade 2.0.37 -> 2.0.36 at newer platform 2.0.1),
+            # install.conf MUST record phase=pending with prior platform_version=2.0.0, NEVER phase=complete!
+            # Also assert early bootstrap refusal (zero native mutation) restores install.conf byte-identical.
+            conf_snap = conf.read_bytes()
+            proc_early = subprocess.run(
+                [
+                    str(installer),
+                    "--components", "journal,desktop",
+                    "--prefix", str(pfx),
+                    "--upgrade", "--no-start-components", "journal",
+                    "--no-path",
+                    "--pq-verifier", str(verifier),
+                    "--pq-trust", str(tf),
+                    "--pq-offer", str(of),
+                    "--json",
+                ],
+                env={**env_boot, "SOLSTONE_BOOTSTRAP_FAIL_EARLY": "1"},
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_early.returncode, 0)
+            self.assertIn("--no-start", boot_log.read_text(encoding="utf-8").splitlines())
+            self.assertEqual(conf.read_bytes(), conf_snap)
+            # Partial-failure receipt honesty: if journal completes in a multi-component upgrade (2.0.0 -> 2.0.1)
+            # and desktop then fails during component install (tampered comp_dest on unconverged desktop),
+            # install.conf MUST record phase=pending with prior platform_version=2.0.0, NEVER phase=complete!
+            _, www2, installer2 = self._build_server_and_installer("singletxn2", sec, pub, pin, version="2.0.1")
+            t2, o2 = _build_offer_for_server_root(www2, lane="release", coordinate="2.0.1")
+            tf2 = self.work / "st-t2.cbor"
+            of2 = self.work / "st-o2.cose"
+            tf2.write_bytes(t2)
+            of2.write_bytes(o2)
+            raw_c = conf.read_text(encoding="utf-8")
+            hd, sp, tl = raw_c.partition("[component:desktop]")
+            conf.write_text(hd + sp + tl.replace("verification=minisign+ml-dsa-65", "verification=minisign", 1), encoding="utf-8")
+            d_dest = pfx / "opt/solstone/desktop" / os.readlink(pfx / "opt/solstone/desktop/current")
+            (d_dest / "tampered-extra").write_text("bad\n", encoding="utf-8")
+            proc_part = subprocess.run(
+                [
+                    str(installer2),
+                    "--components", "journal,desktop",
+                    "--prefix", str(pfx),
+                    "--upgrade", "--no-start-components", "desktop",
+                    "--no-path",
+                    "--pq-verifier", str(verifier),
+                    "--pq-trust", str(tf2),
+                    "--pq-offer", str(of2),
+                    "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_part.returncode, 0, proc_part.stdout + proc_part.stderr)
+            self.assertEqual(json.loads(proc_part.stdout)["root_code"], "digest-mismatch", proc_part.stdout)
+            part_txt = conf.read_text(encoding="utf-8")
+            hdr, _, _ = part_txt.partition("[component:")
+            self.assertIn("phase=pending\n", hdr, hdr)
+            self.assertIn("platform_version=2.0.0\n", hdr, hdr)
+            self.assertNotIn("phase=complete\n", hdr, hdr)
+            self.assertNotIn("platform_version=2.0.1\n", hdr, hdr)
+            # Clean retry after removing tamper restores phase=complete at 2.0.1.
+            (d_dest / "tampered-extra").unlink()
+            proc_retry = subprocess.run(
+                [
+                    str(installer2),
+                    "--components", "journal,desktop",
+                    "--prefix", str(pfx),
+                    "--upgrade", "--no-start-components", "desktop",
+                    "--no-path",
+                    "--pq-verifier", str(verifier),
+                    "--pq-trust", str(tf2),
+                    "--pq-offer", str(of2),
+                    "--json",
+                ],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(proc_retry.returncode, 0, proc_retry.stdout + proc_retry.stderr)
+            retry_hdr, _, _ = conf.read_text(encoding="utf-8").partition("[component:")
+            self.assertIn("phase=complete\n", retry_hdr, retry_hdr)
+            self.assertIn("platform_version=2.0.1\n", retry_hdr, retry_hdr)
+
 
 if __name__ == "__main__":
     unittest.main()
