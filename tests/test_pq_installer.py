@@ -1181,6 +1181,101 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertTrue(home_state.is_file())
             self.assertFalse((rel_cwd / "relative/xdg/solstone/update-auth").exists())
 
+    def test_pq_multicomponent_tampered_desktop_refuses_before_journal_activation(self):
+        with ephemeral_keypair("pq preverify") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("preverify", sec, pub, pin)
+            verifier = _write_pq_verifier_double(self.work / "solstone-v", log_file=self.verifier_log)
+            conf = self.data_home / "solstone/install.conf"
+            if conf.exists():
+                conf.unlink()
+
+            victim = "solstone/release/2.0.0/solstone-linux-2.0.37-linux-x86_64.tar.gz"
+            bad_trust, bad_offer = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0", corrupt_path=victim)
+            tf = self.work / "pv-t.cbor"
+            of = self.work / "pv-o.cose"
+            tf.write_bytes(bad_trust)
+            of.write_bytes(bad_offer)
+
+            # (a) Fresh multi-component install: tampered desktop refuses BEFORE journal installs or writes receipts.
+            pfx_fresh = self.work / "pfx-preverify-fresh"
+            proc_fresh = subprocess.run(
+                [
+                    str(installer),
+                    "--components", "journal,desktop",
+                    "--prefix", str(pfx_fresh),
+                    "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier),
+                    "--pq-trust", str(tf),
+                    "--pq-offer", str(of),
+                    "--json",
+                ],
+                env=self.env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_fresh.returncode, 0, proc_fresh.stdout + proc_fresh.stderr)
+            self.assertEqual(json.loads(proc_fresh.stdout)["root_code"], "signature-invalid", proc_fresh.stdout)
+            self.assertFalse((pfx_fresh / "current").exists())
+            self.assertFalse((pfx_fresh / "install-receipt").exists())
+            self.assertFalse(conf.exists())
+
+            # (b) Existing multi-component install (product-written receipts): when desktop needs fetch and is tampered,
+            #     journal/desktop symlinks, install-receipt, and install.conf stay byte-identical.
+            good_trust, good_offer = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0")
+            tf.write_bytes(good_trust)
+            of.write_bytes(good_offer)
+            pfx = self.work / "pfx-preverify"
+            proc_seed = subprocess.run(
+                [
+                    str(installer),
+                    "--components", "journal,desktop",
+                    "--prefix", str(pfx),
+                    "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier),
+                    "--pq-trust", str(tf),
+                    "--pq-offer", str(of),
+                    "--json",
+                ],
+                env=self.env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_seed.returncode, 0, proc_seed.stdout + proc_seed.stderr)
+            # Mark desktop unconverged (prior Ed-only verification) so upgrade must fetch & verify desktop archive.
+            raw_conf = conf.read_text(encoding="utf-8")
+            head, sep, tail = raw_conf.partition("[component:desktop]")
+            self.assertTrue(sep, raw_conf)
+            conf.write_text(head + sep + tail.replace("verification=minisign+ml-dsa-65", "verification=minisign", 1), encoding="utf-8")
+            conf_before = conf.read_bytes()
+            jrcpt = pfx / "install-receipt"
+            jrcpt_before = jrcpt.read_bytes()
+            jcur_before = os.readlink(pfx / "current")
+            dcur_before = os.readlink(pfx / "opt/solstone/desktop/current")
+
+            tf.write_bytes(bad_trust)
+            of.write_bytes(bad_offer)
+            proc = subprocess.run(
+                [
+                    str(installer),
+                    "--components", "journal,desktop",
+                    "--prefix", str(pfx),
+                    "--upgrade", "--no-start", "--no-path",
+                    "--pq-verifier", str(verifier),
+                    "--pq-trust", str(tf),
+                    "--pq-offer", str(of),
+                    "--json",
+                ],
+                env=self.env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(json.loads(proc.stdout)["root_code"], "signature-invalid", proc.stdout)
+            self.assertEqual(os.readlink(pfx / "current"), jcur_before)
+            self.assertEqual(os.readlink(pfx / "opt/solstone/desktop/current"), dcur_before)
+            self.assertEqual(conf.read_bytes(), conf_before)
+            self.assertEqual(jrcpt.read_bytes(), jrcpt_before)
+
 
 if __name__ == "__main__":
     unittest.main()

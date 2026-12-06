@@ -3177,9 +3177,11 @@ package_query_current() {
 
 package_fetch_install() {
     pfi_path="${SCRATCH_DIR}/${PC_FILENAME}"
-    fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$pfi_path"
-    verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$pfi_path"
-    verify_sha256 "$pfi_path" "$PC_SHA"
+    if [ "$PQ_ACTIVE" -ne 1 ] || [ ! -f "${SCRATCH_DIR}/.pq-preverified.pkg.${PC_ROLE}" ] || [ ! -f "$pfi_path" ]; then
+        fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$pfi_path"
+        verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$pfi_path"
+        verify_sha256 "$pfi_path" "$PC_SHA"
+    fi
     if [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 1 ]; then
         plan_req="PLAN_PKG $PKG_VARIANT $pfi_path"
         [ -z "${PKG_EXTRA_OPT:-}" ] || plan_req="$plan_req $PKG_EXTRA_OPT"
@@ -4966,8 +4968,91 @@ parse_args() {
     fi
 }
 
+preverify_pq_tree_components() {
+    [ "$PQ_ACTIVE" -eq 1 ] || return 0
+    pv_list="$1"
+    manifest_dir="${SCRATCH_DIR}/manifest"
+    pv_manifest_dir="$manifest_dir"
+    pv_receipt=$(tree_receipt_path)
+    for pv_comp in $pv_list; do
+        tree_component_authority "$pv_comp" complete
+        if [ "$TREE_CLAIM" -eq 0 ] && [ "$TREE_STATE_PRESENT" -eq 1 ]; then
+            report_exit "refusal" "ownership-unknown" "@{installer-tree-state-for-changed-before-installation:d ["$pv_comp"]}@"
+        fi
+    done
+    for pv_comp in $pv_list; do
+        if [ "$pv_comp" = "journal" ] || [ "$pv_comp" = "cli" ]; then
+            pv_mark="${SCRATCH_DIR}/.pq-preverified.bootstrap.${pv_comp}"
+            if [ ! -f "$pv_mark" ]; then
+                pv_url=$(cat "${pv_manifest_dir}/components/journal/provenance/bootstrap/url")
+                pv_sha=$(cat "${pv_manifest_dir}/components/journal/provenance/bootstrap/sha256")
+                pv_contract=$(cat "${pv_manifest_dir}/components/journal/provenance/bootstrap/contract_version")
+                if [ "$pv_contract" -lt 2 ]; then
+                    report_exit "refusal" "v1-bootstrap-unsupported" "@{installer-bootstrap-contract-version-is-unsupported-requires-2:d ["$pv_contract"]}@"
+                fi
+                pv_jver=$(cat "${pv_manifest_dir}/components/journal/version")
+                pv_script="${SCRATCH_DIR}/bootstrap.${pv_comp}.sh"
+                fetch_file_with_redirect_check "$pv_url" "$pv_script"
+                verify_pq_target "solstone-journal/${OPT_LANE}/${pv_jver}/solstone-journal-${pv_jver}-install.sh" "$pv_script"
+                verify_sha256 "$pv_script" "$pv_sha"
+                chmod 0755 "$pv_script"
+                pv_rev=$(grep '^BOOTSTRAP_REVISION=' "$pv_script" | head -n 1 | cut -d'=' -f2 | tr -d '\r\n ' || echo "1")
+                if [ "${pv_rev:-1}" -lt 2 ]; then
+                    report_exit "refusal" "v1-bootstrap-unsupported" "@{installer-bootstrap-revision-is-unsupported-requires-2:d ["$pv_rev"]}@"
+                fi
+                : > "$pv_mark"
+            fi
+        else
+            if tree_component_converged "$pv_comp" "$pv_manifest_dir" "$pv_receipt"; then
+                continue
+            fi
+            pv_mark="${SCRATCH_DIR}/.pq-preverified.tree.${pv_comp}"
+            if [ ! -f "$pv_mark" ]; then
+                pv_fn=$(cat "${pv_manifest_dir}/components/${pv_comp}/arches/${HOST_ARCH}/tree/filename")
+                pv_sha=$(cat "${pv_manifest_dir}/components/${pv_comp}/arches/${HOST_ARCH}/tree/sha256")
+                pv_archive="${SCRATCH_DIR}/${pv_fn}"
+                fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${pv_fn}" "$pv_archive"
+                verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${pv_fn}" "$pv_archive"
+                verify_sha256 "$pv_archive" "$pv_sha"
+                : > "$pv_mark"
+            fi
+        fi
+    done
+}
+
+preverify_pq_package_components() {
+    [ "$PQ_ACTIVE" -eq 1 ] || return 0
+    pv_list="$1"
+    pv_manifest_dir="${SCRATCH_DIR}/manifest"
+    for pv_comp in $pv_list; do
+        pv_mark="${SCRATCH_DIR}/.pq-preverified.pkg.${pv_comp}"
+        [ ! -f "$pv_mark" ] || continue
+        pv_key="$pv_comp"
+        [ "$pv_comp" != "cli" ] || pv_key="journal"
+        pv_fn=$(cat "${pv_manifest_dir}/components/${pv_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/filename")
+        pv_sha=$(cat "${pv_manifest_dir}/components/${pv_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/sha256")
+        pv_path="${SCRATCH_DIR}/${pv_fn}"
+        fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${pv_fn}" "$pv_path"
+        verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${pv_fn}" "$pv_path"
+        verify_sha256 "$pv_path" "$pv_sha"
+        : > "$pv_mark"
+    done
+}
+
 run_tree_install() {
     tree_pending="$SELECTED_COMPONENTS"
+    if [ "$PQ_ACTIVE" -eq 1 ]; then
+        preverify_pq_tree_components "$tree_pending"
+        pv_first=""
+        pv_rest=""
+        for pv_comp in $tree_pending; do
+            case "$pv_comp" in
+                journal|cli) pv_first="${pv_first}${pv_first:+ }${pv_comp}" ;;
+                *) pv_rest="${pv_rest}${pv_rest:+ }${pv_comp}" ;;
+            esac
+        done
+        tree_pending="${pv_first}${pv_first:+${pv_rest:+ }}${pv_rest}"
+    fi
     for tree_next in $tree_pending; do
         SELECTED_COMPONENTS="$tree_next"
         ATTEMPTED_COMPONENTS="${ATTEMPTED_COMPONENTS}${ATTEMPTED_COMPONENTS:+ }${tree_next}"
@@ -5118,10 +5203,12 @@ run_tree_component() {
 
             b_script="${SCRATCH_DIR}/bootstrap.${comp}.sh"
             b_component_version=$(cat "${manifest_dir}/components/journal/version")
-            fetch_file_with_redirect_check "$b_url" "$b_script"
-            verify_pq_target "solstone-journal/${OPT_LANE}/${b_component_version}/solstone-journal-${b_component_version}-install.sh" "$b_script"
-            verify_sha256 "$b_script" "$b_sha"
-            chmod 0755 "$b_script"
+            if [ "$PQ_ACTIVE" -ne 1 ] || [ ! -f "${SCRATCH_DIR}/.pq-preverified.bootstrap.${comp}" ] || [ ! -x "$b_script" ]; then
+                fetch_file_with_redirect_check "$b_url" "$b_script"
+                verify_pq_target "solstone-journal/${OPT_LANE}/${b_component_version}/solstone-journal-${b_component_version}-install.sh" "$b_script"
+                verify_sha256 "$b_script" "$b_sha"
+                chmod 0755 "$b_script"
+            fi
 
             b_rev=$(grep '^BOOTSTRAP_REVISION=' "$b_script" | head -n 1 | cut -d'=' -f2 | tr -d '\r\n ' || echo "1")
             if [ "${b_rev:-1}" -lt 2 ]; then
@@ -5238,9 +5325,11 @@ run_tree_component() {
             comp_exec_sha=$(cat "${manifest_dir}/components/${comp}/arches/${HOST_ARCH}/tree/executable/sha256")
 
             archive_path="${SCRATCH_DIR}/${comp_archive_fn}"
-            fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${comp_archive_fn}" "$archive_path"
-            verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${comp_archive_fn}" "$archive_path"
-            verify_sha256 "$archive_path" "$comp_archive_sha"
+            if [ "$PQ_ACTIVE" -ne 1 ] || [ ! -f "${SCRATCH_DIR}/.pq-preverified.tree.${comp}" ] || [ ! -f "$archive_path" ]; then
+                fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${comp_archive_fn}" "$archive_path"
+                verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${comp_archive_fn}" "$archive_path"
+                verify_sha256 "$archive_path" "$comp_archive_sha"
+            fi
 
             # Unpack into versioned directory
             comp_digest12=$(printf "%s" "$comp_archive_sha" | cut -c1-12)
@@ -5497,6 +5586,7 @@ run_package_install() {
     manifest_dir="${SCRATCH_DIR}/manifest"
     init_package_helper
     package_read_receipt
+    preverify_pq_package_components "$SELECTED_COMPONENTS"
 
     for comp in $SELECTED_COMPONENTS; do
         ATTEMPTED_COMPONENTS="${ATTEMPTED_COMPONENTS}${ATTEMPTED_COMPONENTS:+ }${comp}"
@@ -6811,6 +6901,10 @@ main() {
     esac
 
     # 14. Perform installation
+    if [ "$PQ_ACTIVE" -eq 1 ]; then
+        [ -z "$TREE_SELECTED_COMPONENTS" ] || preverify_pq_tree_components "$TREE_SELECTED_COMPONENTS"
+        [ -z "$PACKAGE_SELECTED_COMPONENTS" ] || preverify_pq_package_components "$PACKAGE_SELECTED_COMPONENTS"
+    fi
     SELECTED_COMPONENTS="$TREE_SELECTED_COMPONENTS"
     if [ -n "$SELECTED_COMPONENTS" ]; then
         run_tree_install
