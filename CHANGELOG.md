@@ -4,8 +4,8 @@
 
 ### changed
 
-- in installer revision 24, linux updates verify every downloaded release file with a second ML-DSA-65 signature alongside minisign when updating an installed bridge or given verification inputs, and use the installed `solstone` binary to check minisign signatures when `minisign` is not on `PATH`.
-- on linux, managed updates now move forward only across tree and package routes. installing an older release, catalogue revision, journal, or desktop app is refused with nothing changed, while upgrading past a retired solstone for tmux install still succeeds.
+- in installer revision 24, when updating a linux install that already uses post-quantum update verification (ML-DSA-65) or when started by your installed `solstone` command with verification inputs, this installer checks every downloaded release file against an ML-DSA-65-signed release offer alongside minisign. in that mode, it uses your installed `solstone` command to check minisign signatures when `minisign` is not on `PATH`. direct `curl | sh` runs the downloaded script before self-detection, so only updates started by your installed `solstone` command verify the installer itself first.
+- on linux, managed updates now move forward only across the default and package routes. installing an older release, catalogue revision, journal, or version of the solstone app is refused with nothing changed, while upgrading past a retired solstone for tmux install still succeeds.
 - on linux, a new journal installed on this installer's default route now updates itself once a day, and the installer says so when it finishes. `--no-auto-update` leaves it off. this needs journal 2.0.82 or later; the installer leaves an older journal as it was.
 - on linux, running the installer again no longer restarts the solstone app when the app didn't change. a running app keeps running, and an app you quit stays quit.
 - on linux, after the solstone app updates, the installer keeps the new version and the two before it, and removes older ones.
