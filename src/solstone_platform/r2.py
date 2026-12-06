@@ -279,7 +279,7 @@ def compute_sigv4_headers(
     if session_token:
         req_headers["x-amz-security-token"] = session_token
 
-    payload_hash = hashlib.sha256(body).hexdigest()
+    payload_hash = req_headers.get("x-amz-content-sha256") or hashlib.sha256(body).hexdigest()
     if service == "s3" or "x-amz-content-sha256" in req_headers:
         req_headers["x-amz-content-sha256"] = payload_hash
 
@@ -502,6 +502,207 @@ class R2Destination:
         if 500 <= status < 600:
             return GetResult(status=ResultStatus.SERVER_ERROR, detail=f"HTTP {status}")
         return GetResult(status=ResultStatus.INDETERMINATE, detail=f"HTTP {status}")
+
+    def _send_get_into_hasher(
+        self,
+        key: str,
+        hasher: "hashlib._Hash",
+        *,
+        headers: Optional[dict[str, str]] = None,
+        chunk_bytes: int = 4 * 1024 * 1024,
+    ) -> tuple[int, dict[str, str], int]:
+        """Stream a GET response directly into `hasher` in bounded chunks."""
+        req_headers = dict(headers or {})
+        self._admit_request("GET", key, req_headers)
+        url = self._make_url(key)
+        signed_headers = compute_sigv4_headers(
+            method="GET",
+            url=url,
+            headers=req_headers,
+            body=b"",
+            region=self.config.region,
+            service="s3",
+            access_key=self.config.access_key_id or "",
+            secret_key=self.config.secret_access_key or "",
+            session_token=self.config.session_token,
+        )
+        req = urllib.request.Request(url, headers=signed_headers, method="GET")
+        try:
+            with self.opener.open(req, timeout=R2_REQUEST_TIMEOUT_SECONDS) as resp:
+                status = resp.status
+                if 300 <= status < 400:
+                    raise Refusal(HTTP_3XX, f"HTTP redirect {status} refused")
+                resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                received = 0
+                while True:
+                    chunk = resp.read(chunk_bytes)
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+                    received += len(chunk)
+                if "content-length" in resp_headers:
+                    try:
+                        expected_len = int(resp_headers["content-length"])
+                        if received < expected_len:
+                            raise Refusal(
+                                HTTP_TRUNCATED_2XX,
+                                f"truncated response: received {received} of {expected_len} bytes",
+                            )
+                    except ValueError:
+                        pass
+                return status, resp_headers, received
+        except urllib.error.HTTPError as err:
+            if 300 <= err.code < 400:
+                raise Refusal(HTTP_3XX, f"HTTP redirect {err.code} refused to prevent credential leakage")
+            resp_headers = {k.lower(): v for k, v in err.headers.items()}
+            err.read(65536)
+            return err.code, resp_headers, 0
+        except urllib.error.URLError as err:
+            raise Refusal(HTTP_TIMEOUT, f"network error connecting to destination: {redact_sensitive_text(str(err))}") from err
+
+    def get_immutable_digest(
+        self,
+        key: str,
+    ) -> tuple[ResultStatus, Optional[str], Optional[int], Optional[str], Optional[str], Optional[str]]:
+        """Stream an immutable object from R2 into SHA-256 without retaining full bytes in memory."""
+        request_headers: dict[str, str] = {}
+        if classify_destination_key(key) == "immutable":
+            request_headers["Range"] = f"bytes=0-{R2_READ_CHUNK_BYTES - 1}"
+        hasher = hashlib.sha256()
+        status, headers, received = self._send_get_into_hasher(key, hasher, headers=request_headers)
+        ct = headers.get("content-type")
+        cc = headers.get("cache-control")
+        if status == 206:
+            etag = headers.get("etag")
+            if not etag or not etag.strip():
+                return ResultStatus.MALFORMED_ETAG, None, None, None, ct, cc
+            content_range = headers.get("content-range", "")
+            try:
+                unit_and_interval, total_text = content_range.split("/", 1)
+                unit, interval = unit_and_interval.split(" ", 1)
+                start_text, end_text = interval.split("-", 1)
+                start = int(start_text)
+                end = int(end_text)
+                total = int(total_text)
+            except (ValueError, TypeError):
+                raise Refusal(HTTP_TRUNCATED_2XX, "malformed Content-Range in ranged GET")
+            if unit != "bytes" or start != 0 or end < start or end >= total or received != end - start + 1:
+                raise Refusal(HTTP_TRUNCATED_2XX, "incoherent Content-Range in ranged GET")
+            offset = received
+            while offset < total:
+                range_end = min(offset + R2_READ_CHUNK_BYTES - 1, total - 1)
+                part_status, part_headers, part_len = self._send_get_into_hasher(
+                    key,
+                    hasher,
+                    headers={"Range": f"bytes={offset}-{range_end}", "If-Match": etag},
+                )
+                if part_status != 206:
+                    return ResultStatus.INDETERMINATE, None, None, None, ct, cc
+                if part_headers.get("etag") != etag:
+                    return ResultStatus.INDETERMINATE, None, None, None, ct, cc
+                expected_range = f"bytes {offset}-{range_end}/{total}"
+                if part_headers.get("content-range", "") != expected_range or part_len != range_end - offset + 1:
+                    raise Refusal(HTTP_TRUNCATED_2XX, "incoherent continuation in ranged GET")
+                if part_headers.get("content-type") != ct or part_headers.get("cache-control") != cc:
+                    return ResultStatus.INDETERMINATE, None, None, None, ct, cc
+                offset += part_len
+            return ResultStatus.OK, hasher.hexdigest(), total, etag, ct, cc
+        if status == 416 and headers.get("content-range", "").strip() == "bytes */0":
+            hasher = hashlib.sha256()
+            status, headers, received = self._send_get_into_hasher(key, hasher, headers={})
+            ct = headers.get("content-type")
+            cc = headers.get("cache-control")
+        if status == 200:
+            etag = headers.get("etag")
+            if not etag or not etag.strip():
+                return ResultStatus.MALFORMED_ETAG, None, None, None, ct, cc
+            return ResultStatus.OK, hasher.hexdigest(), received, etag, ct, cc
+        if status == 404:
+            return ResultStatus.ABSENT, None, None, None, ct, cc
+        if status == 403:
+            return ResultStatus.FORBIDDEN, None, None, None, ct, cc
+        if status == 429:
+            return ResultStatus.RATE_LIMITED, None, None, None, ct, cc
+        if 300 <= status < 400:
+            return ResultStatus.REDIRECT_REFUSED, None, None, None, ct, cc
+        if 500 <= status < 600:
+            return ResultStatus.SERVER_ERROR, None, None, None, ct, cc
+        return ResultStatus.INDETERMINATE, None, None, None, ct, cc
+
+    def put_if_absent_file(
+        self,
+        key: str,
+        path: "os.PathLike[str] | str",
+        sha256_digest: str,
+        size_bytes: int,
+        content_type: str,
+        cache_control: str,
+    ) -> PutResult:
+        """Stream an immutable local file via conditional PUT (If-None-Match: *) without full buffering."""
+        req_headers = {
+            "Content-Type": content_type,
+            "Cache-Control": cache_control,
+            "If-None-Match": "*",
+            "Content-Length": str(size_bytes),
+            "x-amz-content-sha256": sha256_digest,
+        }
+        self._admit_request("PUT", key, req_headers)
+        url = self._make_url(key)
+        signed_headers = compute_sigv4_headers(
+            method="PUT",
+            url=url,
+            headers=req_headers,
+            body=b"",
+            region=self.config.region,
+            service="s3",
+            access_key=self.config.access_key_id or "",
+            secret_key=self.config.secret_access_key or "",
+            session_token=self.config.session_token,
+        )
+        try:
+            with open(path, "rb") as stream:
+                if os.fstat(stream.fileno()).st_size != size_bytes:
+                    return PutResult(
+                        status=ResultStatus.INDETERMINATE,
+                        detail=f"upload file size changed before PUT: {path}",
+                    )
+                req = urllib.request.Request(url, data=stream, headers=signed_headers, method="PUT")
+                try:
+                    with self.opener.open(req, timeout=R2_REQUEST_TIMEOUT_SECONDS) as resp:
+                        status = resp.status
+                        if 300 <= status < 400:
+                            raise Refusal(HTTP_3XX, f"HTTP redirect {status} refused")
+                        resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                        resp.read()
+                except urllib.error.HTTPError as err:
+                    if 300 <= err.code < 400:
+                        raise Refusal(HTTP_3XX, f"HTTP redirect {err.code} refused to prevent credential leakage")
+                    status = err.code
+                    resp_headers = {k.lower(): v for k, v in err.headers.items()}
+                    err.read()
+                except urllib.error.URLError as err:
+                    return PutResult(
+                        status=ResultStatus.INDETERMINATE,
+                        detail=f"network error connecting to destination: {redact_sensitive_text(str(err))}",
+                    )
+        except OSError as err:
+            return PutResult(status=ResultStatus.INDETERMINATE, detail=f"failed reading upload file: {err}")
+        if status in (200, 201, 204):
+            etag = resp_headers.get("etag")
+            if not etag or not etag.strip():
+                return PutResult(status=ResultStatus.MALFORMED_ETAG, detail="missing or empty ETag in PUT response")
+            return PutResult(status=ResultStatus.OK, etag=etag)
+        if status == 412:
+            return PutResult(status=ResultStatus.PRECONDITION_FAILED, detail="412 object already exists")
+        if status == 403:
+            return PutResult(status=ResultStatus.FORBIDDEN, detail="403 Forbidden")
+        if status == 429:
+            return PutResult(status=ResultStatus.RATE_LIMITED, detail="429 Rate Limited")
+        if 300 <= status < 400:
+            return PutResult(status=ResultStatus.REDIRECT_REFUSED, detail=f"HTTP {status} redirect")
+        if 500 <= status < 600:
+            return PutResult(status=ResultStatus.SERVER_ERROR, detail=f"HTTP {status}")
+        return PutResult(status=ResultStatus.INDETERMINATE, detail=f"HTTP {status}")
 
     def put_if_absent(
         self,

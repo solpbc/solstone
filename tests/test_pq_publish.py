@@ -125,7 +125,7 @@ def verify_bundle(root_pub: Path, bundle_path: Path, now):
     if pol.get("root_kid") != root_kid:
         refuse("policy-root", "root kid mismatch")
     if now is not None and now >= pol.get("expires", 0):
-        refuse("expired", "policy expired")
+        refuse("policy-expired", "policy expired")
     return root_kid, pol
 
 
@@ -1553,6 +1553,300 @@ class TestPQPublishAndRenewal(unittest.TestCase):
         self.assertEqual(v_rep["result"], "accepted")
         self.assertEqual(v_rep["bytes"], "all targets match")
         self.assertEqual(v_rep["offer"]["advisory_sequence"], 2)
+
+        # Finding 1: expired advisory MUST be refused on normal wall-clock (now_unix=None) before any mutation.
+        (work / "expired-adv").mkdir(parents=True, exist_ok=True)
+        past_adv_p, past_adv_sig_p, _, _ = _sign_advisory(
+            work / "expired-adv", self.sec_path, 3, expires_unix=1_700_100_000
+        )
+        with self.assertRaises(Refusal) as exp_ctx:
+            build_pq_handoff(
+                manifest_path=rel["manifest_path"],
+                signature_path=rel["signature_path"],
+                journal_dir=rel["dirs"]["journal"],
+                desktop_dir=rel["dirs"]["desktop"],
+                installer_file=rel["installer_file"],
+                advisory_path=past_adv_p,
+                advisory_sig_path=past_adv_sig_p,
+                platform_pin=self.platform_pin,
+                handoff_out=work / "handoff-exp.json",
+                staged_out=work / "staged-exp",
+            )
+        self.assertEqual(exp_ctx.exception.name, RELEASE_COHERENCE)
+        self.assertIn("expired", str(exp_ctx.exception))
+        dest.ledger.clear()
+        with self.assertRaises(Refusal) as exp_ren_ctx:
+            publish_pq_renewal(
+                dest=dest,
+                lane="release",
+                staged_dir=staged2,
+                pq_verifier_bin=signer_path,
+                pq_trust_path=trust1,
+                pq_offer_path=offer2,
+                advisory_path=past_adv_p,
+                advisory_sig_path=past_adv_sig_p,
+                pq_root_pub_path=keys / "root-1.pub",
+            )
+        self.assertEqual(exp_ren_ctx.exception.name, RELEASE_COHERENCE)
+        self.assertEqual([e for e in dest.ledger if e.method != "get"], [])
+
+        # Finding 2: omitting all PQ args on release lane refuses once bridge is active (rev 24 manifest OR active dest pointers).
+        dest.ledger.clear()
+        with self.assertRaises(Refusal) as no_pq_ctx:
+            publish_release(
+                manifest_path=rel["manifest_path"],
+                signature_path=rel["signature_path"],
+                journal_dir=rel["dirs"]["journal"],
+                desktop_dir=rel["dirs"]["desktop"],
+                dest=dest,
+                installer_file=rel["installer_file"],
+            )
+        self.assertEqual(no_pq_ctx.exception.name, SCHEMA_INVALID)
+        self.assertEqual([e for e in dest.ledger if e.method != "get"], [])
+
+        # Pre-bridge manifest (installer rev 23) ALSO refuses omitting PQ once dest already has live PQ pointers,
+        # while the exact same manifest succeeds on staging (unbridged scope).
+        m23_bytes = generate_platform_manifest(
+            version=None,
+            catalogue_revision=3,
+            lane="release",
+            created_unix=1700000010,
+            minimum_installer_revision=20,
+            source_commit="3075c36b12fad469d4c9c0ab4555908fe8ecca1b",
+            platform_key_id=self.platform_pin.key_id,
+            repo_root=REPO_ROOT,
+            journal_dir=rel["dirs"]["journal"],
+            desktop_dir=rel["dirs"]["desktop"],
+            journal_origin="https://updates.solstone.app",
+            pins=rel["pinset"],
+            installer={
+                "filename": "install.sh",
+                "revision": 23,
+                "sha256": sha256_hex(rel["installer_file"].read_bytes()),
+            },
+        )
+        m23_p = work / "m23.json"
+        m23_s = work / "m23.json.minisig"
+        m23_p.write_bytes(m23_bytes)
+        m23_s.write_bytes(sign_manifest(m23_bytes, self.sec_path, self.platform_pin, lambda: "", repo_root=REPO_ROOT))
+        dest.ledger.clear()
+        with self.assertRaises(Refusal) as active_dest_ctx:
+            publish_release(
+                manifest_path=m23_p,
+                signature_path=m23_s,
+                journal_dir=rel["dirs"]["journal"],
+                desktop_dir=rel["dirs"]["desktop"],
+                dest=dest,
+                installer_file=rel["installer_file"],
+            )
+        self.assertEqual(active_dest_ctx.exception.name, SCHEMA_INVALID)
+        self.assertIn("active", str(active_dest_ctx.exception))
+        self.assertEqual([e for e in dest.ledger if e.method != "get"], [])
+
+        # Confirm unbridged staging lane still allows omitting all PQ inputs on a rev-24 manifest.
+        ms_bytes = generate_platform_manifest(
+            version=None,
+            catalogue_revision=3,
+            lane="staging",
+            created_unix=1700000010,
+            minimum_installer_revision=20,
+            source_commit="3075c36b12fad469d4c9c0ab4555908fe8ecca1b",
+            platform_key_id=self.platform_pin.key_id,
+            repo_root=REPO_ROOT,
+            journal_dir=rel["dirs"]["journal"],
+            desktop_dir=rel["dirs"]["desktop"],
+            journal_origin="https://updates.solstone.app",
+            pins=rel["pinset"],
+            installer={
+                "filename": "install.sh",
+                "revision": 24,
+                "sha256": sha256_hex(rel["installer_file"].read_bytes()),
+            },
+        )
+        ms_p = work / "ms.json"
+        ms_s = work / "ms.json.minisig"
+        ms_p.write_bytes(ms_bytes)
+        ms_s.write_bytes(sign_manifest(ms_bytes, self.sec_path, self.platform_pin, lambda: "", repo_root=REPO_ROOT))
+        staging_dest = FixtureDestination(pinset=rel["pinset"], platform_pin=self.platform_pin)
+        staging_rep = publish_release(
+            manifest_path=ms_p,
+            signature_path=ms_s,
+            journal_dir=rel["dirs"]["journal"],
+            desktop_dir=rel["dirs"]["desktop"],
+            dest=staging_dest,
+            installer_file=rel["installer_file"],
+            expect_latest_absent=True,
+        )
+        self.assertTrue(staging_rep.latest_promoted)
+
+        # Finding 3: legitimate renewal past policy expiry preserves authenticated generation ordering,
+        # while rollback over an expired bundle and corrupt/unverifiable previous trust both refuse before CAS.
+        later_now = now + 95 * 86400  # trust1 (90d validity) is now expired!
+        pol2_spec = work / "pol2.json"
+        pol2_spec.write_text(json.dumps({
+            "root_generation": 1,
+            "generation": 2,
+            "issued": later_now - 60,
+            "validity_days": 90,
+            "signers": [{
+                "public_key": str(keys / "leaf-1.pub"),
+                "role": "release",
+                "scopes": [{"product": PQ_PRODUCT_LINUX_TREE, "lanes": ["release"], "arches": ["aarch64", "x86_64"]}],
+            }],
+            "revoked": [],
+        }), encoding="utf-8")
+        pol2 = work / "policy-g2.cose"
+        trust2 = work / "trust-g2.cbor"
+        run_s("policy", "--root", str(keys / "root-1.seed"), "--spec", str(pol2_spec), "--out", str(pol2))
+        run_s("bundle", "--policy", str(pol2), "--out", str(trust2), "--root-pub", str(keys / "root-1.pub"), "--now", str(later_now))
+
+        (work / "adv3").mkdir(parents=True, exist_ok=True)
+        adv3_p, adv3_sig_p, adv3_b, adv3_sb = _sign_advisory(
+            work / "adv3", self.sec_path, 3, expires_unix=later_now + 25 * 86400
+        )
+        h3_path = work / "handoff-3.json"
+        staged3 = work / "staged-3"
+        build_pq_handoff(
+            manifest_path=rel["manifest_path"],
+            signature_path=rel["signature_path"],
+            journal_dir=rel["dirs"]["journal"],
+            desktop_dir=rel["dirs"]["desktop"],
+            installer_file=rel["installer_file"],
+            advisory_path=adv3_p,
+            advisory_sig_path=adv3_sig_p,
+            platform_pin=self.platform_pin,
+            handoff_out=h3_path,
+            staged_out=staged3,
+            now_unix=later_now,
+        )
+        offer3 = work / "offer-3.cose"
+        run_s(
+            "offer",
+            "--config", str(cfg),
+            "--handoff", str(h3_path),
+            "--staged", str(staged3),
+            "--bundle", str(trust2),
+            "--published-head", str(offer2),
+            "--renew",
+            "--out", str(offer3),
+            "--now", str(later_now),
+        )
+        # First corrupt destination trust.cbor -> MUST refuse before any PUT/CAS!
+        saved_trust_obj = dest.objects[TRUST_KEY]
+        dest.objects[TRUST_KEY] = StoredObject(
+            body=b"not-valid-cbor-trust-bundle",
+            etag='"corrupt-1"',
+            content_type=CT_CBOR,
+            cache_control=POINTER_CACHE_CONTROL,
+        )
+        dest.ledger.clear()
+        with self.assertRaises(Refusal) as bad_hist_ctx:
+            publish_pq_renewal(
+                dest=dest,
+                lane="release",
+                staged_dir=staged3,
+                pq_verifier_bin=signer_path,
+                pq_trust_path=trust2,
+                pq_offer_path=offer3,
+                pq_policy_path=pol2,
+                advisory_path=adv3_p,
+                advisory_sig_path=adv3_sig_p,
+                pq_root_pub_path=keys / "root-1.pub",
+                now_unix=later_now,
+            )
+        self.assertEqual(bad_hist_ctx.exception.name, RELEASE_COHERENCE)
+        self.assertEqual([e for e in dest.ledger if e.method != "get"], [])
+
+        # Restore genuine expired trust1 -> legitimate gen-2 renewal PAST EXPIRY succeeds!
+        dest.objects[TRUST_KEY] = saved_trust_obj
+        r3_rep = publish_pq_renewal(
+            dest=dest,
+            lane="release",
+            staged_dir=staged3,
+            pq_verifier_bin=signer_path,
+            pq_trust_path=trust2,
+            pq_offer_path=offer3,
+            pq_policy_path=pol2,
+            advisory_path=adv3_p,
+            advisory_sig_path=adv3_sig_p,
+            pq_root_pub_path=keys / "root-1.pub",
+            expected_prev_offer_sha256=sha256_hex(offer2.read_bytes()),
+            expected_prev_trust_sha256=sha256_hex(trust1.read_bytes()),
+            expected_prev_advisory_sha256=sha256_hex(adv2_p.read_bytes()),
+            expected_prev_advisory_sig_sha256=sha256_hex(adv2_sig_p.read_bytes()),
+            now_unix=later_now,
+        )
+        self.assertTrue(r3_rep.trust_promoted)
+        self.assertTrue(r3_rep.offer_promoted)
+        self.assertEqual(r3_rep.policy_generation, 2)
+
+        # Even once trust2 expires later, rolling back to a freshly signed gen-1 policy MUST refuse ROLLBACK_REFUSED!
+        much_later = later_now + 95 * 86400
+        pol1_re_spec = work / "pol1-re.json"
+        pol1_re_spec.write_text(json.dumps({
+            "root_generation": 1,
+            "generation": 1,
+            "issued": much_later - 60,
+            "validity_days": 90,
+            "signers": [{
+                "public_key": str(keys / "leaf-1.pub"),
+                "role": "release",
+                "scopes": [{"product": PQ_PRODUCT_LINUX_TREE, "lanes": ["release"], "arches": ["aarch64", "x86_64"]}],
+            }],
+            "revoked": [],
+        }), encoding="utf-8")
+        pol1_re = work / "policy-g1-re.cose"
+        trust1_re = work / "trust-g1-re.cbor"
+        run_s("policy", "--root", str(keys / "root-1.seed"), "--spec", str(pol1_re_spec), "--out", str(pol1_re))
+        run_s("bundle", "--policy", str(pol1_re), "--out", str(trust1_re), "--root-pub", str(keys / "root-1.pub"), "--now", str(much_later))
+        (work / "adv4").mkdir(parents=True, exist_ok=True)
+        adv4_p, adv4_sig_p, _, _ = _sign_advisory(
+            work / "adv4", self.sec_path, 4, expires_unix=much_later + 25 * 86400
+        )
+        h4_path = work / "handoff-4.json"
+        staged4 = work / "staged-4"
+        build_pq_handoff(
+            manifest_path=rel["manifest_path"],
+            signature_path=rel["signature_path"],
+            journal_dir=rel["dirs"]["journal"],
+            desktop_dir=rel["dirs"]["desktop"],
+            installer_file=rel["installer_file"],
+            advisory_path=adv4_p,
+            advisory_sig_path=adv4_sig_p,
+            platform_pin=self.platform_pin,
+            handoff_out=h4_path,
+            staged_out=staged4,
+            now_unix=much_later,
+        )
+        offer4 = work / "offer-4.cose"
+        run_s(
+            "offer",
+            "--config", str(cfg),
+            "--handoff", str(h4_path),
+            "--staged", str(staged4),
+            "--bundle", str(trust1_re),
+            "--published-head", str(offer3),
+            "--renew",
+            "--out", str(offer4),
+            "--now", str(much_later),
+        )
+        dest.ledger.clear()
+        with self.assertRaises(Refusal) as rb_ctx:
+            publish_pq_renewal(
+                dest=dest,
+                lane="release",
+                staged_dir=staged4,
+                pq_verifier_bin=signer_path,
+                pq_trust_path=trust1_re,
+                pq_offer_path=offer4,
+                pq_policy_path=pol1_re,
+                advisory_path=adv4_p,
+                advisory_sig_path=adv4_sig_p,
+                pq_root_pub_path=keys / "root-1.pub",
+                now_unix=much_later,
+            )
+        self.assertEqual(rb_ctx.exception.name, ROLLBACK_REFUSED)
+        self.assertEqual([e for e in dest.ledger if e.method != "get"], [])
 
 
 if __name__ == "__main__":

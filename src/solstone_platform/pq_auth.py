@@ -18,7 +18,8 @@ import shutil
 import stat
 import subprocess
 import tempfile
-from typing import Any, Optional, Sequence
+import time
+from typing import Any, Optional, Sequence, Union
 
 from solstone_platform.canonical import parse_json_strict
 from solstone_platform.destination import Destination, ResultStatus
@@ -84,6 +85,7 @@ MAX_TRUST_BUNDLE_BYTES = 1024 * 1024
 MAX_ADVISORY_BYTES = 64 * 1024
 MAX_ADVISORY_SIG_BYTES = 16 * 1024
 MAX_STAGED_TARGET_BYTES = 16 * 1024 * 1024 * 1024
+STREAM_CHUNK_BYTES = 4 * 1024 * 1024
 
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _REFUSED_RE = re.compile(r"^refused:\s*([a-z0-9-]+):\s*(.*)$")
@@ -173,6 +175,133 @@ def _private_temp_dir(prefix: str) -> Path:
     path = Path(tempfile.mkdtemp(prefix=prefix, dir=_release_tmp_parent()))
     os.chmod(path, 0o700)
     return path
+
+
+def stream_sha256_and_length(path: Path) -> tuple[str, int]:
+    """Compute (sha256_hex, byte_length) of a file without retaining its full bytes in memory."""
+    h = hashlib.sha256()
+    total = 0
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            h.update(chunk)
+            total += len(chunk)
+    return h.hexdigest(), total
+
+
+def capture_regular_file_stream(
+    src: Path,
+    dst: Path,
+    max_bytes: int,
+    label: str,
+    *,
+    allow_hardlinks: bool = False,
+) -> tuple[str, int]:
+    """Stream-copy a single non-symlink regular file into private 0600 storage with double-read stability check."""
+    parent = src.parent
+    try:
+        parent_fd = os.open(
+            str(parent),
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+        )
+    except FileNotFoundError as err:
+        raise Refusal(CAPTURE_FILE_DISAPPEARED, f"{label} directory not found: {parent}") from err
+    except OSError as err:
+        raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"cannot open {label} directory {parent}: {err}") from err
+
+    dst_created = False
+    try:
+        name = src.name
+        if not name or name in (".", "..") or "/" in name or "\\" in name:
+            raise Refusal(CAPTURE_PATH_ESCAPE, f"illegal {label} filename: {name!r}")
+        try:
+            st_before = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError as err:
+            raise Refusal(CAPTURE_FILE_DISAPPEARED, f"{label} file not found: {src}") from err
+        if stat.S_ISLNK(st_before.st_mode):
+            raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"symlink refused for {label}: {src}")
+        if not stat.S_ISREG(st_before.st_mode):
+            raise Refusal(CAPTURE_SPECIAL_FILE, f"non-regular file refused for {label}: {src}")
+        try:
+            fd = os.open(
+                name,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+                dir_fd=parent_fd,
+            )
+        except OSError as err:
+            raise Refusal(CAPTURE_SPECIAL_FILE, f"cannot open {label} file {src}: {err}") from err
+        try:
+            st_open = os.fstat(fd)
+            if not stat.S_ISREG(st_open.st_mode):
+                raise Refusal(CAPTURE_SPECIAL_FILE, f"non-regular file refused for {label}: {src}")
+            if not allow_hardlinks and st_open.st_nlink != 1:
+                raise Refusal(CAPTURE_HARDLINK_ALIAS, f"hard-linked file refused for {label}: {src}")
+            if st_open.st_ino != st_before.st_ino or st_open.st_dev != st_before.st_dev:
+                raise Refusal(SOURCE_CHANGED_DURING_CAPTURE, f"{label} replaced during capture: {src}")
+            if st_open.st_size > max_bytes:
+                raise Refusal(
+                    CAPTURE_SIZE_LIMIT_EXCEEDED,
+                    f"{label} exceeds maximum size ({st_open.st_size} > {max_bytes})",
+                )
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            out_fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0), 0o600)
+            dst_created = True
+            h1 = hashlib.sha256()
+            total = 0
+            try:
+                while True:
+                    chunk = os.read(fd, STREAM_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes or total > st_open.st_size:
+                        raise Refusal(SOURCE_CHANGED_DURING_CAPTURE, f"{label} grew during capture: {src}")
+                    h1.update(chunk)
+                    view = memoryview(chunk)
+                    written = 0
+                    while written < len(chunk):
+                        n = os.write(out_fd, view[written:])
+                        if n <= 0:
+                            raise OSError("short write during capture")
+                        written += n
+            finally:
+                os.close(out_fd)
+            if total != st_open.st_size:
+                raise Refusal(SOURCE_CHANGED_DURING_CAPTURE, f"{label} size changed during capture: {src}")
+            os.lseek(fd, 0, os.SEEK_SET)
+            h2 = hashlib.sha256()
+            total2 = 0
+            while True:
+                chunk = os.read(fd, STREAM_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total2 += len(chunk)
+                if total2 > st_open.st_size:
+                    raise Refusal(SOURCE_CHANGED_DURING_CAPTURE, f"{label} grew during capture re-read: {src}")
+                h2.update(chunk)
+            st_after = os.fstat(fd)
+            if (
+                st_after.st_dev != st_open.st_dev
+                or st_after.st_ino != st_open.st_ino
+                or st_after.st_size != st_open.st_size
+                or total2 != st_open.st_size
+                or h1.digest() != h2.digest()
+            ):
+                raise Refusal(SOURCE_CHANGED_DURING_CAPTURE, f"{label} rewritten during capture: {src}")
+            return h1.hexdigest(), total
+        except Exception:
+            if dst_created:
+                try:
+                    dst.unlink()
+                except OSError:
+                    pass
+            raise
+        finally:
+            os.close(fd)
+    finally:
+        os.close(parent_fd)
 
 
 def capture_regular_file(src: Path, dst: Path, max_bytes: int, label: str, *, allow_hardlinks: bool = False) -> bytes:
@@ -497,11 +626,20 @@ def verify_advisory_pair(
     seq = doc.get("sequence")
     if type(seq) is not int or seq < 1:
         raise Refusal(SCHEMA_INVALID, "advisory sequence must be a positive integer")
+    issued_unix = doc.get("issued_unix")
+    if issued_unix is not None and type(issued_unix) is not int:
+        raise Refusal(SCHEMA_INVALID, "advisory issued_unix must be an integer")
     expires_unix = doc.get("expires_unix")
     if type(expires_unix) is not int:
         raise Refusal(SCHEMA_INVALID, "advisory expires_unix must be an integer")
-    if now_unix is not None and now_unix >= expires_unix:
-        raise Refusal(RELEASE_COHERENCE, f"advisory sequence {seq} is expired at {now_unix} (expires {expires_unix})")
+    if issued_unix is not None and expires_unix <= issued_unix:
+        raise Refusal(SCHEMA_INVALID, "advisory expires_unix must be greater than issued_unix")
+    effective_now = int(time.time()) if now_unix is None else now_unix
+    if effective_now >= expires_unix:
+        raise Refusal(
+            RELEASE_COHERENCE,
+            f"advisory sequence {seq} is expired at {effective_now} (expires {expires_unix})",
+        )
 
     try:
         sig_text = sig_bytes.decode("utf-8")
@@ -553,8 +691,8 @@ def collect_linux_tree_targets(
     *,
     bootstrap_file: Optional[Path],
     installer_file: Optional[Path],
-) -> tuple[list[dict[str, Any]], dict[str, bytes], dict[str, bytes]]:
-    """Build exact sorted target inventory, origin-relative staged bytes, and journal native readback map."""
+) -> tuple[list[dict[str, Any]], dict[str, Union[Path, bytes]], dict[str, tuple[Path, str, int]]]:
+    """Build exact sorted target inventory, file-backed staged map, and journal native readback metadata."""
     components = manifest_obj.get("components", {})
     if "tmux" in components:
         raise Refusal(RELEASE_COHERENCE, "ML-DSA-65 offers do not accept manifests containing retired component tmux")
@@ -567,51 +705,56 @@ def collect_linux_tree_targets(
     installer_block = manifest_obj.get("installer")
     if installer_block is None or installer_file is None:
         raise Refusal(RELEASE_COHERENCE, "ML-DSA-65 handoff and publish require the named installer copy")
-    installer_bytes = installer_file.read_bytes()
-    if (
-        installer_file.name != installer_block["filename"]
-        or sha256_hex(installer_bytes) != installer_block["sha256"]
-    ):
+    installer_sha, installer_len = stream_sha256_and_length(installer_file)
+    if installer_file.name != installer_block["filename"] or installer_sha != installer_block["sha256"]:
         raise Refusal(RELEASE_COHERENCE, "installer copy bytes do not match manifest installer block")
 
     j_comp = components["journal"]
     j_ver = j_comp["version"]
     expected_boot_name = f"solstone-journal-{j_ver}-install.sh"
     boot_path = _locate_bootstrap_file(journal_dir, bootstrap_file, expected_boot_name)
-    boot_bytes = boot_path.read_bytes()
+    boot_sha, boot_len = stream_sha256_and_length(boot_path)
     boot_prov = j_comp.get("provenance", {}).get("bootstrap", {})
     expected_boot_url = f"https://updates.solstone.app/solstone-journal/{lane}/{j_ver}/{expected_boot_name}"
     if boot_prov.get("url") != expected_boot_url:
         raise Refusal(RELEASE_COHERENCE, f"bootstrap url mismatch: {boot_prov.get('url')} vs {expected_boot_url}")
-    if boot_prov.get("sha256") and sha256_hex(boot_bytes) != boot_prov["sha256"]:
+    if boot_prov.get("sha256") and boot_sha != boot_prov["sha256"]:
         raise Refusal(RELEASE_COHERENCE, "bootstrap bytes do not match manifest provenance sha256")
 
-    staged: dict[str, bytes] = {}
-    journal_native_readback: dict[str, bytes] = {}
+    staged: dict[str, Union[Path, bytes]] = {}
+    journal_native_readback: dict[str, tuple[Path, str, int]] = {}
     entries: list[dict[str, Any]] = []
 
     def add_target(
         rel_path: str,
         kind: str,
         arch: str,
-        data: bytes,
+        source: Union[Path, bytes],
         *,
+        digest: Optional[str] = None,
+        length: Optional[int] = None,
         native_receipt: Optional[dict[str, str]] = None,
-    ) -> None:
+    ) -> tuple[str, int]:
         classify_destination_key(rel_path)
         if rel_path in staged:
             raise Refusal(RELEASE_COHERENCE, f"duplicate offer target path: {rel_path}")
-        staged[rel_path] = data
+        if digest is None or length is None:
+            if isinstance(source, Path):
+                digest, length = stream_sha256_and_length(source)
+            else:
+                digest, length = sha256_hex(source), len(source)
+        staged[rel_path] = source
         item: dict[str, Any] = {
             "path": rel_path,
             "kind": kind,
             "arch": arch,
-            "length": len(data),
-            "sha256": sha256_hex(data),
+            "length": length,
+            "sha256": digest,
         }
         if native_receipt is not None:
             item["native"] = native_receipt
         entries.append(item)
+        return digest, length
 
     plat_path = f"solstone/{lane}/{coord}/platform.json"
     plat_sig_path = f"solstone/{lane}/{coord}/platform.json.minisig"
@@ -623,8 +766,22 @@ def collect_linux_tree_targets(
         native_receipt={"scheme": "minisign", "signature": plat_sig_path, "key": "platform"},
     )
     add_target(plat_sig_path, "signature", "any", signature_bytes)
-    add_target(f"solstone/{lane}/{coord}/{installer_block['filename']}", "installer", "any", installer_bytes)
-    add_target(f"solstone-journal/{lane}/{j_ver}/{expected_boot_name}", "bootstrap", "any", boot_bytes)
+    add_target(
+        f"solstone/{lane}/{coord}/{installer_block['filename']}",
+        "installer",
+        "any",
+        installer_file,
+        digest=installer_sha,
+        length=installer_len,
+    )
+    add_target(
+        f"solstone-journal/{lane}/{j_ver}/{expected_boot_name}",
+        "bootstrap",
+        "any",
+        boot_path,
+        digest=boot_sha,
+        length=boot_len,
+    )
 
     for arch in sorted(j_comp["arches"].keys()):
         variants = j_comp["arches"][arch]
@@ -635,24 +792,26 @@ def collect_linux_tree_targets(
             (f"solstone-journal-{j_ver}-linux-{arch}.sha256", "checksum"),
         )
         for fname, kind in sidecars:
-            data = _locate_journal_file(journal_dir, arch, fname).read_bytes()
-            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, data)
+            fpath = _locate_journal_file(journal_dir, arch, fname)
+            fsha, flen = stream_sha256_and_length(fpath)
+            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, fpath, digest=fsha, length=flen)
             native_key = f"solstone-journal/{lane}/{j_ver}/{fname}"
-            add_target(native_key, kind, arch, data)
-            journal_native_readback[native_key] = data
+            add_target(native_key, kind, arch, fpath, digest=fsha, length=flen)
+            journal_native_readback[native_key] = (fpath, fsha, flen)
 
         for var_name in sorted(variants.keys()):
             vdata = variants[var_name]
             fname = vdata["filename"]
-            data = _locate_journal_file(journal_dir, arch, fname).read_bytes()
-            if sha256_hex(data) != vdata["sha256"] or len(data) != vdata["bytes"]:
+            fpath = _locate_journal_file(journal_dir, arch, fname)
+            fsha, flen = stream_sha256_and_length(fpath)
+            if fsha != vdata["sha256"] or flen != vdata["bytes"]:
                 raise Refusal(RELEASE_COHERENCE, f"journal {arch}/{var_name} bytes differ from manifest")
             kind = "archive" if var_name == "tree" else "package"
-            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, data)
+            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, fpath, digest=fsha, length=flen)
             if var_name == "tree":
                 native_key = f"solstone-journal/{lane}/{j_ver}/{fname}"
-                add_target(native_key, "archive", arch, data)
-                journal_native_readback[native_key] = data
+                add_target(native_key, "archive", arch, fpath, digest=fsha, length=flen)
+                journal_native_readback[native_key] = (fpath, fsha, flen)
 
     d_comp = components["desktop"]
     d_ver = d_comp["version"]
@@ -663,32 +822,41 @@ def collect_linux_tree_targets(
             fpath = desktop_dir / fname
             if not fpath.is_file():
                 raise Refusal(RELEASE_COHERENCE, f"missing desktop target file: {fname}")
-            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, fpath.read_bytes())
+            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, fpath)
         for var_name in sorted(variants.keys()):
             vdata = variants[var_name]
             fname = vdata["filename"]
             fpath = desktop_dir / fname
             if not fpath.is_file():
                 raise Refusal(RELEASE_COHERENCE, f"missing desktop target file: {fname}")
-            data = fpath.read_bytes()
-            if sha256_hex(data) != vdata["sha256"] or len(data) != vdata["bytes"]:
+            fsha, flen = stream_sha256_and_length(fpath)
+            if fsha != vdata["sha256"] or flen != vdata["bytes"]:
                 raise Refusal(RELEASE_COHERENCE, f"desktop {arch}/{var_name} bytes differ from manifest")
             kind = "archive" if var_name == "tree" else "package"
-            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, data)
+            add_target(f"solstone/{lane}/{coord}/{fname}", kind, arch, fpath, digest=fsha, length=flen)
 
     entries.sort(key=lambda item: item["path"])
     return entries, staged, journal_native_readback
 
 
-def populate_staged_tree(staged_root: Path, files: dict[str, bytes]) -> None:
-    """Materialize origin-relative bytes under staged_root without following symlinks."""
+def populate_staged_tree(staged_root: Path, files: dict[str, Union[Path, bytes]]) -> None:
+    """Materialize origin-relative files under staged_root without following symlinks or buffering large assets."""
     staged_root.mkdir(parents=True, exist_ok=True)
     os.chmod(staged_root, 0o700)
-    for rel_path, data in sorted(files.items()):
+    for rel_path, source in sorted(files.items()):
         classify_destination_key(rel_path)
         target = staged_root / rel_path
         target.parent.mkdir(parents=True, exist_ok=True)
-        _write_private_file(target, data)
+        if isinstance(source, Path):
+            capture_regular_file_stream(
+                source,
+                target,
+                MAX_STAGED_TARGET_BYTES,
+                f"staged target {rel_path}",
+                allow_hardlinks=True,
+            )
+        else:
+            _write_private_file(target, source)
 
 
 def build_pq_handoff(
@@ -831,14 +999,32 @@ def verify_object_exact(
     verify_pointer_metadata(key, res.content_type, res.cache_control, expected_ct, expected_cc)
 
 
-def verify_existing_immutable_bytes(dest: Destination, key: str, expected_body: bytes) -> None:
-    """Authoritatively read back an externally owned immutable object and assert exact bytes."""
+def verify_existing_immutable_digest(
+    dest: Destination,
+    key: str,
+    expected_sha256: str,
+    expected_length: int,
+) -> None:
+    """Authoritatively read back an externally owned immutable object, streaming when supported."""
     get_witness().record("dest_key_verify", key)
+    stream_fn = getattr(dest, "get_immutable_digest", None)
+    if callable(stream_fn):
+        status, actual_sha, actual_len, _etag, _ct, _cc = stream_fn(key)
+        if status != ResultStatus.OK or actual_sha is None or actual_len is None:
+            raise Refusal(PUBLISH_INDETERMINATE, f"authoritative re-read failed for immutable target {key}")
+        if actual_len != expected_length or actual_sha != expected_sha256:
+            raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"destination bytes mismatch for immutable target {key}")
+        return
     res = dest.get(key)
     if not res.is_ok() or res.body is None:
         raise Refusal(PUBLISH_INDETERMINATE, f"authoritative re-read failed for immutable target {key}")
-    if res.body != expected_body:
+    if len(res.body) != expected_length or sha256_hex(res.body) != expected_sha256:
         raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"destination bytes mismatch for immutable target {key}")
+
+
+def verify_existing_immutable_bytes(dest: Destination, key: str, expected_body: bytes) -> None:
+    """Authoritatively read back an externally owned immutable object and assert exact bytes."""
+    verify_existing_immutable_digest(dest, key, sha256_hex(expected_body), len(expected_body))
 
 
 def claim_immutable_object(
@@ -1020,6 +1206,230 @@ def promote_advisory_pointers(
     return doc_promoted or sig_promoted
 
 
+def _cbor_read_head(buf: bytes, pos: int) -> tuple[int, int, int]:
+    """Read one definite-length CBOR head (major, arg, next_pos) for untrusted timestamp hint only."""
+    if pos >= len(buf):
+        raise ValueError("eof")
+    ib = buf[pos]
+    major = ib >> 5
+    ai = ib & 0x1F
+    pos += 1
+    if ai < 24:
+        return major, ai, pos
+    widths = {24: 1, 25: 2, 26: 4, 27: 8}
+    w = widths.get(ai)
+    if w is None or pos + w > len(buf):
+        raise ValueError("unsupported ai")
+    return major, int.from_bytes(buf[pos : pos + w], "big"), pos + w
+
+
+def _cbor_skip(buf: bytes, pos: int, depth: int = 0) -> int:
+    """Skip one definite-length CBOR item up to depth 8 (untrusted hint helper)."""
+    if depth > 8:
+        raise ValueError("depth")
+    major, arg, pos = _cbor_read_head(buf, pos)
+    if major in (0, 1, 7):
+        return pos
+    if major in (2, 3):
+        if pos + arg > len(buf):
+            raise ValueError("eof")
+        return pos + arg
+    if major == 4:
+        for _ in range(min(arg, 4096)):
+            pos = _cbor_skip(buf, pos, depth + 1)
+        if arg > 4096:
+            raise ValueError("items")
+        return pos
+    if major == 5:
+        for _ in range(min(arg, 4096)):
+            pos = _cbor_skip(buf, pos, depth + 1)
+            pos = _cbor_skip(buf, pos, depth + 1)
+        if arg > 4096:
+            raise ValueError("items")
+        return pos
+    if major == 6:
+        return _cbor_skip(buf, pos, depth + 1)
+    raise ValueError("major")
+
+
+def _extract_untrusted_policy_issued_hint(bundle_bytes: bytes) -> Optional[int]:
+    """Extract an untrusted `issued` Unix-seconds hint from an expired trust bundle.
+
+    This value grants ZERO authority: the caller passes it only as `--now` to the
+    external verifier binary, which cryptographically verifies every transition,
+    COSE signature, deterministic CBOR encoding, and validity cap against the pinned root.
+    """
+    if len(bundle_bytes) > MAX_TRUST_BUNDLE_BYTES:
+        return None
+    if bundle_bytes.startswith(b"{"):
+        try:
+            obj = json.loads(bundle_bytes.decode("utf-8"))
+            pol_raw = obj.get("policy") if isinstance(obj, dict) else None
+            pol = json.loads(pol_raw) if isinstance(pol_raw, str) else pol_raw
+            if isinstance(pol, dict):
+                issued = pol.get("issued")
+                if type(issued) is int and issued >= 0:
+                    return issued
+                expires = pol.get("expires")
+                if type(expires) is int and expires >= 1:
+                    return expires - 1
+        except Exception:
+            return None
+        return None
+    try:
+        major, count, pos = _cbor_read_head(bundle_bytes, 0)
+        if major != 5 or count > 16:
+            return None
+        policy_cose: Optional[bytes] = None
+        for _ in range(count):
+            km, kl, pos = _cbor_read_head(bundle_bytes, pos)
+            if km != 3 or pos + kl > len(bundle_bytes):
+                return None
+            key = bundle_bytes[pos : pos + kl].decode("utf-8")
+            pos += kl
+            if key == "policy":
+                vm, vl, pos = _cbor_read_head(bundle_bytes, pos)
+                if vm != 2 or pos + vl > len(bundle_bytes):
+                    return None
+                policy_cose = bundle_bytes[pos : pos + vl]
+                break
+            pos = _cbor_skip(bundle_bytes, pos)
+        if policy_cose is None:
+            return None
+        tm, tag, ppos = _cbor_read_head(policy_cose, 0)
+        if tm != 6 or tag != 18:
+            return None
+        am, alen, ppos = _cbor_read_head(policy_cose, ppos)
+        if am != 4 or alen != 4:
+            return None
+        ppos = _cbor_skip(policy_cose, ppos)  # protected bstr
+        ppos = _cbor_skip(policy_cose, ppos)  # unprotected map
+        pm, plen, ppos = _cbor_read_head(policy_cose, ppos)
+        if pm != 2 or ppos + plen > len(policy_cose):
+            return None
+        payload = policy_cose[ppos : ppos + plen]
+        mm, mlen, mpos = _cbor_read_head(payload, 0)
+        if mm != 5 or mlen > 32:
+            return None
+        for _ in range(mlen):
+            km, kl, mpos = _cbor_read_head(payload, mpos)
+            if km != 3 or mpos + kl > len(payload):
+                return None
+            key = payload[mpos : mpos + kl].decode("utf-8")
+            mpos += kl
+            if key == "issued":
+                im, iv, _ = _cbor_read_head(payload, mpos)
+                if im == 0:
+                    return iv
+                return None
+            mpos = _cbor_skip(payload, mpos)
+    except Exception:
+        return None
+    return None
+
+
+def authenticate_existing_trust_bundle(
+    verifier_bin: Path,
+    root_pub_path: Path,
+    existing_body: bytes,
+    work_dir: Path,
+    *,
+    now_unix: Optional[int] = None,
+    label: str = "existing trust bundle",
+) -> tuple[int, int]:
+    """Authenticate an existing published trust.cbor and return (root_generation, policy_generation).
+
+    Allows legitimately expired historical bundles so renewal past expiry succeeds,
+    by re-authenticating cryptographically at the bundle's `issued` timestamp after
+    confirming `policy-expired` and verifying `policy_expires <= effective_now`.
+    Refuses malformed, unsigned, wrong-root, or otherwise unverifiable bundles.
+    """
+    if not existing_body or len(existing_body) > MAX_TRUST_BUNDLE_BYTES:
+        raise Refusal(RELEASE_COHERENCE, f"{label} size out of bounds ({len(existing_body)} bytes)")
+    effective_now = int(time.time()) if now_unix is None else now_unix
+    cur_bundle = work_dir / f"existing-trust-{sha256_hex(existing_body)[:12]}.cbor"
+    if cur_bundle.exists():
+        cur_bundle.unlink()
+    _write_private_file(cur_bundle, existing_body)
+    cmd = ["verify", "--root-pub", str(root_pub_path), "--bundle", str(cur_bundle), "--now", str(effective_now)]
+    proc = _run_verifier(verifier_bin, cmd, label=f"verify {label}")
+    was_expired = False
+    if proc.returncode != 0:
+        code, detail = _parse_refusal_stderr(proc.stderr)
+        if code != "policy-expired":
+            raise Refusal(
+                RELEASE_COHERENCE,
+                f"{label} could not be authenticated ({code or 'verify-error'}): {detail}",
+            )
+        hint = _extract_untrusted_policy_issued_hint(existing_body)
+        if hint is None or hint > effective_now:
+            raise Refusal(
+                RELEASE_COHERENCE,
+                f"{label} expired and historical issued timestamp could not be determined",
+            )
+        hist_cmd = ["verify", "--root-pub", str(root_pub_path), "--bundle", str(cur_bundle), "--now", str(hint)]
+        proc = _run_verifier(verifier_bin, hist_cmd, label=f"verify expired {label}")
+        if proc.returncode != 0:
+            hcode, hdetail = _parse_refusal_stderr(proc.stderr)
+            raise Refusal(
+                RELEASE_COHERENCE,
+                f"{label} failed historical authentication ({hcode or 'verify-error'}): {hdetail}",
+            )
+        was_expired = True
+
+    try:
+        cur_report = parse_json_strict(proc.stdout)
+    except Refusal as err:
+        raise Refusal(RELEASE_COHERENCE, f"{label} verifier emitted invalid JSON: {err}") from err
+    if not isinstance(cur_report, dict) or cur_report.get("result") != "accepted":
+        raise Refusal(RELEASE_COHERENCE, f"{label} verifier report invalid")
+    cur_root_gen = cur_report.get("root_generation")
+    cur_pol_gen = cur_report.get("policy_generation")
+    cur_pol_exp = cur_report.get("policy_expires")
+    if type(cur_root_gen) is not int or cur_root_gen < 1 or type(cur_pol_gen) is not int or cur_pol_gen < 1:
+        raise Refusal(RELEASE_COHERENCE, f"{label} verifier report missing valid root/policy generation")
+    if was_expired and (type(cur_pol_exp) is not int or cur_pol_exp > effective_now):
+        raise Refusal(RELEASE_COHERENCE, f"{label} historical expiry check inconsistent with current time")
+    return cur_root_gen, cur_pol_gen
+
+
+def enforce_trust_bundle_advance(
+    verifier_bin: Path,
+    root_pub_path: Path,
+    existing_body: bytes,
+    candidate_root_generation: int,
+    candidate_policy_generation: int,
+    work_dir: Path,
+    *,
+    now_unix: Optional[int] = None,
+    label: str = "existing trust bundle",
+) -> None:
+    """Verify existing published trust.cbor and enforce non-decreasing root and strictly advancing policy generation."""
+    cur_root_gen, cur_pol_gen = authenticate_existing_trust_bundle(
+        verifier_bin,
+        root_pub_path,
+        existing_body,
+        work_dir,
+        now_unix=now_unix,
+        label=label,
+    )
+    if candidate_root_generation < cur_root_gen:
+        raise Refusal(
+            ROLLBACK_REFUSED,
+            f"candidate root_generation {candidate_root_generation} is lower than current {cur_root_gen}",
+        )
+    if candidate_policy_generation < cur_pol_gen:
+        raise Refusal(
+            ROLLBACK_REFUSED,
+            f"candidate policy_generation {candidate_policy_generation} is lower than current {cur_pol_gen}",
+        )
+    if candidate_policy_generation == cur_pol_gen:
+        raise Refusal(
+            RELEASE_COHERENCE,
+            f"conflicting trust bundle bytes at policy_generation {candidate_policy_generation}",
+        )
+
+
 def promote_trust_bundle_pointer(
     dest: Destination,
     verifier_bin: Path,
@@ -1028,36 +1438,23 @@ def promote_trust_bundle_pointer(
     candidate_policy_generation: int,
     work_dir: Path,
     *,
+    candidate_root_generation: int = 1,
     expected_prev_trust_sha256: Optional[str] = None,
     expect_absent: bool = False,
     now_unix: Optional[int] = None,
 ) -> bool:
-    """CAS-promote solstone/update-auth/v1/trust.cbor when changed, enforcing monotone policy_generation."""
+    """CAS-promote solstone/update-auth/v1/trust.cbor when changed, enforcing authenticated generation advance."""
     def check_trust_order(existing_body: bytes) -> None:
-        cur_bundle = work_dir / "existing-trust.cbor"
-        _write_private_file(cur_bundle, existing_body)
-        cmd = ["verify", "--root-pub", str(root_pub_path), "--bundle", str(cur_bundle)]
-        if now_unix is not None:
-            cmd.extend(["--now", str(now_unix)])
-        proc = _run_verifier(verifier_bin, cmd, label="verify existing trust bundle")
-        if proc.returncode != 0:
-            return
-        try:
-            cur_report = parse_json_strict(proc.stdout)
-        except Refusal:
-            return
-        cur_gen = cur_report.get("policy_generation") if isinstance(cur_report, dict) else None
-        if type(cur_gen) is int:
-            if candidate_policy_generation < cur_gen:
-                raise Refusal(
-                    ROLLBACK_REFUSED,
-                    f"candidate policy_generation {candidate_policy_generation} is lower than current {cur_gen}",
-                )
-            if candidate_policy_generation == cur_gen:
-                raise Refusal(
-                    RELEASE_COHERENCE,
-                    f"conflicting trust bundle bytes at policy_generation {candidate_policy_generation}",
-                )
+        enforce_trust_bundle_advance(
+            verifier_bin,
+            root_pub_path,
+            existing_body,
+            candidate_root_generation,
+            candidate_policy_generation,
+            work_dir,
+            now_unix=now_unix,
+            label="existing trust bundle",
+        )
 
     return _cas_promote_pointer(
         dest,
@@ -1215,13 +1612,14 @@ class CapturedPQInputs:
 @dataclass(frozen=True)
 class VerifiedPQRelease:
     inputs: CapturedPQInputs
+    root_generation: int
     policy_generation: int
     offer_sequence: int
     offer_coordinate: str
     advisory_sequence: Optional[int]
     advisory_sha256: Optional[str]
     immutable_claims: dict[str, tuple[bytes, str, str]]
-    journal_native_readback: dict[str, bytes]
+    journal_native_readback: dict[str, tuple[Path, str, int]]
 
 
 def capture_pq_inputs(
@@ -1403,10 +1801,17 @@ def verify_captured_pq_release(
         staged_dir=staged_dir,
         now_unix=captured.now_unix,
     )
+    root_gen = report.get("root_generation")
     policy_gen = report.get("policy_generation")
     offer_info = report.get("offer")
-    if type(policy_gen) is not int or not isinstance(offer_info, dict):
-        raise Refusal(RELEASE_COHERENCE, "PQ verify report missing policy_generation or offer summary")
+    if (
+        type(root_gen) is not int
+        or root_gen < 1
+        or type(policy_gen) is not int
+        or policy_gen < 1
+        or not isinstance(offer_info, dict)
+    ):
+        raise Refusal(RELEASE_COHERENCE, "PQ verify report missing root_generation, policy_generation, or offer summary")
     if report.get("bytes") != "all targets match":
         raise Refusal(RELEASE_COHERENCE, "PQ verify did not confirm staged target bytes")
     if offer_info.get("coordinate") != coord:
@@ -1466,6 +1871,7 @@ def verify_captured_pq_release(
 
     return VerifiedPQRelease(
         inputs=captured,
+        root_generation=root_gen,
         policy_generation=policy_gen,
         offer_sequence=offer_seq,
         offer_coordinate=coord,
@@ -1480,8 +1886,8 @@ def verify_pq_published_state(dest: Destination, verified: VerifiedPQRelease, la
     """Authoritatively verify all PQ/advisory immutables, journal natives, and pointers on destination."""
     for key, (body, ct, cc) in sorted(verified.immutable_claims.items()):
         verify_object_exact(dest, key, body, ct, cc)
-    for key, body in sorted(verified.journal_native_readback.items()):
-        verify_existing_immutable_bytes(dest, key, body)
+    for key, (_path, fsha, flen) in sorted(verified.journal_native_readback.items()):
+        verify_existing_immutable_digest(dest, key, fsha, flen)
     cap = verified.inputs
     if cap.advisory_bytes is not None and cap.advisory_sig_bytes is not None:
         verify_object_exact(dest, ADVISORY_DOC_KEY, cap.advisory_bytes, CT_JSON, POINTER_CACHE_CONTROL)
@@ -1496,11 +1902,11 @@ def verify_pq_published_state(dest: Destination, verified: VerifiedPQRelease, la
     )
 
 
-def _capture_staged_directory(src_dir: Path, dst_dir: Path) -> dict[str, bytes]:
-    """Capture regular files under src_dir keyed by origin-relative POSIX path, rejecting symlinks."""
+def _capture_staged_directory(src_dir: Path, dst_dir: Path) -> dict[str, tuple[Path, str, int]]:
+    """Stream-capture regular files under src_dir keyed by origin-relative POSIX path, rejecting symlinks."""
     if src_dir.is_symlink() or not src_dir.is_dir():
         raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"staged_dir must be a real directory: {src_dir}")
-    captured: dict[str, bytes] = {}
+    captured: dict[str, tuple[Path, str, int]] = {}
     for root, dirs, files in os.walk(src_dir, followlinks=False):
         root_path = Path(root)
         dirs.sort()
@@ -1514,14 +1920,15 @@ def _capture_staged_directory(src_dir: Path, dst_dir: Path) -> dict[str, bytes]:
             classify_destination_key(rel)
             if rel.startswith("security/advisories/"):
                 continue
-            data = capture_regular_file(
+            dst_path = dst_dir / rel
+            fsha, flen = capture_regular_file_stream(
                 fpath,
-                dst_dir / rel,
+                dst_path,
                 MAX_STAGED_TARGET_BYTES,
                 f"staged target {rel}",
                 allow_hardlinks=True,
             )
-            captured[rel] = data
+            captured[rel] = (dst_path, fsha, flen)
     if not captured:
         raise Refusal(RELEASE_COHERENCE, "staged_dir contains no release targets")
     return captured
@@ -1640,10 +2047,17 @@ def publish_pq_renewal(
             staged_dir=verify_root,
             now_unix=captured.now_unix,
         )
+        root_gen = report.get("root_generation")
         policy_gen = report.get("policy_generation")
         offer_info = report.get("offer")
-        if type(policy_gen) is not int or not isinstance(offer_info, dict):
-            raise Refusal(RELEASE_COHERENCE, "PQ verify report missing policy_generation or offer summary")
+        if (
+            type(root_gen) is not int
+            or root_gen < 1
+            or type(policy_gen) is not int
+            or policy_gen < 1
+            or not isinstance(offer_info, dict)
+        ):
+            raise Refusal(RELEASE_COHERENCE, "PQ verify report missing root_generation, policy_generation, or offer summary")
         if report.get("bytes") != "all targets match":
             raise Refusal(RELEASE_COHERENCE, "PQ verify did not confirm staged target bytes")
         if offer_info.get("targets") != len(target_files):
@@ -1712,34 +2126,33 @@ def publish_pq_renewal(
             elif not cur_adv.is_ok() and not cur_adv.is_absent():
                 raise Refusal(PUBLISH_INDETERMINATE, f"failed reading {ADVISORY_DOC_KEY}: {cur_adv.status}")
 
-        # Preflight trust bundle change: if trust.cbor will change, require policy bytes for immutable claim.
+        # Preflight trust bundle change: authenticate existing bundle (including expired
+        # historical bundles) and refuse malformed/unverifiable history before any PUT.
         cur_trust = dest.get(TRUST_KEY)
         trust_changing = not (cur_trust.is_ok() and cur_trust.body == captured.trust_bytes)
         if trust_changing and cur_trust.is_ok() and cur_trust.body is not None:
-            # Verify ordering before claiming any immutable objects.
-            existing_bundle = work_dir / "preflight-trust.cbor"
-            _write_private_file(existing_bundle, cur_trust.body)
-            cmd = ["verify", "--root-pub", str(captured.root_pub_path), "--bundle", str(existing_bundle)]
-            if captured.now_unix is not None:
-                cmd.extend(["--now", str(captured.now_unix)])
-            proc = _run_verifier(captured.verifier_bin, cmd, label="preflight trust bundle")
-            if proc.returncode == 0:
-                try:
-                    cur_report = parse_json_strict(proc.stdout)
-                except Refusal:
-                    cur_report = None
-                cur_gen = cur_report.get("policy_generation") if isinstance(cur_report, dict) else None
-                if type(cur_gen) is int:
-                    if policy_gen < cur_gen:
-                        raise Refusal(
-                            ROLLBACK_REFUSED,
-                            f"candidate policy_generation {policy_gen} is lower than current {cur_gen}",
-                        )
-                    if policy_gen == cur_gen:
-                        raise Refusal(
-                            RELEASE_COHERENCE,
-                            f"conflicting trust bundle bytes at policy_generation {policy_gen}",
-                        )
+            if captured.expect_trust_absent:
+                raise Refusal(RELEASE_COHERENCE, "trust bundle expected absent, but different bytes exist")
+            if (
+                captured.expected_prev_trust_sha256 is not None
+                and sha256_hex(cur_trust.body) != captured.expected_prev_trust_sha256
+            ):
+                raise Refusal(RELEASE_COHERENCE, "trust bundle digest mismatch against expected previous")
+            enforce_trust_bundle_advance(
+                captured.verifier_bin,
+                captured.root_pub_path,
+                cur_trust.body,
+                root_gen,
+                policy_gen,
+                work_dir,
+                now_unix=captured.now_unix,
+                label="preflight trust bundle",
+            )
+        elif trust_changing and cur_trust.is_absent():
+            if captured.expected_prev_trust_sha256 is not None:
+                raise Refusal(RELEASE_COHERENCE, "trust bundle expected previous digest, but object is absent")
+        elif not cur_trust.is_ok() and not cur_trust.is_absent():
+            raise Refusal(PUBLISH_INDETERMINATE, f"failed reading {TRUST_KEY}: {cur_trust.status}")
         if trust_changing and captured.policy_path is None:
             raise Refusal(
                 SCHEMA_INVALID,
@@ -1778,9 +2191,9 @@ def publish_pq_renewal(
         else:
             raise Refusal(PUBLISH_INDETERMINATE, f"failed reading {ptr_key}: {cur_offer.status}")
 
-        # Verify all immutable release targets match on destination before writing anything.
-        for rel_path, expected_bytes in sorted(target_files.items()):
-            verify_existing_immutable_bytes(dest, rel_path, expected_bytes)
+        # Verify all immutable release targets match on destination before writing anything (streamed).
+        for rel_path, (_path, fsha, flen) in sorted(target_files.items()):
+            verify_existing_immutable_digest(dest, rel_path, fsha, flen)
 
         # Claim immutable advisory, policy/transitions (when supplied), and immutable offer.
         immutable_claims: dict[str, tuple[bytes, str, str]] = {}
@@ -1838,6 +2251,7 @@ def publish_pq_renewal(
             captured.trust_bytes,
             policy_gen,
             work_dir,
+            candidate_root_generation=root_gen,
             expected_prev_trust_sha256=captured.expected_prev_trust_sha256,
             expect_absent=captured.expect_trust_absent,
             now_unix=captured.now_unix,

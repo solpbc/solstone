@@ -143,6 +143,9 @@ class TestDesktopAarch64Recut(unittest.TestCase):
         for name in ("compat", "contracts", "pins", "helpers", "handlers", "i18n", "tools"):
             shutil.copytree(source_root / name, self.repo / name, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copyfile(source_root / "install.sh.in", self.repo / "install.sh.in")
+        # Legacy recut suite exercises pre-bridge catalogue claims without ML-DSA-65 inputs
+        # (rev >= 24 bridge enforcement on the release lane is tested in test_pq_publish.py).
+        (self.repo / "compat" / "installer_revision").write_text("23\n", encoding="utf-8")
         for argv in (["git", "init", "-q"], ["git", "add", "."],
                      ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"]):
             subprocess.run(argv, cwd=self.repo, check=True, capture_output=True)

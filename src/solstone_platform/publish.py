@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import hashlib
 from pathlib import Path
 import re
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 from solstone_platform.capture import capture_release_sources
 from solstone_platform.canonical import parse_json_strict
@@ -25,14 +25,15 @@ from solstone_platform.pq_auth import (
     PQ_PRODUCT_LINUX_TREE,
     TRUST_KEY,
     capture_pq_inputs,
+    enforce_trust_bundle_advance,
     offer_pointer_key,
     promote_advisory_pointers,
     promote_offer_pointer,
     promote_trust_bundle_pointer,
     run_promote_check,
-    run_verify,
+    stream_sha256_and_length,
     verify_captured_pq_release,
-    verify_existing_immutable_bytes,
+    verify_existing_immutable_digest,
     verify_pq_published_state,
 )
 from solstone_platform.refusals import (
@@ -119,65 +120,142 @@ def validate_produced_catalogue(
             )
 
 
+def _source_digest_and_len(source: Union[bytes, Path]) -> tuple[str, int]:
+    if isinstance(source, Path):
+        return stream_sha256_and_length(source)
+    return hashlib.sha256(source).hexdigest(), len(source)
+
+
+def _existing_matches_source(
+    dest: Destination,
+    key: str,
+    source: Union[bytes, Path],
+    expected_sha: str,
+    expected_len: int,
+    content_type: str,
+    cache_control: str,
+    *,
+    strict_metadata: bool,
+    err_prefix: str,
+) -> Optional[ResultStatus]:
+    """Compare remote object against `source`, streaming when the destination supports it.
+
+    Returns `ResultStatus.OK` when matched, `ResultStatus.ABSENT` when absent,
+    or another non-OK status when unreadable; raises Refusal on byte/metadata conflict.
+    """
+    stream_fn = getattr(dest, "get_immutable_digest", None)
+    if callable(stream_fn):
+        status, actual_sha, actual_len, _etag, actual_ct, actual_cc = stream_fn(key)
+        if status == ResultStatus.OK:
+            if actual_sha is None or actual_len is None:
+                raise Refusal(PUBLISH_INDETERMINATE, f"{err_prefix} has no readable body on {key}")
+            if actual_len != expected_len or actual_sha != expected_sha:
+                raise Refusal(
+                    SAME_VERSION_DIFFERENT_BYTES,
+                    f"destination already contains different bytes for immutable key {key}"
+                    if not strict_metadata
+                    else f"re-read bytes mismatch on {key}",
+                )
+        else:
+            return status
+    else:
+        existing = dest.get(key)
+        if existing.is_ok():
+            if existing.body is None:
+                raise Refusal(PUBLISH_INDETERMINATE, f"{err_prefix} has no readable body on {key}")
+            if isinstance(source, bytes):
+                same = existing.body == source
+            else:
+                same = len(existing.body) == expected_len and hashlib.sha256(existing.body).hexdigest() == expected_sha
+            if not same:
+                raise Refusal(
+                    SAME_VERSION_DIFFERENT_BYTES,
+                    f"destination already contains different bytes for immutable key {key}"
+                    if not strict_metadata
+                    else f"re-read bytes mismatch on {key}",
+                )
+            actual_ct = existing.content_type
+            actual_cc = existing.cache_control
+        else:
+            return existing.status
+
+    if strict_metadata:
+        if actual_ct != content_type:
+            raise Refusal(RELEASE_COHERENCE, f"re-read content-type mismatch on {key}: {actual_ct} vs {content_type}")
+        if actual_cc != cache_control:
+            raise Refusal(RELEASE_COHERENCE, f"re-read cache-control mismatch on {key}: {actual_cc} vs {cache_control}")
+    else:
+        if (actual_ct and actual_ct != content_type) or (actual_cc and actual_cc != cache_control):
+            raise Refusal(
+                RELEASE_COHERENCE,
+                f"metadata mismatch on existing object {key}: "
+                f"content-type ({actual_ct} vs {content_type}), "
+                f"cache-control ({actual_cc} vs {cache_control})",
+            )
+    return ResultStatus.OK
+
+
 def _claim_immutable_object(
     dest: Destination,
     key: str,
-    body: bytes,
+    body: Union[bytes, Path],
     content_type: str,
     cache_control: str,
 ) -> None:
-    """Reuse an exact immutable object or claim its absent key conditionally."""
+    """Reuse an exact immutable object or claim its absent key conditionally (streaming file sources)."""
     get_witness().record("dest_key_select", key)
-    existing = dest.get(key)
-    if existing.is_ok():
-        if existing.body is None:
-            raise Refusal(PUBLISH_INDETERMINATE, f"existing object has no readable body on {key}")
-        if existing.body != body:
-            raise Refusal(
-                SAME_VERSION_DIFFERENT_BYTES,
-                f"destination already contains different bytes for immutable key {key}",
-            )
-        if (existing.content_type and existing.content_type != content_type) or (
-            existing.cache_control and existing.cache_control != cache_control
-        ):
-            raise Refusal(
-                RELEASE_COHERENCE,
-                f"metadata mismatch on existing object {key}: "
-                f"content-type ({existing.content_type} vs {content_type}), "
-                f"cache-control ({existing.cache_control} vs {cache_control})",
-            )
-        return
-    if not existing.is_absent():
-        raise Refusal(PUBLISH_INDETERMINATE, f"preflight read failed on immutable object {key}: {existing.status}")
-
-    put_res = dest.put_if_absent(
-        key=key,
-        body=body,
-        content_type=content_type,
-        cache_control=cache_control,
+    expected_sha, expected_len = _source_digest_and_len(body)
+    st = _existing_matches_source(
+        dest,
+        key,
+        body,
+        expected_sha,
+        expected_len,
+        content_type,
+        cache_control,
+        strict_metadata=False,
+        err_prefix="existing object",
     )
+    if st == ResultStatus.OK:
+        return
+    if st != ResultStatus.ABSENT:
+        raise Refusal(PUBLISH_INDETERMINATE, f"preflight read failed on immutable object {key}: {st}")
+
+    put_file_fn = getattr(dest, "put_if_absent_file", None)
+    if isinstance(body, Path) and callable(put_file_fn):
+        put_res = put_file_fn(
+            key=key,
+            path=body,
+            sha256_digest=expected_sha,
+            size_bytes=expected_len,
+            content_type=content_type,
+            cache_control=cache_control,
+        )
+    else:
+        raw = body.read_bytes() if isinstance(body, Path) else body
+        put_res = dest.put_if_absent(
+            key=key,
+            body=raw,
+            content_type=content_type,
+            cache_control=cache_control,
+        )
     if put_res.status == ResultStatus.OK:
         return
     if put_res.is_precondition_failed():
-        # Re-read authoritatively
-        get_res = dest.get(key)
-        if not get_res.is_ok() or get_res.body is None:
-            raise Refusal(PUBLISH_INDETERMINATE, f"re-read failed after 412 on {key}")
-        if get_res.body != body:
-            raise Refusal(
-                SAME_VERSION_DIFFERENT_BYTES,
-                f"destination already contains different bytes for immutable key {key}",
-            )
-        if (get_res.content_type and get_res.content_type != content_type) or (
-            get_res.cache_control and get_res.cache_control != cache_control
-        ):
-            raise Refusal(
-                RELEASE_COHERENCE,
-                f"metadata mismatch on existing object {key}: "
-                f"content-type ({get_res.content_type} vs {content_type}), "
-                f"cache-control ({get_res.cache_control} vs {cache_control})",
-            )
-        return
+        re_st = _existing_matches_source(
+            dest,
+            key,
+            body,
+            expected_sha,
+            expected_len,
+            content_type,
+            cache_control,
+            strict_metadata=False,
+            err_prefix="re-read object",
+        )
+        if re_st == ResultStatus.OK:
+            return
+        raise Refusal(PUBLISH_INDETERMINATE, f"re-read failed after 412 on {key}")
 
     raise Refusal(PUBLISH_INDETERMINATE, f"failed to claim immutable object {key}: {put_res.status}")
 
@@ -185,27 +263,32 @@ def _claim_immutable_object(
 def _verify_immutable_object(
     dest: Destination,
     key: str,
-    expected_body: bytes,
+    expected_body: Union[bytes, Path],
     expected_content_type: str,
     expected_cache_control: str,
 ) -> None:
-    """Authoritative re-read and byte/metadata assertion."""
+    """Authoritative re-read and byte/metadata assertion (streaming when supported)."""
     get_witness().record("dest_key_verify", key)
-    get_res = dest.get(key)
-    if not get_res.is_ok() or get_res.body is None:
+    expected_sha, expected_len = _source_digest_and_len(expected_body)
+    st = _existing_matches_source(
+        dest,
+        key,
+        expected_body,
+        expected_sha,
+        expected_len,
+        expected_content_type,
+        expected_cache_control,
+        strict_metadata=True,
+        err_prefix="re-read object",
+    )
+    if st != ResultStatus.OK:
         raise Refusal(PUBLISH_INDETERMINATE, f"authoritative re-read failed for {key}")
-    if get_res.body != expected_body:
-        raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"re-read bytes mismatch on {key}")
-    if get_res.content_type != expected_content_type:
-        raise Refusal(RELEASE_COHERENCE, f"re-read content-type mismatch on {key}: {get_res.content_type} vs {expected_content_type}")
-    if get_res.cache_control != expected_cache_control:
-        raise Refusal(RELEASE_COHERENCE, f"re-read cache-control mismatch on {key}: {get_res.cache_control} vs {expected_cache_control}")
 
 
 def _add_claim(
-    claims: dict[str, tuple[bytes, str, str]],
+    claims: dict[str, tuple[Union[bytes, Path], str, str]],
     key: str,
-    claim: tuple[bytes, str, str],
+    claim: tuple[Union[bytes, Path], str, str],
 ) -> None:
     if key in claims:
         raise Refusal(RELEASE_COHERENCE, f"duplicate destination claim for {key}")
@@ -237,8 +320,8 @@ def _snapshot_prepared_inventory(snapshot) -> list[dict[str, object]]:
         files.append((installer_file, f"installer/{installer_file.name}"))
     result: list[dict[str, object]] = []
     for path, rel in sorted(files, key=lambda item: item[1]):
-        data = path.read_bytes()
-        result.append({"path": rel, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
+        fsha, flen = stream_sha256_and_length(path)
+        result.append({"path": rel, "sha256": fsha, "bytes": flen})
     return result
 
 
@@ -418,30 +501,16 @@ def _preflight_pq_pointers(dest: Destination, verified_pq, lane: str, work_dir: 
             raise Refusal(RELEASE_COHERENCE, "trust bundle expected absent, but different bytes exist")
         if cap.expected_prev_trust_sha256 is not None and hashlib.sha256(cur_trust.body).hexdigest() != cap.expected_prev_trust_sha256:
             raise Refusal(RELEASE_COHERENCE, "trust bundle digest mismatch against expected previous")
-        cur_trust_file = work_dir / "preflight-cur-trust.cbor"
-        cur_trust_file.write_bytes(cur_trust.body)
-        try:
-            cur_rep = run_verify(
-                cap.verifier_bin,
-                cap.root_pub_path,
-                cur_trust_file,
-                now_unix=cap.now_unix,
-            )
-            cur_gen = cur_rep.get("policy_generation")
-            if type(cur_gen) is int:
-                if verified_pq.policy_generation < cur_gen:
-                    raise Refusal(
-                        ROLLBACK_REFUSED,
-                        f"candidate policy_generation {verified_pq.policy_generation} is lower than current {cur_gen}",
-                    )
-                if verified_pq.policy_generation == cur_gen:
-                    raise Refusal(
-                        RELEASE_COHERENCE,
-                        f"conflicting trust bundle bytes at policy_generation {verified_pq.policy_generation}",
-                    )
-        except Refusal as err:
-            if err.name in (ROLLBACK_REFUSED, RELEASE_COHERENCE):
-                raise
+        enforce_trust_bundle_advance(
+            cap.verifier_bin,
+            cap.root_pub_path,
+            cur_trust.body,
+            verified_pq.root_generation,
+            verified_pq.policy_generation,
+            work_dir,
+            now_unix=cap.now_unix,
+            label="preflight trust bundle",
+        )
     elif trust_changing and cur_trust.is_absent():
         if cap.expected_prev_trust_sha256 is not None:
             raise Refusal(RELEASE_COHERENCE, "trust bundle expected previous digest, but object is absent")
@@ -784,14 +853,13 @@ def publish_release(*args, **kwargs) -> PublishReport:
                 fpath = arch_dir / fname
                 if fpath.is_file():
                     k = f"solstone/{lane}/{version}/{fname}"
-                    b = fpath.read_bytes()
                     if fname.endswith(".json"):
                         ct = "application/json"
                     elif fname.endswith(".minisig") or fname.endswith(".tar.gz") or fname.endswith(".deb") or fname.endswith(".rpm"):
                         ct = "application/octet-stream"
                     else:
                         ct = "text/plain; charset=utf-8"
-                    _add_claim(claims_to_make, k, (b, ct, "public, max-age=31536000, immutable"))
+                    _add_claim(claims_to_make, k, (fpath, ct, "public, max-age=31536000, immutable"))
 
         # Desktop objects
         d_ver = ingested_d.version
@@ -806,14 +874,13 @@ def publish_release(*args, **kwargs) -> PublishReport:
             fpath = snapshot.desktop_dir / fname
             if fpath.is_file():
                 k = f"solstone/{lane}/{version}/{fname}"
-                b = fpath.read_bytes()
                 if fname.endswith(".json"):
                     ct = "application/json"
                 elif fname.endswith(".minisig") or fname.endswith(".tar.gz") or fname.endswith(".deb") or fname.endswith(".rpm"):
                     ct = "application/octet-stream"
                 else:
                     ct = "text/plain; charset=utf-8"
-                _add_claim(claims_to_make, k, (b, ct, "public, max-age=31536000, immutable"))
+                _add_claim(claims_to_make, k, (fpath, ct, "public, max-age=31536000, immutable"))
 
         # Tmux objects
         if manifest_has_tmux:
@@ -833,14 +900,13 @@ def publish_release(*args, **kwargs) -> PublishReport:
                 fpath = snapshot.tmux_dir / fname
                 if fpath.is_file():
                     k = f"solstone/{lane}/{version}/{fname}"
-                    b = fpath.read_bytes()
                     if fname.endswith(".json"):
                         ct = "application/json"
                     elif fname.endswith(".minisig") or fname.endswith(".tar.gz") or fname.endswith(".deb") or fname.endswith(".rpm"):
                         ct = "application/octet-stream"
                     else:
                         ct = "text/plain; charset=utf-8"
-                    _add_claim(claims_to_make, k, (b, ct, "public, max-age=31536000, immutable"))
+                    _add_claim(claims_to_make, k, (fpath, ct, "public, max-age=31536000, immutable"))
 
         # 2. Journal bootstrap object
         if snapshot.bootstrap_file and snapshot.bootstrap_file.is_file():
@@ -899,6 +965,22 @@ def publish_release(*args, **kwargs) -> PublishReport:
                 platform_pin=platform_pin,
                 work_dir=pq_work_dir,
             )
+        elif lane == "release":
+            # Once the Linux ML-DSA-65 bridge is active (manifest carries rev >= 24
+            # installer or rev >= 5 bootstrap), refuse immediately before any destination access.
+            inst_rev = installer_block.get("revision") if isinstance(installer_block, dict) else None
+            j_min_boot = (
+                manifest_obj.get("components", {})
+                .get("journal", {})
+                .get("provenance", {})
+                .get("bootstrap", {})
+                .get("minimum_revision")
+            )
+            if (type(inst_rev) is int and inst_rev >= 24) or (type(j_min_boot) is int and j_min_boot >= 5):
+                raise Refusal(
+                    SCHEMA_INVALID,
+                    "ML-DSA-65 authorization inputs are required for bridge release-lane publication",
+                )
 
         # Fence the release against the exact pointer observed during preparation.
         current_latest = dest.get(latest_key)
@@ -949,6 +1031,31 @@ def publish_release(*args, **kwargs) -> PublishReport:
 
         if verified_pq is not None:
             _preflight_pq_pointers(dest, verified_pq, lane, pq_work_dir)
+        elif lane == "release":
+            # After bridge activation on the destination (live offer.cose or trust.cbor),
+            # omitting all PQ arguments must refuse before any immutable claim or latest write.
+            cur_offer_probe = dest.get(offer_pointer_key(PQ_PRODUCT_LINUX_TREE, "release"))
+            if cur_offer_probe.is_ok():
+                raise Refusal(
+                    SCHEMA_INVALID,
+                    "ML-DSA-65 authorization inputs are required: release lane offer.cose is already active",
+                )
+            if not cur_offer_probe.is_absent():
+                raise Refusal(
+                    PUBLISH_INDETERMINATE,
+                    f"failed checking active release offer.cose before legacy publish: {cur_offer_probe.status}",
+                )
+            cur_trust_probe = dest.get(TRUST_KEY)
+            if cur_trust_probe.is_ok():
+                raise Refusal(
+                    SCHEMA_INVALID,
+                    "ML-DSA-65 authorization inputs are required: update-auth trust.cbor is already active",
+                )
+            if not cur_trust_probe.is_absent():
+                raise Refusal(
+                    PUBLISH_INDETERMINATE,
+                    f"failed checking active trust.cbor before legacy publish: {cur_trust_probe.status}",
+                )
 
         # Execute Phase 1: Claim natives
         for k, (b, ct, cc) in sorted(claims_to_make.items()):
@@ -975,8 +1082,8 @@ def publish_release(*args, **kwargs) -> PublishReport:
         if verified_pq is not None:
             for k, (b, ct, cc) in sorted(verified_pq.immutable_claims.items()):
                 _verify_immutable_object(dest, k, b, ct, cc)
-            for k, b in sorted(verified_pq.journal_native_readback.items()):
-                verify_existing_immutable_bytes(dest, k, b)
+            for k, (_p, fsha, flen) in sorted(verified_pq.journal_native_readback.items()):
+                verify_existing_immutable_digest(dest, k, fsha, flen)
 
         # Execute Phase 4b: CAS-promote advisory, trust bundle, and offer strictly before latest
         pq_offer_promoted = False
@@ -1003,6 +1110,7 @@ def publish_release(*args, **kwargs) -> PublishReport:
                 cap.trust_bytes,
                 verified_pq.policy_generation,
                 pq_work_dir,
+                candidate_root_generation=verified_pq.root_generation,
                 expected_prev_trust_sha256=cap.expected_prev_trust_sha256,
                 expect_absent=cap.expect_trust_absent,
                 now_unix=cap.now_unix,

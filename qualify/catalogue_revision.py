@@ -55,6 +55,9 @@ class PublicationQualification(unittest.TestCase):
         for name in ("compat", "contracts", "pins", "helpers", "handlers", "i18n", "tools"):
             shutil.copytree(ROOT / name, self.repo / name, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copyfile(ROOT / "install.sh.in", self.repo / "install.sh.in")
+        # Legacy qualification suite exercises pre-bridge catalogue claims without ML-DSA-65 inputs
+        # (rev >= 24 bridge enforcement on the release lane is tested in test_pq_publish.py).
+        (self.repo / "compat" / "installer_revision").write_text("23\n", encoding="utf-8")
         for argv in (["git", "init", "-q"], ["git", "add", "."],
                      ["git", "-c", "user.name=Qualification", "-c", "user.email=qualification@example.invalid",
                       "commit", "-qm", "Fixture contracts"]):
