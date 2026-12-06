@@ -1679,6 +1679,158 @@ class TestPQPublishAndRenewal(unittest.TestCase):
         )
         self.assertTrue(staging_rep.latest_promoted)
 
+        # F18: Derive min_bootstrap_revision from validated native .release across both arches.
+        # A mixed cut (rev-23 platform installer + bridge journal min_bootstrap_revision=5) MUST
+        # refuse omitting PQ inputs on release lane with zero destination writes, while an ordinary
+        # rev-23 installer + pre-bridge journal (min_bootstrap_revision=4) succeeds without PQ!
+        from tools.fixture_builder import build_tiny_natives  # noqa: E402
+
+        for label, boot_rev, min_boot_rev, expect_ok in (
+            ("rev23_boot4_prebridge", 4, 4, True),
+            ("rev23_boot5_mixed_bridge", 5, 5, False),
+        ):
+            ndir = work / f"nat-{label}"
+            b_script = (
+                f"#!/bin/sh\nBOOTSTRAP_REVISION={boot_rev}\nBOOTSTRAP_CONTRACT_VERSION=2\n"
+                "BOOTSTRAP_PLATFORM_TAKEOVER=1\nexit 0\n"
+            ).encode("utf-8")
+            b_pins, b_dirs = build_tiny_natives(
+                ndir,
+                bootstrap_script=b_script,
+                min_bootstrap_revision=min_boot_rev,
+                desktop_version="2.0.50",
+                desktop_arches=("x86_64", "aarch64"),
+            )
+            inst_d = work / f"inst-{label}"
+            inst_d.mkdir(parents=True, exist_ok=True)
+            inst_f = inst_d / "install.sh"
+            inst_f.write_bytes(b"#!/bin/sh\nINSTALLER_REVISION=23\n")
+            mb = generate_platform_manifest(
+                version=None,
+                catalogue_revision=1,
+                lane="release",
+                created_unix=1700000012,
+                minimum_installer_revision=20,
+                source_commit="3075c36b12fad469d4c9c0ab4555908fe8ecca1b",
+                platform_key_id=self.platform_pin.key_id,
+                repo_root=REPO_ROOT,
+                journal_dir=b_dirs["journal"],
+                desktop_dir=b_dirs["desktop"],
+                journal_origin="https://updates.solstone.app",
+                pins=b_pins,
+                installer={"filename": "install.sh", "revision": 23, "sha256": sha256_hex(inst_f.read_bytes())},
+            )
+            # Confirm schema strictly omits provenance.bootstrap.minimum_revision
+            self.assertNotIn("minimum_revision", json.loads(mb)["components"]["journal"]["provenance"]["bootstrap"])
+            mp = work / f"m-{label}.json"
+            ms = work / f"m-{label}.json.minisig"
+            mp.write_bytes(mb)
+            ms.write_bytes(sign_manifest(mb, self.sec_path, self.platform_pin, lambda: "", repo_root=REPO_ROOT))
+            fresh_dest = FixtureDestination(pinset=b_pins, platform_pin=self.platform_pin)
+            if expect_ok:
+                rep = publish_release(
+                    manifest_path=mp,
+                    signature_path=ms,
+                    journal_dir=b_dirs["journal"],
+                    desktop_dir=b_dirs["desktop"],
+                    dest=fresh_dest,
+                    installer_file=inst_f,
+                    expect_latest_absent=True,
+                )
+                self.assertTrue(rep.latest_promoted)
+            else:
+                with self.assertRaises(Refusal) as mix_ctx:
+                    publish_release(
+                        manifest_path=mp,
+                        signature_path=ms,
+                        journal_dir=b_dirs["journal"],
+                        desktop_dir=b_dirs["desktop"],
+                        dest=fresh_dest,
+                        installer_file=inst_f,
+                        expect_latest_absent=True,
+                    )
+                self.assertEqual(mix_ctx.exception.name, SCHEMA_INVALID)
+                self.assertIn("min_bootstrap_revision=5", str(mix_ctx.exception))
+                self.assertEqual(fresh_dest.ledger, [])
+
+        # Asymmetric arch check: x86_64 has min_bootstrap_revision=4, aarch64 has min_bootstrap_revision=5.
+        from unittest.mock import patch as _patch  # noqa: E402
+        from solstone_platform.sign import ephemeral_keypair as _eph  # noqa: E402
+
+        with _eph("asym-journal") as (aj_sec, aj_pub, aj_pin):
+            asym_dir = work / "nat-asym"
+            b5_script = b"#!/bin/sh\nBOOTSTRAP_REVISION=5\nBOOTSTRAP_CONTRACT_VERSION=2\nBOOTSTRAP_PLATFORM_TAKEOVER=1\nexit 0\n"
+            with _patch("tools.fixture_builder.ephemeral_keypair") as m_eph:
+                from contextlib import contextmanager as _cm  # noqa: E402
+
+                @_cm
+                def _yield_same(*_a, **_kw):
+                    yield aj_sec, aj_pub, aj_pin
+
+                m_eph.side_effect = _yield_same
+                a_pins, a_dirs = build_tiny_natives(
+                    asym_dir,
+                    bootstrap_script=b5_script,
+                    min_bootstrap_revision=4,
+                    desktop_version="2.0.50",
+                    desktop_arches=("x86_64", "aarch64"),
+                )
+            # Re-sign only linux-aarch64 .release with min_bootstrap_revision=5
+            aa_dir = a_dirs["journal"] / "linux-aarch64"
+            rel_p = next(aa_dir.glob("solstone-journal-*-linux-aarch64.release"))
+            rel_p.write_text(rel_p.read_text().replace("min_bootstrap_revision=4", "min_bootstrap_revision=5"), encoding="utf-8")
+            sha_p = next(aa_dir.glob("solstone-journal-*-linux-aarch64.sha256"))
+            new_sha_lines = []
+            for ln in sha_p.read_text().splitlines():
+                _, fn = ln.split(None, 1)
+                new_sha_lines.append(f"{sha256_hex((aa_dir / fn).read_bytes())}  {fn}\n")
+            sha_p.write_text("".join(new_sha_lines), encoding="utf-8")
+            man_p = next(aa_dir.glob("solstone-journal-*-linux-aarch64.manifest.json"))
+            mobj = json.loads(man_p.read_text())
+            for fn in list(mobj["files"]):
+                mobj["files"][fn] = sha256_hex((aa_dir / fn).read_bytes())
+            man_p.write_bytes(json.dumps(mobj, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+            subprocess.run(
+                ["minisign", "-S", "-W", "-s", str(aj_sec), "-m", str(man_p), "-x", str(man_p) + ".minisig"],
+                check=True, capture_output=True,
+            )
+            inst_ad = work / "inst-asym"
+            inst_ad.mkdir(parents=True, exist_ok=True)
+            inst_a = inst_ad / "install.sh"
+            inst_a.write_bytes(b"#!/bin/sh\nINSTALLER_REVISION=23\n")
+            ma_b = generate_platform_manifest(
+                version=None,
+                catalogue_revision=1,
+                lane="release",
+                created_unix=1700000013,
+                minimum_installer_revision=20,
+                source_commit="3075c36b12fad469d4c9c0ab4555908fe8ecca1b",
+                platform_key_id=self.platform_pin.key_id,
+                repo_root=REPO_ROOT,
+                journal_dir=a_dirs["journal"],
+                desktop_dir=a_dirs["desktop"],
+                journal_origin="https://updates.solstone.app",
+                pins=a_pins,
+                installer={"filename": "install.sh", "revision": 23, "sha256": sha256_hex(inst_a.read_bytes())},
+            )
+            ma_p, ma_s = work / "m-asym.json", work / "m-asym.json.minisig"
+            ma_p.write_bytes(ma_b)
+            ma_s.write_bytes(sign_manifest(ma_b, self.sec_path, self.platform_pin, lambda: "", repo_root=REPO_ROOT))
+            asym_dest = FixtureDestination(pinset=a_pins, platform_pin=self.platform_pin)
+            with self.assertRaises(Refusal) as asym_ctx:
+                publish_release(
+                    manifest_path=ma_p,
+                    signature_path=ma_s,
+                    journal_dir=a_dirs["journal"],
+                    desktop_dir=a_dirs["desktop"],
+                    dest=asym_dest,
+                    installer_file=inst_a,
+                    expect_latest_absent=True,
+                )
+            self.assertEqual(asym_ctx.exception.name, SCHEMA_INVALID)
+            self.assertIn("min_bootstrap_revision=5", str(asym_ctx.exception))
+            self.assertEqual(asym_dest.ledger, [])
+
         # Finding 3: legitimate renewal past policy expiry preserves authenticated generation ordering,
         # while rollback over an expired bundle and corrupt/unverifiable previous trust both refuse before CAS.
         later_now = now + 95 * 86400  # trust1 (90d validity) is now expired!

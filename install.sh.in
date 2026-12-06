@@ -1602,6 +1602,40 @@ pq_find_installed_verifier() {
     return 1
 }
 
+pq_owner_data_dir() {
+    case "${XDG_DATA_HOME:-}" in
+        /) printf '/solstone\n' ;;
+        /*) printf '%s/solstone\n' "${XDG_DATA_HOME%/}" ;;
+        *)
+            case "${HOME:-}" in
+                /) printf '/.local/share/solstone\n' ;;
+                /*) printf '%s/.local/share/solstone\n' "${HOME%/}" ;;
+                *) return 1 ;;
+            esac
+            ;;
+    esac
+}
+
+# Return 0 if binary supports --verify-target (bridge), 1 if it emits the exact
+# pre-bridge unrecognized-flag usage error (exit 64), or 2 for any other outcome
+# (unreadable, crashed, wrong exit code, unexpected output -> fail closed).
+pq_probe_verifier_capability() {
+    ppvc_bin="$1"
+    ppvc_rc=0
+    ppvc_out=$(LC_ALL=C LANG=C SOL_SUPERVISOR_SPAWNED=1 "$ppvc_bin" update --verify-target 2>&1) || ppvc_rc=$?
+    if [ "$ppvc_rc" -eq 2 ]; then
+        case "$ppvc_out" in
+            *"--verify-target --trust"*) return 0 ;;
+        esac
+    fi
+    if [ "$ppvc_rc" -eq 64 ]; then
+        case "$ppvc_out" in
+            *"unrecognized flag: --verify-target"*) return 1 ;;
+        esac
+    fi
+    return 2
+}
+
 init_pq_mode() {
     if [ -n "$OPT_PQ_VERIFIER" ] || [ -n "$OPT_PQ_TRUST" ] || [ -n "$OPT_PQ_OFFER" ] || [ -n "$OPT_PQ_STATE_DIR" ]; then
         if [ -z "$OPT_PQ_VERIFIER" ] || [ -z "$OPT_PQ_TRUST" ] || [ -z "$OPT_PQ_OFFER" ]; then
@@ -1632,20 +1666,25 @@ init_pq_mode() {
     fi
 
     # Early defense-in-depth bridge self-detection before fetching or parsing platform.json.
-    ipm_detected=0
+    # Hard triggers (verified PQ receipts or update-auth/state.json) never degrade.
+    # Soft triggers (installer_revision >= 24 or bootstrap_revision >= 5 alone) can
+    # appear when a pre-deployed script installed a pre-bridge binary; only enforce
+    # PQ on a soft-only signal when the installed binary supports --verify-target.
+    ipm_hard_detected=0
+    ipm_soft_detected=0
     ipm_requires_prod_origin=0
     ipm_recorded_jprefix=""
-    ipm_state_dir=""
 
     ipm_tree_rcpt=$(tree_receipt_path)
     if [ -f "$ipm_tree_rcpt" ] && [ ! -L "$ipm_tree_rcpt" ] && [ -r "$ipm_tree_rcpt" ]; then
-        ipm_tree_hit=0
+        ipm_tree_hard=0
+        ipm_tree_soft=0
         if [ "$(receipt_value "$ipm_tree_rcpt" solstone verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
-            ipm_tree_hit=1
+            ipm_tree_hard=1
         fi
         for ipm_comp in journal cli desktop tmux; do
             if [ "$(receipt_value "$ipm_tree_rcpt" "component:${ipm_comp}" verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
-                ipm_tree_hit=1
+                ipm_tree_hard=1
             fi
         done
         for ipm_comp in journal cli; do
@@ -1653,9 +1692,15 @@ init_pq_mode() {
             if [ -n "$ipm_jp" ]; then
                 ipm_recorded_jprefix="$ipm_jp"
                 if [ -f "${ipm_jp}/install-receipt" ] && [ ! -L "${ipm_jp}/install-receipt" ] && [ -r "${ipm_jp}/install-receipt" ]; then
+                    if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" pq_verification 2>/dev/null || true)" = "verified" ]; then
+                        ipm_tree_hard=1
+                        if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
+                            ipm_requires_prod_origin=1
+                        fi
+                    fi
                     ipm_brev=$(plain_receipt_value "${ipm_jp}/install-receipt" bootstrap_revision 2>/dev/null || true)
                     if pq_int_ge "$ipm_brev" 5; then
-                        ipm_tree_hit=1
+                        ipm_tree_soft=1
                         if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
                             ipm_requires_prod_origin=1
                         fi
@@ -1663,8 +1708,13 @@ init_pq_mode() {
                 fi
             fi
         done
-        if [ "$ipm_tree_hit" -eq 1 ]; then
-            ipm_detected=1
+        if [ "$ipm_tree_hard" -eq 1 ]; then
+            ipm_hard_detected=1
+        fi
+        if [ "$ipm_tree_soft" -eq 1 ]; then
+            ipm_soft_detected=1
+        fi
+        if [ "$ipm_tree_hard" -eq 1 ] || [ "$ipm_tree_soft" -eq 1 ]; then
             if [ "$(receipt_value "$ipm_tree_rcpt" solstone origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
                 ipm_requires_prod_origin=1
             fi
@@ -1673,9 +1723,17 @@ init_pq_mode() {
 
     for ipm_ir in "${OPT_PREFIX}/install-receipt" "${STANDALONE_PREFIX}/install-receipt"; do
         if [ -f "$ipm_ir" ] && [ ! -L "$ipm_ir" ] && [ -r "$ipm_ir" ]; then
+            ipm_ir_hit=0
+            if [ "$(plain_receipt_value "$ipm_ir" pq_verification 2>/dev/null || true)" = "verified" ]; then
+                ipm_hard_detected=1
+                ipm_ir_hit=1
+            fi
             ipm_brev=$(plain_receipt_value "$ipm_ir" bootstrap_revision 2>/dev/null || true)
             if pq_int_ge "$ipm_brev" 5; then
-                ipm_detected=1
+                ipm_soft_detected=1
+                ipm_ir_hit=1
+            fi
+            if [ "$ipm_ir_hit" -eq 1 ]; then
                 if [ "$(plain_receipt_value "$ipm_ir" origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
                     ipm_requires_prod_origin=1
                 fi
@@ -1686,55 +1744,101 @@ init_pq_mode() {
     ipm_pkg_rcpt=$(package_receipt_path)
     if [ -f "$ipm_pkg_rcpt" ] && [ ! -L "$ipm_pkg_rcpt" ] && [ -r "$ipm_pkg_rcpt" ] \
         && ! package_receipt_records_nothing "$ipm_pkg_rcpt"; then
-        ipm_pkg_hit=0
+        ipm_pkg_hard=0
+        ipm_pkg_soft=0
         if [ "$(receipt_value "$ipm_pkg_rcpt" solstone verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
-            ipm_pkg_hit=1
-        else
-            ipm_prev=$(receipt_value "$ipm_pkg_rcpt" solstone installer_revision 2>/dev/null || true)
-            if pq_int_ge "$ipm_prev" 24; then
-                if receipt_value "$ipm_pkg_rcpt" component:journal role >/dev/null 2>&1 \
-                    || receipt_value "$ipm_pkg_rcpt" component:cli role >/dev/null 2>&1; then
-                    ipm_pkg_hit=1
-                fi
+            ipm_pkg_hard=1
+        fi
+        for ipm_comp in journal cli desktop tmux; do
+            if [ "$(receipt_value "$ipm_pkg_rcpt" "component:${ipm_comp}" verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
+                ipm_pkg_hard=1
+            fi
+        done
+        ipm_prev=$(receipt_value "$ipm_pkg_rcpt" solstone installer_revision 2>/dev/null || true)
+        if pq_int_ge "$ipm_prev" 24; then
+            if receipt_value "$ipm_pkg_rcpt" component:journal role >/dev/null 2>&1 \
+                || receipt_value "$ipm_pkg_rcpt" component:cli role >/dev/null 2>&1; then
+                ipm_pkg_soft=1
             fi
         fi
-        if [ "$ipm_pkg_hit" -eq 1 ]; then
-            ipm_detected=1
+        if [ "$ipm_pkg_hard" -eq 1 ]; then
+            ipm_hard_detected=1
+        fi
+        if [ "$ipm_pkg_soft" -eq 1 ]; then
+            ipm_soft_detected=1
+        fi
+        if [ "$ipm_pkg_hard" -eq 1 ] || [ "$ipm_pkg_soft" -eq 1 ]; then
             if [ "$(receipt_value "$ipm_pkg_rcpt" solstone origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
                 ipm_requires_prod_origin=1
             fi
         fi
     fi
 
-    ipm_xdg_data="${XDG_DATA_HOME:-$HOME/.local/share}"
-    for ipm_sd in \
-        "${ipm_xdg_data}/solstone/update-auth" \
-        "${ipm_xdg_data}/solstone-journal/update-auth" \
-        "${SOLSTONE_DATA_DIR:+${SOLSTONE_DATA_DIR}/update-auth}"; do
-        [ -n "$ipm_sd" ] || continue
-        if [ -e "${ipm_sd}/state.json" ] || [ -L "${ipm_sd}/state.json" ]; then
-            ipm_detected=1
-            if [ -z "$ipm_state_dir" ] && [ -d "$ipm_sd" ] && [ ! -L "$ipm_sd" ]; then
-                ipm_state_dir=$(readlink -f -- "$ipm_sd" 2>/dev/null || true)
-            fi
+    ipm_data_dir=$(pq_owner_data_dir 2>/dev/null || true)
+    if [ -n "$ipm_data_dir" ]; then
+        if [ -e "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ]; then
+            ipm_hard_detected=1
         fi
-    done
-
-    [ "$ipm_detected" -eq 1 ] || return 0
-
-    if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
-        report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
     fi
 
-    PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
-        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+    if [ "$ipm_hard_detected" -eq 0 ] && [ "$ipm_soft_detected" -eq 0 ]; then
+        return 0
+    fi
+
+    if [ "$ipm_hard_detected" -eq 0 ]; then
+        PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
+            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        ipm_cap=0
+        pq_probe_verifier_capability "$PQ_VERIFIER" || ipm_cap=$?
+        case "$ipm_cap" in
+            0) ;;
+            1)
+                PQ_VERIFIER=""
+                return 0
+                ;;
+            *)
+                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                ;;
+        esac
+        if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
+            report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
+        fi
+    else
+        if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
+            report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
+        fi
+        PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
+            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+    fi
+
+    if [ -z "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ]; then
+        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+    fi
+    if [ ! -e "$ipm_data_dir" ]; then
+        if ! (umask 077 && mkdir -p -- "$ipm_data_dir" 2>/dev/null); then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+    fi
+    if [ ! -d "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ] || [ -L "${ipm_data_dir}/update-auth" ]; then
+        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+    fi
+    ipm_canon_data_dir=$(readlink -f -- "$ipm_data_dir" 2>/dev/null || true)
+    if [ -z "$ipm_canon_data_dir" ] || [ ! -d "$ipm_canon_data_dir" ]; then
+        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+    fi
+    PQ_STATE_DIR="$ipm_canon_data_dir"
 
     PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
     PQ_OFFER="${SCRATCH_DIR}/pq-offer.cose"
     fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/update-auth/v1/trust.cbor" "$PQ_TRUST" 1048576 "trust.cbor"
+    chmod 0600 "$PQ_TRUST" 2>/dev/null || true
+    if ! "$PQ_VERIFIER" update --verify-trust \
+        --trust "$PQ_TRUST" \
+        --state-dir "$PQ_STATE_DIR" >/dev/null 2>&1; then
+        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+    fi
     fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/update-auth/v1/solstone-linux-tree/${OPT_LANE}/offer.cose" "$PQ_OFFER" 131072 "offer.cose"
-    chmod 0600 "$PQ_TRUST" "$PQ_OFFER" 2>/dev/null || true
-    PQ_STATE_DIR="$ipm_state_dir"
+    chmod 0600 "$PQ_OFFER" 2>/dev/null || true
     PQ_ACTIVE=1
 }
 

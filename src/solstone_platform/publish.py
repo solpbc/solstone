@@ -967,19 +967,21 @@ def publish_release(*args, **kwargs) -> PublishReport:
             )
         elif lane == "release":
             # Once the Linux ML-DSA-65 bridge is active (manifest carries rev >= 24
-            # installer or rev >= 5 bootstrap), refuse immediately before any destination access.
+            # installer, or any arch's validated native .release carries
+            # min_bootstrap_revision >= 5), refuse immediately before any destination access.
             inst_rev = installer_block.get("revision") if isinstance(installer_block, dict) else None
-            j_min_boot = (
-                manifest_obj.get("components", {})
-                .get("journal", {})
-                .get("provenance", {})
-                .get("bootstrap", {})
-                .get("minimum_revision")
-            )
-            if (type(inst_rev) is int and inst_rev >= 24) or (type(j_min_boot) is int and j_min_boot >= 5):
+            j_arches = sorted((manifest_obj.get("components") or {}).get("journal", {}).get("arches", {}).keys())
+            min_boot_map = ingested_j.min_bootstrap_revisions or {}
+            if not j_arches or any(a not in min_boot_map for a in j_arches):
+                raise Refusal(
+                    RELEASE_COHERENCE,
+                    "missing validated native min_bootstrap_revision across journal architectures",
+                )
+            j_min_boot = max(min_boot_map[a] for a in j_arches)
+            if (type(inst_rev) is int and inst_rev >= 24) or j_min_boot >= 5:
                 raise Refusal(
                     SCHEMA_INVALID,
-                    "ML-DSA-65 authorization inputs are required for bridge release-lane publication",
+                    f"ML-DSA-65 authorization inputs are required for bridge release-lane publication (installer_revision={inst_rev}, min_bootstrap_revision={j_min_boot})",
                 )
 
         # Fence the release against the exact pointer observed during preparation.

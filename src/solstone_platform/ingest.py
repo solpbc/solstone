@@ -257,6 +257,7 @@ class IngestedComponent:
     version: str
     provenance: Optional[dict[str, Any]]
     arches: dict[str, dict[str, Any]]
+    min_bootstrap_revisions: Optional[dict[str, int]] = None
 
 
 def ingest_journal(
@@ -269,6 +270,7 @@ def ingest_journal(
     """Ingest solstone-journal release from linux-x86_64 and linux-aarch64 trees."""
     validate_bootstrap_url(origin)
     arches_data: dict[str, dict[str, Any]] = {}
+    min_bootstrap_revisions: dict[str, int] = {}
     provenance_data: Optional[dict[str, Any]] = None
     component_version: Optional[str] = None
 
@@ -377,6 +379,7 @@ def ingest_journal(
         if contract_version != 2:
             raise Refusal(RELEASE_COHERENCE, f"unsupported bootstrap_contract_version: {contract_version}")
         min_boot_rev = _positive_int(release_dict["min_bootstrap_revision"], "min_bootstrap_revision")
+        min_bootstrap_revisions[target_arch] = min_boot_rev
         retention_window = _positive_int(release_dict["retention_window"], "retention_window")
         reader_min = _semver_tuple(release_dict["state_reader_min"], "state_reader_min")
         reader_max = _semver_tuple(release_dict["state_reader_max"], "state_reader_max")
@@ -523,6 +526,7 @@ def ingest_journal(
         version=component_version or "",
         provenance=provenance_data,
         arches=arches_data,
+        min_bootstrap_revisions=min_bootstrap_revisions,
     )
 
 

@@ -83,6 +83,63 @@ def main():
                 sys.stderr.write("refused: signature-invalid: real minisign rejected\\n")
                 sys.exit(1)
         return
+    if len(args) >= 2 and args[0] == "update" and args[1] == "--verify-trust":
+        flags = {{}}
+        i = 2
+        while i < len(args):
+            tok = args[i]
+            if not tok.startswith("--") or i + 1 >= len(args):
+                sys.stderr.write("usage: solstone update --verify-trust --trust <FILE> --state-dir <DIR>\\n")
+                sys.exit(2)
+            flags[tok[2:]] = args[i + 1]
+            i += 2
+        for req in ("trust", "state-dir"):
+            if req not in flags:
+                sys.stderr.write("usage: solstone update --verify-trust --trust <FILE> --state-dir <DIR>\\n")
+                sys.exit(2)
+        tp = Path(flags["trust"])
+        if tp.is_symlink() or not tp.is_file():
+            sys.stderr.write("refused: policy-invalid: trust not regular\\n")
+            sys.exit(1)
+        trust = json.loads(tp.read_text(encoding="utf-8"))
+        if not trust.get("valid", True):
+            sys.stderr.write("refused: policy-invalid: bad trust\\n")
+            sys.exit(1)
+        sd = Path(flags["state-dir"])
+        auth_d = sd / "update-auth"
+        sf = auth_d / "state.json"
+        if sd.is_symlink() or auth_d.is_symlink() or sf.is_symlink():
+            sys.stderr.write("refused: pq-state-corrupt: symlink\\n")
+            sys.exit(1)
+        cur = {{}}
+        if sf.exists():
+            txt = sf.read_text(encoding="utf-8").strip()
+            if txt == "REVOKED":
+                sys.stderr.write("refused: signer-revoked: revoked in state\\n")
+                sys.exit(1)
+            if txt:
+                cur = json.loads(txt)
+        new_gen = int(trust.get("policy_generation", 1))
+        old_gen = int(cur.get("policy_generation", 0))
+        if new_gen < old_gen:
+            sys.stderr.write("refused: policy-rollback: trust generation regressed\\n")
+            sys.exit(1)
+        cur["policy_generation"] = max(old_gen, new_gen)
+        if "revoked_key" in trust:
+            cur["revoked_key"] = trust["revoked_key"]
+        auth_d.mkdir(parents=True, exist_ok=True)
+        sf.write_text(json.dumps(cur), encoding="utf-8")
+        rec = {{
+            "mode": "verify-trust",
+            "tag": {tag!r},
+            "argv0": sys.argv[0],
+            "trust": flags["trust"],
+            "state_dir": flags["state-dir"],
+            "policy_generation": new_gen,
+        }}
+        with open({str(log_file)!r}, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec) + "\\n")
+        return
     if len(args) < 2 or args[0] != "update" or args[1] != "--verify-target":
         if args[:2] == ["journal", "--version"] or args == ["--version"]:
             print("2.0.6")
@@ -93,11 +150,13 @@ def main():
     while i < len(args):
         tok = args[i]
         if not tok.startswith("--") or i + 1 >= len(args):
+            sys.stderr.write("usage: solstone update --verify-target --trust FILE --offer FILE --lane LANE --arch ARCH --path REL_PATH --file FILE\\n")
             sys.exit(2)
         flags[tok[2:]] = args[i + 1]
         i += 2
     for req in ("trust", "offer", "lane", "arch", "path", "file"):
         if req not in flags:
+            sys.stderr.write("usage: solstone update --verify-target --trust FILE --offer FILE --lane LANE --arch ARCH --path REL_PATH --file FILE\\n")
             sys.exit(2)
 
     file_p = Path(flags["file"])
@@ -132,10 +191,28 @@ def main():
         sys.stderr.write("refused: pq-offer-mismatch: coordinate mismatch\\n")
         sys.exit(1)
     if flags.get("state-dir"):
-        sf = Path(flags["state-dir"]) / "state.json"
-        if sf.is_symlink() or (sf.exists() and sf.read_text(encoding="utf-8").strip() == "REVOKED"):
-            sys.stderr.write("refused: signer-revoked: revoked in state\\n")
+        sf = Path(flags["state-dir"]) / "update-auth" / "state.json"
+        if sf.is_symlink():
+            sys.stderr.write("refused: pq-state-corrupt: symlink state\\n")
             sys.exit(1)
+        if sf.exists():
+            raw_state = sf.read_text(encoding="utf-8").strip()
+            if raw_state == "REVOKED":
+                sys.stderr.write("refused: signer-revoked: revoked in state\\n")
+                sys.exit(1)
+            if raw_state:
+                st_obj = json.loads(raw_state)
+                if st_obj.get("revoked_key") and offer.get("signer") == st_obj["revoked_key"]:
+                    sys.stderr.write("refused: signer-revoked: offer signer revoked\\n")
+                    sys.exit(1)
+                min_seq = int(st_obj.get("highest_offer_sequence", 0))
+                if int(offer.get("sequence", 1)) < min_seq:
+                    sys.stderr.write("refused: offer-rollback: stale offer sequence\\n")
+                    sys.exit(1)
+                min_coord = st_obj.get("installed_coordinate")
+                if min_coord and offer.get("coordinate", "") < min_coord:
+                    sys.stderr.write("refused: downgrade-refused: lower coordinate\\n")
+                    sys.exit(1)
     expected = offer.get("targets", {{}}).get(flags["path"])
     if expected is None:
         sys.stderr.write(f"refused: target-missing: {{flags['path']}}\\n")
@@ -623,7 +700,17 @@ class TestPQInstaller(HermeticInstallerTestCase):
             )
             self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout + proc_ok.stderr)
             self.assertEqual(json.loads(proc_ok.stdout)["verification_layers"], "minisign+ml-dsa-65+digest")
-            self.assertTrue(any(c["tag"] == "pkg-self" for c in self._read_verifier_calls()))
+            calls_ok = self._read_verifier_calls()
+            self.assertTrue(any(c["tag"] == "pkg-self" for c in calls_ok))
+            expected_data_dir = str((self.data_home / "solstone").resolve())
+            trust_calls = [c for c in calls_ok if c.get("mode") == "verify-trust"]
+            target_calls = [c for c in calls_ok if c.get("mode") is None]
+            self.assertGreaterEqual(len(trust_calls), 1)
+            self.assertGreaterEqual(len(target_calls), 1)
+            for c in trust_calls + target_calls:
+                self.assertEqual(c["state_dir"], expected_data_dir)
+                self.assertFalse(c["state_dir"].endswith("/update-auth"))
+            self.assertTrue((self.data_home / "solstone/update-auth/state.json").is_file())
 
             # (b) Existing production origin refuses loopback override on self-detection.
             pkg_rcpt.write_text(pkg_rcpt.read_text().replace("http://127.0.0.1:1", "https://updates.solstone.app"))
@@ -635,6 +722,7 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertEqual(json.loads(proc_orig.stdout)["root_code"], "origin-invalid")
             pkg_rcpt.unlink()
             (self.fake_root / "usr/bin/solstone").unlink()
+            shutil.rmtree(self.data_home / "solstone/update-auth", ignore_errors=True)
 
             # (c) bootstrap_revision=5 in standalone receipt triggers PQ self-detection and fails closed without verifier.
             standalone = Path(os.environ["HOME"]) / ".local/solstone-journal"
@@ -869,6 +957,229 @@ class TestPQInstaller(HermeticInstallerTestCase):
             )
             self.assertNotEqual(proc_fail.returncode, 0)
             self.assertEqual(json.loads(proc_fail.stdout)["root_code"], "signature-invalid")
+
+    def test_predeployed_rev24_with_prebridge_binary_not_stranded_while_hard_triggers_fail_closed(self):
+        with ephemeral_keypair("pq predeploy") as (sec, pub, pin):
+            server, www, installer = self._build_server_and_installer("predeploy", sec, pub, pin)
+            pre_bin = self.prefix / "current" / "bin" / "solstone"
+            pre_bin.parent.mkdir(parents=True, exist_ok=True)
+            # Soft-only signal: bootstrap_revision=5 (no PQ receipt, no state.json).
+            (self.prefix / "install-receipt").write_text(
+                f"schema_version=1\nbootstrap_revision=5\norigin={server.origin}\nsignature_verification=verified\n",
+                encoding="utf-8",
+            )
+            tree_rcpt = self.data_home / "solstone/install.conf"
+            tree_rcpt.parent.mkdir(parents=True, exist_ok=True)
+            tree_rcpt.write_text(
+                "[solstone]\nschema_version=1\nplatform_version=1.9.9\nlane=release\n"
+                f"origin={server.origin}\ninstaller_revision=24\nverification=minisign\n"
+                f"[component:journal]\nroute=tree\nstatus=installed\nprefix={self.prefix}\n",
+                encoding="utf-8",
+            )
+            # F17: broken/unreadable/crashing binary (exit 126) or unexpected exit 0 MUST fail closed
+            # and NEVER degrade to pre-bridge behavior on a soft revision receipt!
+            for label, body in (
+                ("exit126", "#!/bin/sh\necho 'exec format error' >&2\nexit 126\n"),
+                ("exit2-generic", "#!/bin/sh\necho 'unrecognized option' >&2\nexit 2\n"),
+                ("exit0-empty", "#!/bin/sh\nexit 0\n"),
+            ):
+                pre_bin.write_text(body, encoding="utf-8")
+                pre_bin.chmod(0o755)
+                proc_broken = subprocess.run(
+                    [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                    env=self.env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(proc_broken.returncode, 0, label)
+                self.assertEqual(json.loads(proc_broken.stdout)["root_code"], "verifier-missing", (label, proc_broken.stdout))
+
+            # Authentic pre-bridge binary response (exact exit 64 + "unrecognized flag: --verify-target") -> NOT stranded!
+            pre_script = "#!/bin/sh\necho 'unrecognized flag: --verify-target' >&2\nexit 64\n"
+            pre_bin.write_text(pre_script, encoding="utf-8")
+            pre_bin.chmod(0o755)
+            proc_tree = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(proc_tree.returncode, 0, proc_tree.stdout + proc_tree.stderr)
+            self.assertEqual(json.loads(proc_tree.stdout)["verification_layers"], "minisign+digest")
+
+            # Same for pre-deployed rev-24 package receipt (/etc/solstone/install.conf) with old packaged binary.
+            if tree_rcpt.exists():
+                tree_rcpt.unlink()
+            (self.prefix / "install-receipt").unlink()
+            pre_bin.unlink()
+            pkg_old = self.fake_root / "usr/bin/solstone"
+            pkg_old.parent.mkdir(parents=True, exist_ok=True)
+            pkg_old.write_text("#!/bin/sh\necho 'segfault' >&2\nexit 139\n", encoding="utf-8")
+            pkg_old.chmod(0o755)
+            pkg_rcpt = self.etc_root / "solstone" / "install.conf"
+            pkg_rcpt.parent.mkdir(parents=True, exist_ok=True)
+            pkg_rcpt.write_text(
+                "[solstone]\nschema_version=1\nplatform_version=1.9.9\nlane=release\n"
+                f"origin={server.origin}\narch=x86_64\ninstaller_revision=24\nverification=minisign\n"
+                "[component:journal]\nrole=journal\nroute=deb\nphase=complete\nstatus=installed\n"
+                "package_name=solstone-journal\npackage_version=1.9.9\npackage_arch=amd64\n"
+                "service_policy=skip-service\nartifact_sha256=" + "a" * 64 + "\npayload_build_id=x\n",
+                encoding="utf-8",
+            )
+            proc_pkg_broken = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.work / "pfx-pkg-broken"), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_pkg_broken.returncode, 0)
+            self.assertEqual(json.loads(proc_pkg_broken.stdout)["root_code"], "verifier-missing", proc_pkg_broken.stdout)
+
+            pkg_old.write_text(pre_script, encoding="utf-8")
+            pkg_old.chmod(0o755)
+            proc_pkg = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.work / "pfx-pkg-old"), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertEqual(proc_pkg.returncode, 0, proc_pkg.stdout + proc_pkg.stderr)
+            self.assertEqual(json.loads(proc_pkg.stdout)["verification_layers"], "minisign+digest")
+
+            # Hard trigger (verification=minisign+ml-dsa-65) with authentic pre-bridge binary MUST fail closed!
+            pkg_rcpt.write_text(
+                pkg_rcpt.read_text(encoding="utf-8").replace("verification=minisign", "verification=minisign+ml-dsa-65"),
+                encoding="utf-8",
+            )
+            if tree_rcpt.exists():
+                tree_rcpt.unlink()
+            ua = www / "solstone/update-auth/v1"
+            ua.mkdir(parents=True, exist_ok=True)
+            (ua / "trust.cbor").write_text('{"valid": true, "policy_generation": 1}', encoding="utf-8")
+            proc_hard_rcpt = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.work / "pfx-hard1"), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_hard_rcpt.returncode, 0)
+            self.assertEqual(json.loads(proc_hard_rcpt.stdout)["root_code"], "signature-invalid", proc_hard_rcpt.stdout)
+            pkg_rcpt.unlink()
+
+            # Hard trigger (pq_verification=verified in install-receipt) with old binary MUST fail closed!
+            (self.prefix / "install-receipt").write_text(
+                f"schema_version=1\nbootstrap_revision=5\norigin={server.origin}\n"
+                "signature_verification=verified\npq_verification=verified\n",
+                encoding="utf-8",
+            )
+            proc_hard_ir = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_hard_ir.returncode, 0)
+            self.assertEqual(json.loads(proc_hard_ir.stdout)["root_code"], "signature-invalid")
+            (self.prefix / "install-receipt").unlink()
+
+            # Hard trigger (update-auth/state.json) with old binary MUST fail closed!
+            st_file = self.data_home / "solstone/update-auth/state.json"
+            st_file.parent.mkdir(parents=True, exist_ok=True)
+            st_file.write_text('{"policy_generation": 1}', encoding="utf-8")
+            proc_hard_st = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.work / "pfx-hard2"), "--no-start", "--no-path", "--json"],
+                env=self.env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_hard_st.returncode, 0)
+            self.assertEqual(json.loads(proc_hard_st.stdout)["root_code"], "signature-invalid")
+
+    def test_self_detected_trust_persists_before_missing_offer_and_owner_data_dir_contract(self):
+        with ephemeral_keypair("pq trust-first") as (sec, pub, pin):
+            server, www, installer = self._build_server_and_installer("trustfirst", sec, pub, pin)
+            fresh_xdg = self.work / "fresh-xdg"  # Does NOT exist yet (first use, no state.json!)
+            self.assertFalse(fresh_xdg.exists())
+            env_fresh = {**self.env, "XDG_DATA_HOME": str(fresh_xdg), "SOLSTONE_DATA_DIR": str(self.work / "ignored-override")}
+            standalone = Path(os.environ["HOME"]) / ".local/solstone-journal"
+            standalone.mkdir(parents=True, exist_ok=True)
+            (standalone / "install-receipt").write_text(
+                f"schema_version=1\nbootstrap_revision=5\norigin={server.origin}\nsignature_verification=verified\n",
+                encoding="utf-8",
+            )
+            _write_pq_verifier_double(standalone / "current/bin/solstone", log_file=self.verifier_log, tag="trust-first")
+
+            # Publish valid gen-2 trust revoking leaf1, while offer.cose is MISSING (404).
+            ua = www / "solstone/update-auth/v1"
+            ua.mkdir(parents=True, exist_ok=True)
+            (ua / "trust.cbor").write_text(
+                '{"valid": true, "policy_generation": 2, "revoked_key": "leaf1"}',
+                encoding="utf-8",
+            )
+            proc_missing_offer = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=env_fresh, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_missing_offer.returncode, 0)
+            self.assertEqual(json.loads(proc_missing_offer.stdout)["root_code"], "fetch-failed")
+
+            # Learned gen-2 revocation persisted in canonical <XDG_DATA_HOME>/solstone/update-auth/state.json!
+            canon_state = fresh_xdg / "solstone/update-auth/state.json"
+            self.assertTrue(canon_state.is_file(), "expected trust persisted before missing offer on first use")
+            self.assertFalse((fresh_xdg / "solstone/update-auth/update-auth/state.json").exists())
+            self.assertFalse((self.work / "ignored-override").exists())
+            persisted = json.loads(canon_state.read_text(encoding="utf-8"))
+            self.assertEqual(persisted["policy_generation"], 2)
+            self.assertEqual(persisted["revoked_key"], "leaf1")
+
+            # Replay of gen-1 trust is refused immediately by --verify-trust!
+            (ua / "trust.cbor").write_text('{"valid": true, "policy_generation": 1}', encoding="utf-8")
+            _, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.0")
+            offer_obj = json.loads(offer_b.decode("utf-8"))
+            offer_obj["signer"] = "leaf1"
+            (ua / "solstone-linux-tree/release").mkdir(parents=True, exist_ok=True)
+            (ua / "solstone-linux-tree/release/offer.cose").write_text(json.dumps(offer_obj), encoding="utf-8")
+            proc_rollback = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=env_fresh, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_rollback.returncode, 0)
+            self.assertEqual(json.loads(proc_rollback.stdout)["root_code"], "signature-invalid")
+
+            # Even with gen-2 trust restored, offer signed by revoked leaf1, stale sequence, or lower coordinate refuses!
+            (ua / "trust.cbor").write_text(
+                '{"valid": true, "policy_generation": 2, "revoked_key": "leaf1"}',
+                encoding="utf-8",
+            )
+            proc_revoked = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=env_fresh, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_revoked.returncode, 0)
+            self.assertEqual(json.loads(proc_revoked.stdout)["root_code"], "signature-invalid")
+
+            # Seed stale-offer watermark and test non-revoked leaf2 fails on stale sequence & lower coordinate.
+            offer_obj["signer"] = "leaf2"
+            offer_obj["sequence"] = 2
+            (ua / "solstone-linux-tree/release/offer.cose").write_text(json.dumps(offer_obj), encoding="utf-8")
+            canon_state.write_text(json.dumps({"policy_generation": 2, "highest_offer_sequence": 5}), encoding="utf-8")
+            proc_stale = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=env_fresh, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_stale.returncode, 0)
+            self.assertEqual(json.loads(proc_stale.stdout)["root_code"], "signature-invalid")
+
+            offer_obj["sequence"] = 6
+            (ua / "solstone-linux-tree/release/offer.cose").write_text(json.dumps(offer_obj), encoding="utf-8")
+            canon_state.write_text(json.dumps({"policy_generation": 2, "highest_offer_sequence": 5, "installed_coordinate": "2.1.0"}), encoding="utf-8")
+            proc_lower = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=env_fresh, capture_output=True, text=True,
+            )
+            self.assertNotEqual(proc_lower.returncode, 0)
+            self.assertEqual(json.loads(proc_lower.stdout)["root_code"], "signature-invalid")
+
+            # Relative XDG_DATA_HOME falls back to HOME/.local/share/solstone (Rust owner_data_dir parity).
+            rel_cwd = self.work / "rel-cwd"
+            rel_cwd.mkdir(parents=True, exist_ok=True)
+            env_rel = {**self.env, "XDG_DATA_HOME": "relative/xdg"}
+            home_state = Path(os.environ["HOME"]) / ".local/share/solstone/update-auth/state.json"
+            if home_state.exists():
+                home_state.unlink()
+            proc_rel = subprocess.run(
+                [str(installer), "--components", "desktop", "--prefix", str(self.prefix), "--no-start", "--no-path", "--json"],
+                env=env_rel, cwd=str(rel_cwd), capture_output=True, text=True,
+            )
+            self.assertEqual(proc_rel.returncode, 0, proc_rel.stdout + proc_rel.stderr)
+            self.assertTrue(home_state.is_file())
+            self.assertFalse((rel_cwd / "relative/xdg/solstone/update-auth").exists())
 
 
 if __name__ == "__main__":
