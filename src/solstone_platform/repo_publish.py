@@ -1081,244 +1081,293 @@ def _validate_and_verify_staged_repos(
         pq_now_unix=pq_now_unix,
         allow_non_production=allow_non_production_pq_root,
     )
+    if repo_dir.is_symlink() or not repo_dir.is_dir():
+        raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"staged repo_dir must be a real directory: {repo_dir}")
     manifest_file = repo_dir / "repo-manifest.json"
+    if manifest_file.is_symlink():
+        raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"symlink refused for repo-manifest.json in {repo_dir}")
     if not manifest_file.is_file():
         raise Refusal(SCHEMA_INVALID, f"repo-manifest.json not found in {repo_dir}")
 
-    repo_manifest = parse_json_strict(manifest_file.read_bytes())
-    if not isinstance(repo_manifest, dict) or repo_manifest.get("schema_version") != 1:
-        raise Refusal(SCHEMA_INVALID, "invalid repo-manifest.json schema_version")
-
-    version = repo_manifest.get("version")
-    lane = repo_manifest.get("lane")
-    platform_sha = repo_manifest.get("platform_manifest_sha256")
-    if (
-        not isinstance(version, str)
-        or lane not in ("release", "staging", "dev")
-        or not isinstance(platform_sha, str)
-        or not re.fullmatch(r"[0-9a-f]{64}", platform_sha)
-    ):
-        raise Refusal(SCHEMA_INVALID, "invalid version, lane, or platform_manifest_sha256 in repo-manifest.json")
-
-    if repo_manifest.get("platform_key_id") != platform_pin.key_id:
-        raise Refusal(
-            SIGNATURE_PIN_MISMATCH,
-            f"repo-manifest platform_key_id '{repo_manifest.get('platform_key_id')}' does not match pin '{platform_pin.key_id}'",
+    # Capture repo-manifest.json and every staged repository file ONCE into a private 0700
+    # temp directory so every signature check, metadata parse, PQ continuity check, and
+    # final uploaded payload reads the exact same captured bytes without reopening repo_dir.
+    captured_repo_dir = pq_auth._private_temp_dir("solstone-repo-stage-cap-")
+    try:
+        manifest_bytes = pq_auth.capture_regular_file(
+            manifest_file,
+            captured_repo_dir / "repo-manifest.json",
+            16 * 1024 * 1024,
+            "repo-manifest.json",
+            allow_hardlinks=True,
         )
-    if repo_manifest.get("openpgp_fingerprint") != openpgp_pin.fingerprint:
-        raise Refusal(
-            SIGNATURE_PIN_MISMATCH,
-            f"repo-manifest openpgp_fingerprint '{repo_manifest.get('openpgp_fingerprint')}' does not match pin '{openpgp_pin.fingerprint}'",
-        )
+        repo_manifest = parse_json_strict(manifest_bytes)
+        if not isinstance(repo_manifest, dict) or repo_manifest.get("schema_version") != 1:
+            raise Refusal(SCHEMA_INVALID, "invalid repo-manifest.json schema_version")
 
-    imm_entries = repo_manifest.get("immutable_objects")
-    ptr_entries = repo_manifest.get("pointer_objects")
-    if (
-        not isinstance(imm_entries, list)
-        or not imm_entries
-        or not isinstance(ptr_entries, list)
-        or not ptr_entries
-    ):
-        raise Refusal(SCHEMA_INVALID, "repo-manifest.json must contain non-empty immutable_objects and pointer_objects")
+        version = repo_manifest.get("version")
+        lane = repo_manifest.get("lane")
+        platform_sha = repo_manifest.get("platform_manifest_sha256")
+        if (
+            not isinstance(version, str)
+            or lane not in ("release", "staging", "dev")
+            or not isinstance(platform_sha, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", platform_sha)
+        ):
+            raise Refusal(SCHEMA_INVALID, "invalid version, lane, or platform_manifest_sha256 in repo-manifest.json")
 
-    expected_keys: set[str] = set()
-    immutable_claims: list[tuple[str, bytes, str, str]] = []
-    pointer_claims: list[tuple[str, bytes, str, str]] = []
-
-    for entry in imm_entries:
-        if not isinstance(entry, dict):
-            raise Refusal(SCHEMA_INVALID, "invalid entry in immutable_objects")
-        key = str(entry.get("key", ""))
-        if classify_destination_key(key) != "immutable":
-            raise Refusal(UNSAFE_FILENAME, f"key '{key}' in immutable_objects is not an immutable key")
-        if key in expected_keys:
-            raise Refusal(RELEASE_COHERENCE, f"duplicate key '{key}' in repo-manifest.json")
-        expected_keys.add(key)
-
-        fpath = repo_dir / key
-        if not fpath.is_file():
-            raise Refusal(RELEASE_COHERENCE, f"staged immutable file missing: {key}")
-        data = fpath.read_bytes()
-        if len(data) != entry.get("bytes") or hashlib.sha256(data).hexdigest() != entry.get("sha256"):
-            raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"staged file digest or size mismatch: {key}")
-        ct = str(entry.get("content_type", ""))
-        cc = str(entry.get("cache_control", ""))
-        if cc != IMMUTABLE_CACHE_CONTROL or not ct:
-            raise Refusal(SCHEMA_INVALID, f"invalid metadata on immutable object {key}")
-        immutable_claims.append((key, data, ct, cc))
-
-    sorted_ptr_entries = sorted(ptr_entries, key=_pointer_promotion_sort_key)
-    for entry in sorted_ptr_entries:
-        if not isinstance(entry, dict):
-            raise Refusal(SCHEMA_INVALID, "invalid entry in pointer_objects")
-        key = str(entry.get("key", ""))
-        if classify_destination_key(key) != "pointer":
-            raise Refusal(UNSAFE_FILENAME, f"key '{key}' in pointer_objects is not a pointer key")
-        if key in expected_keys:
-            raise Refusal(RELEASE_COHERENCE, f"duplicate key '{key}' in repo-manifest.json")
-        expected_keys.add(key)
-
-        fpath = repo_dir / key
-        if not fpath.is_file():
-            raise Refusal(RELEASE_COHERENCE, f"staged pointer file missing: {key}")
-        data = fpath.read_bytes()
-        if len(data) != entry.get("bytes") or hashlib.sha256(data).hexdigest() != entry.get("sha256"):
-            raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"staged file digest or size mismatch: {key}")
-        ct = str(entry.get("content_type", ""))
-        cc = str(entry.get("cache_control", ""))
-        if cc != POINTER_CACHE_CONTROL or not ct:
-            raise Refusal(SCHEMA_INVALID, f"invalid metadata on pointer object {key}")
-        pointer_claims.append((key, data, ct, cc))
-
-    # Ensure no symlinks or uninventoried files exist under repo_dir/linux
-    linux_root = repo_dir / "linux"
-    if linux_root.is_symlink() or not linux_root.is_dir():
-        raise Refusal(RELEASE_COHERENCE, "staged repo_dir is missing linux/ directory")
-    for child in sorted(linux_root.rglob("*")):
-        if child.is_symlink():
-            raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"symlink refused in staged repo_dir: {child}")
-        if child.is_file():
-            rel_key = child.relative_to(repo_dir).as_posix()
-            if rel_key not in expected_keys:
-                raise Refusal(RELEASE_COHERENCE, f"uninventoried file in staged repo_dir: {rel_key}")
-
-    # Verify keyring files match pin and Minisign signature
-    gpg_path = repo_dir / "linux/keys/solstone-archive-keyring.gpg"
-    asc_path = repo_dir / "linux/keys/solstone-archive-keyring.asc"
-    minisig_path = repo_dir / "linux/keys/solstone-archive-keyring.asc.minisig"
-    if not gpg_path.is_file() or not asc_path.is_file() or not minisig_path.is_file():
-        raise Refusal(RELEASE_COHERENCE, "staged repo_dir is missing linux/keys/solstone-archive-keyring files")
-    if gpg_path.read_bytes() != openpgp_pin.gpg_bytes or asc_path.read_bytes() != openpgp_pin.asc_bytes:
-        raise Refusal(SIGNATURE_PIN_MISMATCH, "staged archive keyring bytes do not match OpenPGP pin")
-    verify_minisign_signature(platform_pin, asc_path, minisig_path)
-
-    # Verify APT Release / InRelease / Release.gpg signatures and Version header
-    release_path = repo_dir / f"linux/apt/dists/{lane}/Release"
-    inrelease_path = repo_dir / f"linux/apt/dists/{lane}/InRelease"
-    release_gpg_path = repo_dir / f"linux/apt/dists/{lane}/Release.gpg"
-    if not release_path.is_file() or not inrelease_path.is_file() or not release_gpg_path.is_file():
-        raise Refusal(RELEASE_COHERENCE, f"staged APT dists/{lane} metadata files missing")
-    verify_openpgp_signature(
-        gpg_bytes=openpgp_pin.gpg_bytes,
-        expected_fingerprint=openpgp_pin.fingerprint,
-        sig_or_inline_path=inrelease_path,
-    )
-    verify_openpgp_signature(
-        gpg_bytes=openpgp_pin.gpg_bytes,
-        expected_fingerprint=openpgp_pin.fingerprint,
-        sig_or_inline_path=release_gpg_path,
-        signed_data_path=release_path,
-    )
-    inrelease_ver = _extract_inrelease_version(inrelease_path.read_bytes())
-    if inrelease_ver != version:
-        raise Refusal(
-            RELEASE_COHERENCE,
-            f"staged InRelease Version '{inrelease_ver}' does not match repo-manifest version '{version}'",
-        )
-
-    # Verify RPM repomd.xml.asc and every RPM signature
-    for key, _, _, _ in pointer_claims:
-        if key.endswith("/repomd.xml.asc"):
-            repomd_asc = repo_dir / key
-            repomd_xml = repo_dir / key.removesuffix(".asc")
-            verify_openpgp_signature(
-                gpg_bytes=openpgp_pin.gpg_bytes,
-                expected_fingerprint=openpgp_pin.fingerprint,
-                sig_or_inline_path=repomd_asc,
-                signed_data_path=repomd_xml,
+        if repo_manifest.get("platform_key_id") != platform_pin.key_id:
+            raise Refusal(
+                SIGNATURE_PIN_MISMATCH,
+                f"repo-manifest platform_key_id '{repo_manifest.get('platform_key_id')}' does not match pin '{platform_pin.key_id}'",
+            )
+        if repo_manifest.get("openpgp_fingerprint") != openpgp_pin.fingerprint:
+            raise Refusal(
+                SIGNATURE_PIN_MISMATCH,
+                f"repo-manifest openpgp_fingerprint '{repo_manifest.get('openpgp_fingerprint')}' does not match pin '{openpgp_pin.fingerprint}'",
             )
 
-    for key, _, _, _ in immutable_claims:
-        if key.endswith(".rpm"):
-            verify_signed_rpm(repo_dir / key, openpgp_pin.asc_bytes)
+        imm_entries = repo_manifest.get("immutable_objects")
+        ptr_entries = repo_manifest.get("pointer_objects")
+        if (
+            not isinstance(imm_entries, list)
+            or not imm_entries
+            or not isinstance(ptr_entries, list)
+            or not ptr_entries
+        ):
+            raise Refusal(SCHEMA_INVALID, "repo-manifest.json must contain non-empty immutable_objects and pointer_objects")
 
-    if not pq_enabled and "pq_input_verification" in repo_manifest:
-        raise Refusal(
-            SCHEMA_INVALID,
-            "ML-DSA-65 authorization inputs are required to publish a repository carrying pq_input_verification",
-        )
+        expected_keys: set[str] = set()
+        captured_imm: list[tuple[str, Path, str, int, str, str]] = []
+        captured_ptr: list[tuple[str, Path, str, int, str, str]] = []
 
-    if pq_enabled:
-        assert (
-            pq_verifier_bin is not None
-            and pq_trust_path is not None
-            and pq_offer_path is not None
-            and pq_staged_dir is not None
+        def _capture_staged_object(
+            entry: Any,
+            expected_kind: str,
+            expected_cc: str,
+            label_kind: str,
+        ) -> tuple[str, Path, str, int, str, str]:
+            if not isinstance(entry, dict):
+                raise Refusal(SCHEMA_INVALID, f"invalid entry in {label_kind}_objects")
+            key = str(entry.get("key", ""))
+            if classify_destination_key(key) != expected_kind:
+                raise Refusal(UNSAFE_FILENAME, f"key '{key}' in {label_kind}_objects is not a {expected_kind} key")
+            if key in expected_keys:
+                raise Refusal(RELEASE_COHERENCE, f"duplicate key '{key}' in repo-manifest.json")
+            expected_keys.add(key)
+
+            src_path = repo_dir / key
+            if src_path.is_symlink():
+                raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"symlink refused in staged repo_dir: {key}")
+            if not src_path.is_file():
+                raise Refusal(RELEASE_COHERENCE, f"staged {label_kind} file missing: {key}")
+            dst_path = captured_repo_dir / key
+            cap_sha, cap_len = pq_auth.capture_regular_file_stream(
+                src_path,
+                dst_path,
+                pq_auth.MAX_STAGED_TARGET_BYTES,
+                f"staged {label_kind} {key}",
+                allow_hardlinks=True,
+            )
+            exp_bytes = entry.get("bytes")
+            exp_sha = entry.get("sha256")
+            if type(exp_bytes) is not int or cap_len != exp_bytes or cap_sha != exp_sha:
+                raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"staged file digest or size mismatch: {key}")
+            ct = str(entry.get("content_type", ""))
+            cc = str(entry.get("cache_control", ""))
+            if cc != expected_cc or not ct:
+                raise Refusal(SCHEMA_INVALID, f"invalid metadata on {label_kind} object {key}")
+            return (key, dst_path, cap_sha, cap_len, ct, cc)
+
+        for entry in imm_entries:
+            captured_imm.append(_capture_staged_object(entry, "immutable", IMMUTABLE_CACHE_CONTROL, "immutable"))
+
+        sorted_ptr_entries = sorted(ptr_entries, key=_pointer_promotion_sort_key)
+        for entry in sorted_ptr_entries:
+            captured_ptr.append(_capture_staged_object(entry, "pointer", POINTER_CACHE_CONTROL, "pointer"))
+
+        # Ensure no symlinks or uninventoried files exist under repo_dir/linux (last touch of repo_dir).
+        linux_root = repo_dir / "linux"
+        if linux_root.is_symlink() or not linux_root.is_dir():
+            raise Refusal(RELEASE_COHERENCE, "staged repo_dir is missing linux/ directory")
+        for walk_root, walk_dirs, walk_files in os.walk(linux_root, followlinks=False):
+            wr = Path(walk_root)
+            walk_dirs.sort()
+            for dname in walk_dirs:
+                dpath = wr / dname
+                if dpath.is_symlink():
+                    raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"symlink refused in staged repo_dir: {dpath}")
+            for fname in sorted(walk_files):
+                fpath = wr / fname
+                if fpath.is_symlink():
+                    raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"symlink refused in staged repo_dir: {fpath}")
+                if fpath.is_file():
+                    rel_key = fpath.relative_to(repo_dir).as_posix()
+                    if rel_key not in expected_keys:
+                        raise Refusal(RELEASE_COHERENCE, f"uninventoried file in staged repo_dir: {rel_key}")
+
+        # From this point onward, verify and read upload bytes strictly from captured_repo_dir.
+        gpg_key = "linux/keys/solstone-archive-keyring.gpg"
+        asc_key = "linux/keys/solstone-archive-keyring.asc"
+        minisig_key = "linux/keys/solstone-archive-keyring.asc.minisig"
+        gpg_path = captured_repo_dir / gpg_key
+        asc_path = captured_repo_dir / asc_key
+        minisig_path = captured_repo_dir / minisig_key
+        if not ({gpg_key, asc_key, minisig_key} <= expected_keys) or not gpg_path.is_file() or not asc_path.is_file() or not minisig_path.is_file():
+            raise Refusal(RELEASE_COHERENCE, "staged repo_dir is missing linux/keys/solstone-archive-keyring files")
+        if gpg_path.read_bytes() != openpgp_pin.gpg_bytes or asc_path.read_bytes() != openpgp_pin.asc_bytes:
+            raise Refusal(SIGNATURE_PIN_MISMATCH, "staged archive keyring bytes do not match OpenPGP pin")
+        verify_minisign_signature(platform_pin, asc_path, minisig_path)
+
+        # Verify APT Release / InRelease / Release.gpg signatures and Version header on private capture
+        release_key = f"linux/apt/dists/{lane}/Release"
+        inrelease_key = f"linux/apt/dists/{lane}/InRelease"
+        release_gpg_key = f"linux/apt/dists/{lane}/Release.gpg"
+        release_path = captured_repo_dir / release_key
+        inrelease_path = captured_repo_dir / inrelease_key
+        release_gpg_path = captured_repo_dir / release_gpg_key
+        if not ({release_key, inrelease_key, release_gpg_key} <= expected_keys) or not release_path.is_file() or not inrelease_path.is_file() or not release_gpg_path.is_file():
+            raise Refusal(RELEASE_COHERENCE, f"staged APT dists/{lane} metadata files missing")
+        verify_openpgp_signature(
+            gpg_bytes=openpgp_pin.gpg_bytes,
+            expected_fingerprint=openpgp_pin.fingerprint,
+            sig_or_inline_path=inrelease_path,
         )
-        recorded_pq = repo_manifest.get("pq_input_verification")
-        if not isinstance(recorded_pq, dict):
+        verify_openpgp_signature(
+            gpg_bytes=openpgp_pin.gpg_bytes,
+            expected_fingerprint=openpgp_pin.fingerprint,
+            sig_or_inline_path=release_gpg_path,
+            signed_data_path=release_path,
+        )
+        inrelease_ver = _extract_inrelease_version(inrelease_path.read_bytes())
+        if inrelease_ver != version:
             raise Refusal(
                 RELEASE_COHERENCE,
-                "repo-manifest.json missing required pq_input_verification record",
+                f"staged InRelease Version '{inrelease_ver}' does not match repo-manifest version '{version}'",
             )
-        root_bytes = pq_auth.resolve_pq_root_bytes(
-            pq_root_pub_path,
-            allow_non_production=allow_non_production_pq_root,
-        )
-        pq_work_dir = pq_auth._private_temp_dir("solstone-repo-pub-pq-")
-        try:
-            report, trust_sha256, offer_sha256, _, non_advisory = _capture_and_verify_pq_staged_offer(
-                verifier_bin=pq_verifier_bin,
-                verifier_sha256=pq_verifier_sha256,
-                trust_path=pq_trust_path,
-                offer_path=pq_offer_path,
-                staged_dir=pq_staged_dir,
-                lane=lane,
-                coordinate=version,
-                root_bytes=root_bytes,
-                tmp_root=pq_work_dir,
-                now_unix=pq_now_unix,
-            )
-            manifest_target_rel = f"solstone/{lane}/{version}/platform.json"
-            cap_manifest = non_advisory.get(manifest_target_rel)
-            if cap_manifest is None:
-                raise Refusal(
-                    RELEASE_COHERENCE,
-                    f"PQ-authenticated staged_dir missing {manifest_target_rel}",
-                )
-            cap_m_path, cap_m_sha, cap_m_len = cap_manifest
-            if cap_m_sha != platform_sha:
-                raise Refusal(
-                    SAME_VERSION_DIFFERENT_BYTES,
-                    f"repo-manifest platform_manifest_sha256 differs from PQ-authenticated {manifest_target_rel}",
-                )
-            auth_manifest = load_platform_manifest_bytes(
-                cap_m_path.read_bytes(),
-                canonical_refusal=RELEASE_COHERENCE,
-            )
-            if catalogue_coordinate(auth_manifest) != version or auth_manifest.get("lane") != lane:
-                raise Refusal(
-                    RELEASE_COHERENCE,
-                    f"PQ-authenticated {manifest_target_rel} coordinate/lane does not match repo-manifest",
-                )
-            immutable_map = {
-                key: (hashlib.sha256(body).hexdigest(), len(body))
-                for key, body, _, _ in immutable_claims
-            }
-            expected_pq = _build_pq_input_verification(
-                repo_root_dir=repo_dir,
-                immutable_map=immutable_map,
-                manifest_obj=auth_manifest,
-                manifest_sha256=cap_m_sha,
-                manifest_bytes_len=cap_m_len,
-                lane=lane,
-                coordinate=version,
-                openpgp_pin=openpgp_pin,
-                report=report,
-                trust_sha256=trust_sha256,
-                offer_sha256=offer_sha256,
-                non_advisory=non_advisory,
-                verify_rpm_signatures=False,
-            )
-            if canonical_json_bytes(recorded_pq) != canonical_json_bytes(expected_pq):
-                raise Refusal(
-                    RELEASE_COHERENCE,
-                    "repo-manifest pq_input_verification does not match PQ-authenticated staged inputs",
-                )
-        finally:
-            shutil.rmtree(pq_work_dir, ignore_errors=True)
 
-    return repo_manifest, immutable_claims, pointer_claims
+        # Verify RPM repomd.xml.asc and every RPM signature on private capture
+        for key, dst_path, _, _, _, _ in captured_ptr:
+            if key.endswith("/repomd.xml.asc"):
+                xml_key = key.removesuffix(".asc")
+                repomd_xml = captured_repo_dir / xml_key
+                if xml_key not in expected_keys or not repomd_xml.is_file():
+                    raise Refusal(RELEASE_COHERENCE, f"staged RPM metadata missing for signature: {xml_key}")
+                verify_openpgp_signature(
+                    gpg_bytes=openpgp_pin.gpg_bytes,
+                    expected_fingerprint=openpgp_pin.fingerprint,
+                    sig_or_inline_path=dst_path,
+                    signed_data_path=repomd_xml,
+                )
+
+        for key, dst_path, _, _, _, _ in captured_imm:
+            if key.endswith(".rpm"):
+                verify_signed_rpm(dst_path, openpgp_pin.asc_bytes)
+
+        if not pq_enabled and "pq_input_verification" in repo_manifest:
+            raise Refusal(
+                SCHEMA_INVALID,
+                "ML-DSA-65 authorization inputs are required to publish a repository carrying pq_input_verification",
+            )
+
+        immutable_map = {
+            key: (cap_sha, cap_len)
+            for key, _, cap_sha, cap_len, _, _ in captured_imm
+        }
+
+        if pq_enabled:
+            assert (
+                pq_verifier_bin is not None
+                and pq_trust_path is not None
+                and pq_offer_path is not None
+                and pq_staged_dir is not None
+            )
+            recorded_pq = repo_manifest.get("pq_input_verification")
+            if not isinstance(recorded_pq, dict):
+                raise Refusal(
+                    RELEASE_COHERENCE,
+                    "repo-manifest.json missing required pq_input_verification record",
+                )
+            root_bytes = pq_auth.resolve_pq_root_bytes(
+                pq_root_pub_path,
+                allow_non_production=allow_non_production_pq_root,
+            )
+            pq_work_dir = pq_auth._private_temp_dir("solstone-repo-pub-pq-")
+            try:
+                report, trust_sha256, offer_sha256, _, non_advisory = _capture_and_verify_pq_staged_offer(
+                    verifier_bin=pq_verifier_bin,
+                    verifier_sha256=pq_verifier_sha256,
+                    trust_path=pq_trust_path,
+                    offer_path=pq_offer_path,
+                    staged_dir=pq_staged_dir,
+                    lane=lane,
+                    coordinate=version,
+                    root_bytes=root_bytes,
+                    tmp_root=pq_work_dir,
+                    now_unix=pq_now_unix,
+                )
+                manifest_target_rel = f"solstone/{lane}/{version}/platform.json"
+                cap_manifest = non_advisory.get(manifest_target_rel)
+                if cap_manifest is None:
+                    raise Refusal(
+                        RELEASE_COHERENCE,
+                        f"PQ-authenticated staged_dir missing {manifest_target_rel}",
+                    )
+                cap_m_path, cap_m_sha, cap_m_len = cap_manifest
+                if cap_m_sha != platform_sha:
+                    raise Refusal(
+                        SAME_VERSION_DIFFERENT_BYTES,
+                        f"repo-manifest platform_manifest_sha256 differs from PQ-authenticated {manifest_target_rel}",
+                    )
+                auth_manifest = load_platform_manifest_bytes(
+                    cap_m_path.read_bytes(),
+                    canonical_refusal=RELEASE_COHERENCE,
+                )
+                if catalogue_coordinate(auth_manifest) != version or auth_manifest.get("lane") != lane:
+                    raise Refusal(
+                        RELEASE_COHERENCE,
+                        f"PQ-authenticated {manifest_target_rel} coordinate/lane does not match repo-manifest",
+                    )
+                expected_pq = _build_pq_input_verification(
+                    repo_root_dir=captured_repo_dir,
+                    immutable_map=immutable_map,
+                    manifest_obj=auth_manifest,
+                    manifest_sha256=cap_m_sha,
+                    manifest_bytes_len=cap_m_len,
+                    lane=lane,
+                    coordinate=version,
+                    openpgp_pin=openpgp_pin,
+                    report=report,
+                    trust_sha256=trust_sha256,
+                    offer_sha256=offer_sha256,
+                    non_advisory=non_advisory,
+                    verify_rpm_signatures=False,
+                )
+                if canonical_json_bytes(recorded_pq) != canonical_json_bytes(expected_pq):
+                    raise Refusal(
+                        RELEASE_COHERENCE,
+                        "repo-manifest pq_input_verification does not match PQ-authenticated staged inputs",
+                    )
+            finally:
+                shutil.rmtree(pq_work_dir, ignore_errors=True)
+
+        # Load upload bodies strictly from the verified private capture and re-check exact digest/size.
+        immutable_claims: list[tuple[str, bytes, str, str]] = []
+        pointer_claims: list[tuple[str, bytes, str, str]] = []
+        for key, dst_path, cap_sha, cap_len, ct, cc in captured_imm:
+            body = dst_path.read_bytes()
+            if len(body) != cap_len or hashlib.sha256(body).hexdigest() != cap_sha:
+                raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"captured immutable changed before upload: {key}")
+            immutable_claims.append((key, body, ct, cc))
+        for key, dst_path, cap_sha, cap_len, ct, cc in captured_ptr:
+            body = dst_path.read_bytes()
+            if len(body) != cap_len or hashlib.sha256(body).hexdigest() != cap_sha:
+                raise Refusal(SAME_VERSION_DIFFERENT_BYTES, f"captured pointer changed before upload: {key}")
+            pointer_claims.append((key, body, ct, cc))
+
+        return repo_manifest, immutable_claims, pointer_claims
+    finally:
+        shutil.rmtree(captured_repo_dir, ignore_errors=True)
 
 
 def publish_repos(

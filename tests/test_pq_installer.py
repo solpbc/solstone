@@ -649,7 +649,7 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertEqual(p2.returncode, 0, p2.stdout + p2.stderr)
             self.assertIn(
                 "solstone/release/2.0.0/solstone-linux_2.0.37-1_amd64.deb",
-                {c["path"] for c in self._read_verifier_calls()},
+                {c["path"] for c in self._read_verifier_calls() if "path" in c},
             )
             self.assertIn(b"verification=minisign+ml-dsa-65\n", pkg_rcpt.read_bytes())
 
@@ -1513,8 +1513,8 @@ class TestPQInstaller(HermeticInstallerTestCase):
             _, www, installer = self._build_server_and_installer("pkg-pc", sec, pub, pin, version="2.0.50")
             verifier = _write_pq_verifier_double(self.work / "solstone-pc", log_file=self.verifier_log)
             tf, of = self._write_pq_files("pc", www, "2.0.50")
-            state_dir = self.work / "state-pc"
-            (state_dir / "update-auth").mkdir(parents=True)
+            state_dir = self.data_home / "solstone"
+            (state_dir / "update-auth").mkdir(parents=True, exist_ok=True)
             state_file = state_dir / "update-auth" / "state.json"
             state_file.write_text(json.dumps({"policy_generation": 1}), encoding="utf-8")
             stage_dir = self.work / "stage-pc"
@@ -1736,11 +1736,13 @@ class TestPQInstaller(HermeticInstallerTestCase):
             inst2 = s2_dir / "install.sh"
             build_installer(REPO_ROOT, inst1, platform_pub_path=pub, platform_key_id=pin.key_id, origin=s1.origin, native_test_pins=s1.native_pins)
             build_installer(REPO_ROOT, inst2, platform_pub_path=pub, platform_key_id=pin.key_id, origin=s2.origin, native_test_pins=s2.native_pins)
-            verifier = _write_pq_verifier_double(self.work / "solstone-g5", log_file=self.verifier_log)
+            g5_root = self.work / "g5-root"
+            (g5_root / "usr" / "bin").mkdir(parents=True)
+            verifier = _write_pq_verifier_double(g5_root / "usr" / "bin" / "solstone", log_file=self.verifier_log)
             tf1, of1 = self._write_pq_files("g5-1", www1, "2.0.50")
             tf2, of2 = self._write_pq_files("g5-2", www2, "2.0.51")
             stage_dir = self.work / "stage-g5"
-            env = {**self.env, "SOLSTONE_STAGE_DIR": str(stage_dir)}
+            env = {**self.env, "SOLSTONE_STAGE_DIR": str(stage_dir), "SOLSTONE_FAKE_ROOT": str(g5_root)}
             env.pop("SOLSTONE_HELPER", None)
             # Install v1 cli + desktop
             r1 = subprocess.run(
@@ -1792,6 +1794,128 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertIn("platform_version=2.0.51\n", hdr_fin)
             self.assertIn("phase=complete\n", hdr_fin)
             self.assertNotIn("intended_platform_version=", hdr_fin)
+
+    def test_explicit_pq_args_bind_installed_verifier_and_durable_owner_state(self):
+        with ephemeral_keypair("pq explicit bind") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("pkg-bind", sec, pub, pin, version="2.0.50")
+            fake_root = self.work / "bind-root"
+            (fake_root / "usr" / "bin").mkdir(parents=True)
+            _write_pq_verifier_double(fake_root / "usr" / "bin" / "solstone", log_file=self.verifier_log, tag="pkg-wrap")
+            core_sol = _write_pq_verifier_double(
+                fake_root / "usr" / "bin" / "solstone-core-sol", log_file=self.verifier_log, tag="pkg-elf",
+            )
+            spoof = _write_pq_verifier_double(self.work / "spoof-solstone", log_file=self.verifier_log, tag="spoof")
+            (self.fake_db / "deb").mkdir(parents=True, exist_ok=True)
+            (self.fake_db / "deb" / "solstone-journal").write_text("INSTALLED solstone-journal 2.0.50 amd64\n", encoding="utf-8")
+
+            owner_state = self.data_home / "solstone"
+            alt_state = self.work / "alt-empty-state"
+            alt_state.mkdir(parents=True)
+            base_trust_b, offer_g1_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.50")
+            trust_g1_obj = json.loads(base_trust_b.decode("utf-8"))
+            trust_g1_obj["policy_generation"] = 1
+            trust_g1_b = json.dumps(trust_g1_obj).encode("utf-8")
+            trust_g2_b = json.dumps({**trust_g1_obj, "policy_generation": 2}).encode("utf-8")
+            bad_offer_b = _build_offer_for_server_root(
+                www, lane="release", coordinate="2.0.50",
+                corrupt_path="solstone/release/2.0.50/solstone-linux_2.0.37-1_amd64.deb",
+            )[1]
+            t1, o1 = self.work / "bind-t1.cbor", self.work / "bind-o1.cose"
+            t2, o_bad = self.work / "bind-t2.cbor", self.work / "bind-obad.cose"
+            t1.write_bytes(trust_g1_b)
+            o1.write_bytes(offer_g1_b)
+            t2.write_bytes(trust_g2_b)
+            o_bad.write_bytes(bad_offer_b)
+
+            env = {
+                **self.env,
+                "SOLSTONE_FAKE_ROOT": str(fake_root),
+                "SOLSTONE_STAGE_DIR": str(self.work / "stage-bind"),
+            }
+            env.pop("SOLSTONE_HELPER", None)
+
+            # 1. Spoofed --pq-verifier (including root-owned /usr/bin/true) is refused on installed package host.
+            for bad_v in (str(spoof), "/usr/bin/true"):
+                r_bad = subprocess.run(
+                    [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                     "--pq-verifier", bad_v, "--pq-trust", str(t1), "--pq-offer", str(o1), "--json"],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(r_bad.returncode, 0, bad_v)
+                self.assertEqual(json.loads(r_bad.stdout)["root_code"], "verifier-missing", (bad_v, r_bad.stdout))
+
+            # 2. Alternate --pq-state-dir diverging from owner data dir is refused.
+            r_alt = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(core_sol), "--pq-trust", str(t1), "--pq-offer", str(o1),
+                 "--pq-state-dir", str(alt_state), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(r_alt.returncode, 0)
+            self.assertEqual(json.loads(r_alt.stdout)["root_code"], "signature-invalid", r_alt.stdout)
+
+            # 3. Omitting --pq-state-dir still binds owner's durable state and commits trust gen 2 before bad offer refusal.
+            r_g2 = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(core_sol), "--pq-trust", str(t2), "--pq-offer", str(o_bad), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(r_g2.returncode, 0)
+            self.assertEqual(json.loads(r_g2.stdout)["root_code"], "signature-invalid", r_g2.stdout)
+            persisted = json.loads((owner_state / "update-auth" / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(persisted["policy_generation"], 2)
+
+            # 4. Replay of older gen-1 trust is refused both with and without --pq-state-dir.
+            for extra in ([], ["--pq-state-dir", str(owner_state)]):
+                r_old = subprocess.run(
+                    [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                     "--pq-verifier", str(core_sol), "--pq-trust", str(t1), "--pq-offer", str(o1), *extra, "--json"],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(r_old.returncode, 0)
+                self.assertEqual(json.loads(r_old.stdout)["root_code"], "signature-invalid", r_old.stdout)
+
+            # 5. Valid canonical package-owned solstone-core-sol + matching owner state + gen-2 trust succeeds.
+            _, o2_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.50")
+            o2 = self.work / "bind-o2.cose"
+            o2.write_bytes(o2_b)
+            r_ok = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(core_sol), "--pq-trust", str(t2), "--pq-offer", str(o2),
+                 "--pq-state-dir", str(owner_state), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+
+            # 6. PlatformMixed (tree journal prefix recorded, no package solstone-journal): binds to recorded tree prefix.
+            (self.fake_db / "deb" / "solstone-journal").unlink()
+            (self.fake_db / "deb" / "solstone-linux").unlink(missing_ok=True)
+            (self.etc_root / "solstone" / "install.conf").unlink(missing_ok=True)
+            tree_pfx = self.work / "mixed-tree-pfx"
+            tree_bin_dir = tree_pfx / "versions" / "2.0.50-abc123" / "bin"
+            tree_bin_dir.mkdir(parents=True)
+            tree_core = _write_pq_verifier_double(tree_bin_dir / "solstone-core-sol", log_file=self.verifier_log, tag="tree-elf")
+            (tree_pfx / "current").symlink_to("versions/2.0.50-abc123")
+            (owner_state / "install.conf").write_text(
+                f"[solstone]\nroute=tree\nphase=complete\nprefix={tree_pfx}\nverification=minisign+ml-dsa-65\n"
+                f"[component:journal]\nrole=journal\nroute=tree\nstatus=installed\nprefix={tree_pfx}\n",
+                encoding="utf-8",
+            )
+            r_mix_bad = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(spoof), "--pq-trust", str(t2), "--pq-offer", str(o2),
+                 "--pq-state-dir", str(owner_state), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(r_mix_bad.returncode, 0)
+            self.assertEqual(json.loads(r_mix_bad.stdout)["root_code"], "verifier-missing", r_mix_bad.stdout)
+            r_mix_ok = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(tree_core), "--pq-trust", str(t2), "--pq-offer", str(o2),
+                 "--pq-state-dir", str(owner_state), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_mix_ok.returncode, 0, r_mix_ok.stdout + r_mix_ok.stderr)
 
 
 if __name__ == "__main__":

@@ -1982,7 +1982,282 @@ pq_probe_verifier_capability() {
     return 2
 }
 
+pq_pkg_owns_verifier_path() {
+    ppovp_canon="$1"
+    ppovp_route="$2"
+    [ -n "$ppovp_canon" ] && [ ! -L "$ppovp_canon" ] && [ -f "$ppovp_canon" ] && [ -x "$ppovp_canon" ] || return 1
+    ppovp_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+    if package_tools_faked; then
+        [ "$ppovp_uid" -ne 0 ] && [ "$TEST_SEAM" -eq 1 ] || return 1
+        ppovp_base="${SOLSTONE_FAKE_ROOT:-}"
+        for ppovp_rel in /usr/bin/solstone /usr/bin/solstone-core-sol; do
+            ppovp_exp=$(pq_canonicalize_executable "${ppovp_base}${ppovp_rel}" 2>/dev/null || true)
+            if [ -n "$ppovp_exp" ] && [ "$ppovp_canon" = "$ppovp_exp" ]; then
+                return 0
+            fi
+        done
+        return 1
+    fi
+    case "$ppovp_canon" in
+        /usr/bin/solstone|/usr/bin/solstone-core-sol|/bin/solstone|/bin/solstone-core-sol) ;;
+        *) return 1 ;;
+    esac
+    pq_check_root_provenance "$ppovp_canon" || return 1
+    if [ "$ppovp_route" = "deb" ]; then
+        ppovp_s=$(dpkg-query -S "$ppovp_canon" 2>/dev/null) || return 1
+        printf '%s\n' "$ppovp_s" | awk -v want="$ppovp_canon" '
+            {
+                idx = index($0, ": ")
+                if (idx == 0) next
+                pkg = substr($0, 1, idx - 1)
+                path = substr($0, idx + 2)
+                if (path == want && (pkg == "solstone-journal" || pkg ~ /^solstone-journal:[A-Za-z0-9._-]+$/)) {
+                    ok = 1
+                }
+            }
+            END { exit !ok }
+        '
+        return $?
+    elif [ "$ppovp_route" = "rpm" ]; then
+        ppovp_qf=$(rpm -qf --qf '%{NAME}\n' "$ppovp_canon" 2>/dev/null) || return 1
+        [ "$ppovp_qf" = "solstone-journal" ]
+        return $?
+    fi
+    return 1
+}
+
+pq_tree_owns_verifier_path() {
+    ptovp_canon="$1"
+    ptovp_prefix="$2"
+    [ -n "$ptovp_canon" ] && [ -n "$ptovp_prefix" ] || return 1
+    [ ! -L "$ptovp_canon" ] && [ -f "$ptovp_canon" ] && [ -x "$ptovp_canon" ] || return 1
+    pq_check_root_provenance "$ptovp_canon" || return 1
+    for ptovp_name in solstone solstone-core-sol; do
+        ptovp_cur=$(pq_canonicalize_executable "${ptovp_prefix}/current/bin/${ptovp_name}" 2>/dev/null || true)
+        if [ -n "$ptovp_cur" ] && [ "$ptovp_canon" = "$ptovp_cur" ]; then
+            return 0
+        fi
+    done
+    [ ! -L "${ptovp_prefix}/versions" ] && [ -d "${ptovp_prefix}/versions" ] || return 1
+    ptovp_vroot=$(readlink -f -- "${ptovp_prefix}/versions" 2>/dev/null || true)
+    [ -n "$ptovp_vroot" ] || return 1
+    case "$ptovp_canon" in
+        "${ptovp_vroot}"/*/bin/solstone)
+            ptovp_tail="${ptovp_canon#"${ptovp_vroot}/"}"
+            ptovp_seg="${ptovp_tail%/bin/solstone}"
+            ;;
+        "${ptovp_vroot}"/*/bin/solstone-core-sol)
+            ptovp_tail="${ptovp_canon#"${ptovp_vroot}/"}"
+            ptovp_seg="${ptovp_tail%/bin/solstone-core-sol}"
+            ;;
+        *) return 1 ;;
+    esac
+    case "$ptovp_seg" in
+        ""|.|..|*/*) return 1 ;;
+    esac
+    return 0
+}
+
+pq_canonical_dir_target() {
+    pcdt_cur="$1"
+    [ -n "$pcdt_cur" ] || return 1
+    case "$pcdt_cur" in
+        /*) ;;
+        *) return 1 ;;
+    esac
+    pcdt_suffix=""
+    pcdt_hops=0
+    while [ "$pcdt_hops" -lt 64 ]; do
+        [ ! -L "$pcdt_cur" ] || return 1
+        if [ -e "$pcdt_cur" ]; then
+            [ -d "$pcdt_cur" ] || return 1
+            pcdt_base=$(readlink -f -- "$pcdt_cur" 2>/dev/null || true)
+            [ -n "$pcdt_base" ] || return 1
+            if [ -z "$pcdt_suffix" ]; then
+                printf '%s\n' "$pcdt_base"
+            elif [ "$pcdt_base" = "/" ]; then
+                printf '%s\n' "$pcdt_suffix"
+            else
+                printf '%s%s\n' "$pcdt_base" "$pcdt_suffix"
+            fi
+            return 0
+        fi
+        pcdt_seg=$(basename -- "$pcdt_cur")
+        case "$pcdt_seg" in
+            ""|.|..) return 1 ;;
+        esac
+        pcdt_suffix="/${pcdt_seg}${pcdt_suffix}"
+        pcdt_next=$(dirname -- "$pcdt_cur")
+        [ "$pcdt_next" != "$pcdt_cur" ] || return 1
+        pcdt_cur="$pcdt_next"
+        pcdt_hops=$((pcdt_hops + 1))
+    done
+    return 1
+}
+
+# Validate owner state directory (including safe privilege drop under sudo -E / uid 0)
+# and prepare/commit PQ_TRUST into owner's durable update-auth/state.json.
+# Usage: pq_prepare_durable_state <dir>
+# Sets: PQ_STATE_DIR, PQ_STATE_OWNER_UID, IPM_DROP_OWNER, IPM_DROP_UID, IPM_DROP_GID,
+#       IPM_DROP_TOOL, IPM_DROP_BIN, IPM_OWNER_BASE, IPM_TARGET_STATE_DIR
+pq_prepare_durable_state() {
+    ppds_dir="$1"
+    if [ -z "$ppds_dir" ] || [ -L "$ppds_dir" ]; then
+        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+    fi
+    ppds_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+    ppds_data_owner=""
+    ppds_data_group=""
+    IPM_DROP_OWNER=0
+    IPM_DROP_UID=""
+    IPM_DROP_GID=""
+    IPM_DROP_TOOL=""
+    IPM_DROP_BIN=""
+    IPM_OWNER_BASE=""
+    IPM_TARGET_STATE_DIR="$ppds_dir"
+    PQ_STATE_OWNER_UID=""
+    if [ "$ppds_uid" -eq 0 ]; then
+        ppds_ug=$(pq_nearest_existing_uid_gid "$ppds_dir") \
+            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        # shellcheck disable=SC2086
+        set -- $ppds_ug
+        ppds_data_owner="${1:-}"
+        ppds_data_group="${2:-}"
+        case "$ppds_data_owner:$ppds_data_group" in
+            *[!0-9:]*|*:*[!0-9]*|:*)
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+                ;;
+        esac
+    fi
+    if [ "$ppds_uid" -eq 0 ] && [ "$ppds_data_owner" != "0" ]; then
+        # Elevated run with non-root owner state directory (for example sudo -E):
+        # durably commit verified trust before offer/target verification by dropping to
+        # the verified owner UID:GID via setpriv (or chroot --userspec fallback) so
+        # policy/revocation updates persist across restarts without ever creating
+        # root-owned files under the owner's home.
+        case "$ppds_data_owner" in
+            ""|0|0*|*[!0-9]*)
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+                ;;
+        esac
+        if [ -n "${SUDO_UID:-}" ]; then
+            case "${SUDO_UID}:${SUDO_GID:-}" in
+                [1-9]*:[1-9]*) ;;
+                *) report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@" ;;
+            esac
+            case "${SUDO_UID}${SUDO_GID}" in
+                *[!0-9]*) report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@" ;;
+            esac
+            if [ "$SUDO_UID" != "$ppds_data_owner" ]; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+            IPM_DROP_GID="$SUDO_GID"
+        else
+            ppds_pw_gid=$(awk -F: -v u="$ppds_data_owner" '$3 == u { c++; g = $4 } END { if (c == 1 && g ~ /^[1-9][0-9]*$/) print g }' /etc/passwd 2>/dev/null || true)
+            if [ -z "$ppds_pw_gid" ]; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+            IPM_DROP_GID="$ppds_pw_gid"
+        fi
+        ppds_sys_path="/usr/sbin:/usr/bin:/sbin:/bin"
+        if IPM_DROP_BIN=$(PATH="$ppds_sys_path" command -v setpriv 2>/dev/null); then
+            IPM_DROP_TOOL="setpriv"
+        elif IPM_DROP_BIN=$(PATH="$ppds_sys_path" command -v chroot 2>/dev/null); then
+            IPM_DROP_TOOL="chroot"
+        else
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        case "${XDG_DATA_HOME:-}" in
+            /*) IPM_OWNER_BASE="${XDG_DATA_HOME%/}" ;;
+            *) IPM_OWNER_BASE="${HOME%/}" ;;
+        esac
+        if [ -z "$IPM_OWNER_BASE" ] || [ "$IPM_OWNER_BASE" = "/" ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        pq_check_owner_path_prefix "$ppds_dir" "$IPM_OWNER_BASE" "$ppds_data_owner" \
+            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        pq_check_state_tree_no_symlinks "$ppds_dir" "$ppds_data_owner" \
+            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        IPM_DROP_OWNER=1
+        IPM_DROP_UID="$ppds_data_owner"
+        PQ_STATE_OWNER_UID="$ppds_data_owner"
+    else
+        ppds_expect_uid=""
+        if [ "$ppds_uid" -eq 0 ]; then
+            ppds_expect_uid="0"
+            PQ_STATE_OWNER_UID="0"
+        fi
+        if [ ! -e "$ppds_dir" ]; then
+            if ! (umask 077 && mkdir -p -- "$ppds_dir" 2>/dev/null); then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+        fi
+        if [ ! -d "$ppds_dir" ] || ! pq_check_state_tree_no_symlinks "$ppds_dir" "$ppds_expect_uid"; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        ppds_canon=$(readlink -f -- "$ppds_dir" 2>/dev/null || true)
+        if [ -z "$ppds_canon" ] || [ ! -d "$ppds_canon" ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        PQ_STATE_DIR="$ppds_canon"
+    fi
+}
+
+pq_commit_durable_trust() {
+    pcdt_trust="$1"
+    if [ "$IPM_DROP_OWNER" -eq 1 ]; then
+        pcdt_drop_dir=$(umask 077; mktemp -d /var/tmp/.solstone-pq-trust.XXXXXXXXXX 2>/dev/null || true)
+        if [ -z "$pcdt_drop_dir" ] || [ ! -d "$pcdt_drop_dir" ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        PQ_TRUST_DROP_DIR="$pcdt_drop_dir"
+        if ! cp -- "$pcdt_trust" "${pcdt_drop_dir}/trust.cbor" \
+            || ! chmod 0600 "${pcdt_drop_dir}/trust.cbor" \
+            || ! chown "${IPM_DROP_UID}:${IPM_DROP_GID}" "$pcdt_drop_dir" "${pcdt_drop_dir}/trust.cbor"; then
+            rm -rf -- "$pcdt_drop_dir" 2>/dev/null || true
+            PQ_TRUST_DROP_DIR=""
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        pcdt_vt_rc=0
+        if [ "$IPM_DROP_TOOL" = "setpriv" ]; then
+            "$IPM_DROP_BIN" --reuid="$IPM_DROP_UID" --regid="$IPM_DROP_GID" --clear-groups -- \
+                "$PQ_VERIFIER" update --verify-trust \
+                --trust "${pcdt_drop_dir}/trust.cbor" \
+                --state-dir "$IPM_TARGET_STATE_DIR" >/dev/null 2>&1 || pcdt_vt_rc=$?
+        else
+            "$IPM_DROP_BIN" --userspec="${IPM_DROP_UID}:${IPM_DROP_GID}" --groups="" / \
+                "$PQ_VERIFIER" update --verify-trust \
+                --trust "${pcdt_drop_dir}/trust.cbor" \
+                --state-dir "$IPM_TARGET_STATE_DIR" >/dev/null 2>&1 || pcdt_vt_rc=$?
+        fi
+        rm -rf -- "$pcdt_drop_dir" 2>/dev/null || true
+        PQ_TRUST_DROP_DIR=""
+        if [ "$pcdt_vt_rc" -ne 0 ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        pq_check_owner_path_prefix "$IPM_TARGET_STATE_DIR" "$IPM_OWNER_BASE" "$IPM_DROP_UID" \
+            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        if [ ! -d "$IPM_TARGET_STATE_DIR" ] || [ -L "$IPM_TARGET_STATE_DIR" ] \
+            || [ ! -f "${IPM_TARGET_STATE_DIR}/update-auth/state.json" ] || [ -L "${IPM_TARGET_STATE_DIR}/update-auth/state.json" ] \
+            || ! pq_check_state_tree_no_symlinks "$IPM_TARGET_STATE_DIR" "$IPM_DROP_UID"; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        pcdt_canon=$(readlink -f -- "$IPM_TARGET_STATE_DIR" 2>/dev/null || true)
+        if [ -z "$pcdt_canon" ] || [ ! -d "$pcdt_canon" ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        PQ_STATE_DIR="$pcdt_canon"
+    else
+        if ! "$PQ_VERIFIER" update --verify-trust \
+            --trust "$pcdt_trust" \
+            --state-dir "$PQ_STATE_DIR" >/dev/null 2>&1; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+    fi
+}
+
 init_pq_mode() {
+    ipm_explicit=0
     if [ -n "$OPT_PQ_VERIFIER" ] || [ -n "$OPT_PQ_TRUST" ] || [ -n "$OPT_PQ_OFFER" ] || [ -n "$OPT_PQ_STATE_DIR" ]; then
         if [ -z "$OPT_PQ_VERIFIER" ] || [ -z "$OPT_PQ_TRUST" ] || [ -z "$OPT_PQ_OFFER" ]; then
             report_exit "refusal" "missing-value" "@{installer-needs-a-value-see:d ["--pq-verifier", "--help"]}@"
@@ -1990,27 +2265,10 @@ init_pq_mode() {
         pq_check_safe_path_arg "$OPT_PQ_VERIFIER" "--pq-verifier"
         pq_check_safe_path_arg "$OPT_PQ_TRUST" "--pq-trust"
         pq_check_safe_path_arg "$OPT_PQ_OFFER" "--pq-offer"
-        # Canonicalize before any component mutation so flipping current never swaps the verifier.
-        PQ_VERIFIER=$(pq_canonicalize_executable "$OPT_PQ_VERIFIER") \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
-        pq_check_root_provenance "$PQ_VERIFIER" \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
-        PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
-        PQ_OFFER="${SCRATCH_DIR}/pq-offer.cose"
-        pq_stage_input_file "$OPT_PQ_TRUST" "$PQ_TRUST" 1048576 "trust.cbor"
-        pq_stage_input_file "$OPT_PQ_OFFER" "$PQ_OFFER" 131072 "offer.cose"
         if [ -n "$OPT_PQ_STATE_DIR" ]; then
             pq_check_safe_path_arg "$OPT_PQ_STATE_DIR" "--pq-state-dir"
-            if [ -L "$OPT_PQ_STATE_DIR" ] || [ ! -d "$OPT_PQ_STATE_DIR" ]; then
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
-            fi
-            PQ_STATE_DIR=$(readlink -f -- "$OPT_PQ_STATE_DIR" 2>/dev/null || true)
-            if [ -z "$PQ_STATE_DIR" ] || [ ! -d "$PQ_STATE_DIR" ]; then
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
-            fi
         fi
-        PQ_ACTIVE=1
-        return 0
+        ipm_explicit=1
     fi
 
     # Early defense-in-depth bridge self-detection before fetching or parsing platform.json.
@@ -2022,6 +2280,7 @@ init_pq_mode() {
     ipm_soft_detected=0
     ipm_requires_prod_origin=0
     ipm_recorded_jprefix=""
+    ipm_pkg_rcpt_present=0
 
     ipm_tree_rcpt=$(tree_receipt_path)
     if [ -f "$ipm_tree_rcpt" ] && [ ! -L "$ipm_tree_rcpt" ] && [ -r "$ipm_tree_rcpt" ]; then
@@ -2092,6 +2351,7 @@ init_pq_mode() {
     ipm_pkg_rcpt=$(package_receipt_path)
     if [ -f "$ipm_pkg_rcpt" ] && [ ! -L "$ipm_pkg_rcpt" ] && [ -r "$ipm_pkg_rcpt" ] \
         && ! package_receipt_records_nothing "$ipm_pkg_rcpt"; then
+        ipm_pkg_rcpt_present=1
         ipm_pkg_hard=0
         ipm_pkg_soft=0
         if [ "$(receipt_value "$ipm_pkg_rcpt" solstone verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
@@ -2131,7 +2391,8 @@ init_pq_mode() {
 
     ipm_locked_pkg_verifier=""
     ipm_pkg_ver=""
-    if [ -z "$ipm_recorded_jprefix" ]; then
+    ipm_pv_rc=1
+    if [ "$ipm_explicit" -eq 1 ] || [ -z "$ipm_recorded_jprefix" ]; then
         ipm_pv_rc=0
         pq_find_package_owned_verifier || ipm_pv_rc=$?
         if [ "$ipm_pv_rc" -eq 0 ]; then
@@ -2144,6 +2405,86 @@ init_pq_mode() {
                 fi
             fi
         fi
+    fi
+
+    if [ "$ipm_explicit" -eq 1 ]; then
+        if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
+            report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
+        fi
+        # Canonicalize before any component mutation so flipping current never swaps the verifier.
+        PQ_VERIFIER=$(pq_canonicalize_executable "$OPT_PQ_VERIFIER") \
+            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        pq_check_root_provenance "$PQ_VERIFIER" \
+            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+
+        ipm_exp_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+        ipm_is_pkg_ctx=0
+        case "${OPT_ROUTE:-}" in
+            package|deb|rpm) ipm_is_pkg_ctx=1 ;;
+        esac
+        if [ "$ipm_pv_rc" -eq 0 ] || [ "$ipm_pkg_rcpt_present" -eq 1 ] || [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
+            ipm_is_pkg_ctx=1
+        fi
+
+        # Bind explicit --pq-verifier to the verified installed verifier identity.
+        if [ "$ipm_pv_rc" -eq 0 ]; then
+            pq_pkg_owns_verifier_path "$PQ_VERIFIER" "$IPMV_ROUTE" \
+                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        elif [ "$ipm_pv_rc" -eq 3 ]; then
+            if [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
+                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            fi
+        elif [ "$ipm_is_pkg_ctx" -eq 1 ]; then
+            if [ -n "$ipm_recorded_jprefix" ]; then
+                pq_tree_owns_verifier_path "$PQ_VERIFIER" "$ipm_recorded_jprefix" \
+                    || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            elif [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
+                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            fi
+        fi
+
+        PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
+        PQ_OFFER="${SCRATCH_DIR}/pq-offer.cose"
+        pq_stage_input_file "$OPT_PQ_TRUST" "$PQ_TRUST" 1048576 "trust.cbor"
+        pq_stage_input_file "$OPT_PQ_OFFER" "$PQ_OFFER" 131072 "offer.cose"
+
+        # Bind delegated package/elevated/production/stateful checks to the owner's durable
+        # update-auth state directory (including safe sudo -E privilege drop & trust commit).
+        ipm_bind_state="$ipm_is_pkg_ctx"
+        if [ -n "$ipm_data_dir" ] && { [ -e "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ]; }; then
+            ipm_bind_state=1
+        fi
+        if [ "$ipm_bind_state" -eq 1 ]; then
+            if [ -z "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ]; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+            ipm_canon_owner=$(pq_canonical_dir_target "$ipm_data_dir" 2>/dev/null || true)
+            if [ -z "$ipm_canon_owner" ]; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+            if [ -n "$OPT_PQ_STATE_DIR" ]; then
+                if [ -L "$OPT_PQ_STATE_DIR" ] || [ ! -d "$OPT_PQ_STATE_DIR" ]; then
+                    report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
+                fi
+                ipm_canon_opt=$(readlink -f -- "$OPT_PQ_STATE_DIR" 2>/dev/null || true)
+                if [ -z "$ipm_canon_opt" ] || [ "$ipm_canon_opt" != "$ipm_canon_owner" ]; then
+                    report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
+                fi
+            fi
+            pq_prepare_durable_state "$ipm_data_dir"
+            pq_commit_durable_trust "$PQ_TRUST"
+        elif [ -n "$OPT_PQ_STATE_DIR" ]; then
+            if [ -L "$OPT_PQ_STATE_DIR" ] || [ ! -d "$OPT_PQ_STATE_DIR" ] \
+                || ! pq_check_state_tree_no_symlinks "$OPT_PQ_STATE_DIR"; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
+            fi
+            PQ_STATE_DIR=$(readlink -f -- "$OPT_PQ_STATE_DIR" 2>/dev/null || true)
+            if [ -z "$PQ_STATE_DIR" ] || [ ! -d "$PQ_STATE_DIR" ]; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
+            fi
+        fi
+        PQ_ACTIVE=1
+        return 0
     fi
 
     if [ "$ipm_hard_detected" -eq 0 ] && [ "$ipm_soft_detected" -eq 0 ]; then
@@ -2184,153 +2525,13 @@ init_pq_mode() {
         fi
     fi
 
-    if [ -z "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ]; then
-        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-    fi
-    ipm_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
-    ipm_data_owner=""
-    ipm_data_group=""
-    ipm_drop_owner=0
-    ipm_drop_gid=""
-    PQ_STATE_OWNER_UID=""
-    if [ "$ipm_uid" -eq 0 ]; then
-        ipm_ug=$(pq_nearest_existing_uid_gid "$ipm_data_dir") \
-            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        # shellcheck disable=SC2086
-        set -- $ipm_ug
-        ipm_data_owner="${1:-}"
-        ipm_data_group="${2:-}"
-        case "$ipm_data_owner:$ipm_data_group" in
-            *[!0-9:]*|*:*[!0-9]*|:*)
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-                ;;
-        esac
-    fi
-    if [ "$ipm_uid" -eq 0 ] && [ "$ipm_data_owner" != "0" ]; then
-        # Elevated run with non-root owner state directory (for example sudo -E):
-        # durably commit verified trust before fetching offer.cose by dropping to the
-        # verified owner UID:GID via setpriv so policy/revocation updates persist across
-        # restarts without ever creating root-owned files under the owner's home.
-        # Refuse before package mutation if owner identity or durable state is unsafe.
-        case "$ipm_data_owner" in
-            ""|0|0*|*[!0-9]*)
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-                ;;
-        esac
-        if [ -n "${SUDO_UID:-}" ]; then
-            case "${SUDO_UID}:${SUDO_GID:-}" in
-                [1-9]*:[1-9]*) ;;
-                *) report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@" ;;
-            esac
-            case "${SUDO_UID}${SUDO_GID}" in
-                *[!0-9]*) report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@" ;;
-            esac
-            if [ "$SUDO_UID" != "$ipm_data_owner" ]; then
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-            fi
-            ipm_drop_gid="$SUDO_GID"
-        else
-            ipm_pw_gid=$(awk -F: -v u="$ipm_data_owner" '$3 == u { c++; g = $4 } END { if (c == 1 && g ~ /^[1-9][0-9]*$/) print g }' /etc/passwd 2>/dev/null || true)
-            if [ -z "$ipm_pw_gid" ]; then
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-            fi
-            ipm_drop_gid="$ipm_pw_gid"
-        fi
-        ipm_sys_path="/usr/sbin:/usr/bin:/sbin:/bin"
-        ipm_drop_tool=""
-        ipm_drop_bin=""
-        if ipm_drop_bin=$(PATH="$ipm_sys_path" command -v setpriv 2>/dev/null); then
-            ipm_drop_tool="setpriv"
-        elif ipm_drop_bin=$(PATH="$ipm_sys_path" command -v chroot 2>/dev/null); then
-            ipm_drop_tool="chroot"
-        else
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        ipm_owner_base=""
-        case "${XDG_DATA_HOME:-}" in
-            /*) ipm_owner_base="${XDG_DATA_HOME%/}" ;;
-            *) ipm_owner_base="${HOME%/}" ;;
-        esac
-        [ -n "$ipm_owner_base" ] || ipm_owner_base="/"
-        if [ "$ipm_owner_base" != "/" ]; then
-            pq_check_owner_path_prefix "$ipm_data_dir" "$ipm_owner_base" "$ipm_data_owner" \
-                || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        pq_check_state_tree_no_symlinks "$ipm_data_dir" "$ipm_data_owner" \
-            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        ipm_drop_owner=1
-        PQ_STATE_OWNER_UID="$ipm_data_owner"
-    else
-        if [ ! -e "$ipm_data_dir" ]; then
-            if ! (umask 077 && mkdir -p -- "$ipm_data_dir" 2>/dev/null); then
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-            fi
-        fi
-        if [ ! -d "$ipm_data_dir" ] || ! pq_check_state_tree_no_symlinks "$ipm_data_dir"; then
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        ipm_canon_data_dir=$(readlink -f -- "$ipm_data_dir" 2>/dev/null || true)
-        if [ -z "$ipm_canon_data_dir" ] || [ ! -d "$ipm_canon_data_dir" ]; then
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        PQ_STATE_DIR="$ipm_canon_data_dir"
-    fi
+    pq_prepare_durable_state "$ipm_data_dir"
 
     PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
     PQ_OFFER="${SCRATCH_DIR}/pq-offer.cose"
     fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/update-auth/v1/trust.cbor" "$PQ_TRUST" 1048576 "trust.cbor"
     chmod 0600 "$PQ_TRUST" 2>/dev/null || true
-    if [ "$ipm_drop_owner" -eq 1 ]; then
-        ipm_drop_dir=$(umask 077; mktemp -d /var/tmp/.solstone-pq-trust.XXXXXXXXXX 2>/dev/null || true)
-        if [ -z "$ipm_drop_dir" ] || [ ! -d "$ipm_drop_dir" ]; then
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        PQ_TRUST_DROP_DIR="$ipm_drop_dir"
-        if ! cp -- "$PQ_TRUST" "${ipm_drop_dir}/trust.cbor" \
-            || ! chmod 0600 "${ipm_drop_dir}/trust.cbor" \
-            || ! chown "${ipm_data_owner}:${ipm_drop_gid}" "$ipm_drop_dir" "${ipm_drop_dir}/trust.cbor"; then
-            rm -rf -- "$ipm_drop_dir" 2>/dev/null || true
-            PQ_TRUST_DROP_DIR=""
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        ipm_vt_rc=0
-        if [ "$ipm_drop_tool" = "setpriv" ]; then
-            "$ipm_drop_bin" --reuid="$ipm_data_owner" --regid="$ipm_drop_gid" --clear-groups -- \
-                "$PQ_VERIFIER" update --verify-trust \
-                --trust "${ipm_drop_dir}/trust.cbor" \
-                --state-dir "$ipm_data_dir" >/dev/null 2>&1 || ipm_vt_rc=$?
-        else
-            "$ipm_drop_bin" --userspec="${ipm_data_owner}:${ipm_drop_gid}" --groups="" / \
-                "$PQ_VERIFIER" update --verify-trust \
-                --trust "${ipm_drop_dir}/trust.cbor" \
-                --state-dir "$ipm_data_dir" >/dev/null 2>&1 || ipm_vt_rc=$?
-        fi
-        rm -rf -- "$ipm_drop_dir" 2>/dev/null || true
-        PQ_TRUST_DROP_DIR=""
-        if [ "$ipm_vt_rc" -ne 0 ]; then
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        if [ "$ipm_owner_base" != "/" ]; then
-            pq_check_owner_path_prefix "$ipm_data_dir" "$ipm_owner_base" "$ipm_data_owner" \
-                || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        if [ ! -d "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ] \
-            || [ ! -f "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ] \
-            || ! pq_check_state_tree_no_symlinks "$ipm_data_dir" "$ipm_data_owner"; then
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        ipm_canon_data_dir=$(readlink -f -- "$ipm_data_dir" 2>/dev/null || true)
-        if [ -z "$ipm_canon_data_dir" ] || [ ! -d "$ipm_canon_data_dir" ]; then
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-        PQ_STATE_DIR="$ipm_canon_data_dir"
-    else
-        if ! "$PQ_VERIFIER" update --verify-trust \
-            --trust "$PQ_TRUST" \
-            --state-dir "$PQ_STATE_DIR" >/dev/null 2>&1; then
-            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-        fi
-    fi
+    pq_commit_durable_trust "$PQ_TRUST"
     fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/update-auth/v1/solstone-linux-tree/${OPT_LANE}/offer.cose" "$PQ_OFFER" 131072 "offer.cose"
     chmod 0600 "$PQ_OFFER" 2>/dev/null || true
     PQ_ACTIVE=1

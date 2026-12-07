@@ -1224,6 +1224,55 @@ class TestRepos(unittest.TestCase):
         self.assertEqual(ctx.exception.name, SCHEMA_INVALID)
         self.assertEqual(set(dest.objects.keys()), keys_before)
 
+        # TOCTOU proof (a): even if repo_dir's tampered RPM is swapped back to the valid RPM right
+        # before verify_signed_rpm runs, verification uses the private 0700 capture and refuses with zero writes.
+        from unittest import mock
+        import solstone_platform.repo_publish as rp_mod
+
+        valid_rpm_bytes = (repo_out / rpm_entry["final_repo_key"]).read_bytes()
+        toctou_bad_dir = work / "toctou-bad-repo"
+        shutil.copytree(tampered_dir, toctou_bad_dir)
+        real_verify_rpm = rp_mod.verify_signed_rpm
+        seen_paths: list[Path] = []
+
+        def _swap_back_to_valid(rpm_path: Path, asc_bytes: bytes) -> None:
+            seen_paths.append(rpm_path)
+            (toctou_bad_dir / rpm_entry["final_repo_key"]).write_bytes(valid_rpm_bytes)
+            real_verify_rpm(rpm_path, asc_bytes)
+
+        with mock.patch.object(rp_mod, "verify_signed_rpm", side_effect=_swap_back_to_valid):
+            with self.assertRaises(Refusal) as ctx:
+                publish_repos(repo_dir=toctou_bad_dir, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(ctx.exception.name, RELEASE_COHERENCE)
+        self.assertEqual(set(dest.objects.keys()), keys_before)
+        self.assertTrue(seen_paths)
+        for sp in seen_paths:
+            self.assertFalse(sp.is_relative_to(toctou_bad_dir), f"reopened caller repo_dir: {sp}")
+
+        # TOCTOU proof (b): mutating repo_dir's RPM and deleting repo-manifest.json right after capture
+        # cannot alter verification or the uploaded bytes (exact authentic RPM bytes are uploaded).
+        toctou_good_dir = work / "toctou-good-repo"
+        shutil.copytree(repo_out, toctou_good_dir)
+        dest_race = FixtureDestination(pinset=pinset, platform_pin=self.platform_pin)
+        dest_race.put_if_absent(f"solstone/release/{coord}/platform.json", manifest_bytes, "application/json", "public, max-age=31536000, immutable")
+        dest_race.compare_and_swap("solstone/release/latest", f"{coord}\n".encode("utf-8"), "", "text/plain; charset=utf-8", "no-store, max-age=0")
+        good_seen_paths: list[Path] = []
+
+        def _corrupt_source_after_capture(rpm_path: Path, asc_bytes: bytes) -> None:
+            good_seen_paths.append(rpm_path)
+            (toctou_good_dir / rpm_entry["final_repo_key"]).write_bytes(b"CORRUPT-AFTER-CAPTURE")
+            (toctou_good_dir / "repo-manifest.json").unlink(missing_ok=True)
+            real_verify_rpm(rpm_path, asc_bytes)
+
+        with mock.patch.object(rp_mod, "verify_signed_rpm", side_effect=_corrupt_source_after_capture):
+            rep_race = publish_repos(repo_dir=toctou_good_dir, dest=dest_race, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(rep_race.version, coord)
+        self.assertTrue(good_seen_paths)
+        for sp in good_seen_paths:
+            self.assertFalse(sp.is_relative_to(toctou_good_dir), f"reopened caller repo_dir: {sp}")
+        uploaded_rpm = dest_race.objects[rpm_entry["final_repo_key"]].body
+        self.assertEqual(hashlib.sha256(uploaded_rpm).hexdigest(), rpm_entry["final_sha256"])
+
         # Valid publish_repos succeeds against FixtureDestination without remote offer.cose
         rep1 = publish_repos(repo_dir=repo_out, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
         self.assertEqual(rep1.version, coord)
