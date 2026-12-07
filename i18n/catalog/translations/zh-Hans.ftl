@@ -148,6 +148,7 @@ installer-desktop-solstone-desktop-role-desktop-version = { "  - desktop: solsto
 installer-desktop-source-commit-is-invalid = Desktop 源提交无效
 installer-desktop-source-dirty-must-be-boolean = desktop 的 { $arg1 } 必须是布尔值
 installer-disk-image = { $arg1 } 磁盘映像
+installer-downgrade-refused = solstone 只会向前更新（{ $arg1 } 早于 { $arg2 }）。未做任何更改。如果你传入了 { $arg3 }，去掉它再运行一次安装程序即可安装最新版本。
 installer-download = 下载
 installer-download-origin-default = 下载来源（默认：{ $arg1 }）
 installer-downloading = 正在下载 { $arg1 }
