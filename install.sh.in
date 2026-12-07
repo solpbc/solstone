@@ -65,6 +65,8 @@ PQ_VERIFIER=""
 PQ_TRUST=""
 PQ_OFFER=""
 PQ_STATE_DIR=""
+PQ_STATE_OWNER_UID=""
+PQ_TRUST_DROP_DIR=""
 MINISIGN_MODE="cli"
 # The journal's own installer, run by itself, installs into this prefix with
 # only its own receipt. This installer takes such a journal over where it is
@@ -106,6 +108,18 @@ DESKTOP_PREFLIGHT_DONE=0
 PKG_EXTRA_OPT=""
 MOVE_ROOT_CODE=""
 MOVE_ROOT_MESSAGE=""
+EMBEDDED_PKG_HELPER_SHA256=""
+ACTIVE_STAGED_PKG=""
+EXPECTED_STAGE_DIR="/var/cache/solstone/pkg-stage"
+PACKAGE_MORE_PENDING=0
+MUTATION_STARTED=0
+MUTATION_AMBIGUOUS=0
+PC_HAS_ADOPT_PRIOR=0
+PC_ADOPT_PRIOR_ROLE=""
+PC_ADOPT_PRIOR_ROUTE=""
+PC_ADOPT_PRIOR_NAME=""
+PC_ADOPT_PRIOR_VERSION=""
+PC_ADOPT_PRIOR_ARCH=""
 
 SCRATCH_DIR=""
 SELECTED_COMPONENTS=""
@@ -152,7 +166,48 @@ add_notice() {
     esac
 }
 
+mark_mutation_started() {
+    MUTATION_STARTED=1
+    if [ -n "${SCRATCH_DIR:-}" ] && [ -d "$SCRATCH_DIR" ]; then
+        : > "${SCRATCH_DIR}/.mutation-started" 2>/dev/null || true
+    fi
+}
+
+mark_mutation_ambiguous() {
+    MUTATION_STARTED=1
+    MUTATION_AMBIGUOUS=1
+    if [ -n "${SCRATCH_DIR:-}" ] && [ -d "$SCRATCH_DIR" ]; then
+        : > "${SCRATCH_DIR}/.mutation-started" 2>/dev/null || true
+        : > "${SCRATCH_DIR}/.mutation-ambiguous" 2>/dev/null || true
+    fi
+}
+
+current_mutation_state() {
+    if [ "${MUTATION_AMBIGUOUS:-0}" -eq 1 ] \
+        || { [ -n "${SCRATCH_DIR:-}" ] && [ -f "${SCRATCH_DIR}/.mutation-ambiguous" ]; }; then
+        printf 'ambiguous'
+    elif [ "${MUTATION_STARTED:-0}" -eq 1 ] \
+        || { [ -n "${SCRATCH_DIR:-}" ] && [ -f "${SCRATCH_DIR}/.mutation-started" ]; } \
+        || [ -n "${SUCCEEDED_COMPONENTS:-}" ] \
+        || [ -n "${REMOVED_COMPONENTS:-}" ]; then
+        printf 'started'
+    else
+        printf 'none'
+    fi
+}
+
 cleanup_scratch() {
+    if [ -n "${ACTIVE_STAGED_PKG:-}" ]; then
+        cs_staged="$ACTIVE_STAGED_PKG"
+        ACTIVE_STAGED_PKG=""
+        if [ "${PACKAGE_HELPER_READY:-0}" -eq 1 ] && [ -n "${helper_bin:-}" ] && [ -f "$helper_bin" ]; then
+            printf 'CLEAN_PKG_STAGE %s %s\n' "$cs_staged" "$$" | run_pkg_helper >/dev/null 2>&1 || true
+        fi
+    fi
+    if [ -n "${PQ_TRUST_DROP_DIR:-}" ] && [ -d "$PQ_TRUST_DROP_DIR" ]; then
+        rm -rf -- "$PQ_TRUST_DROP_DIR" 2>/dev/null || true
+        PQ_TRUST_DROP_DIR=""
+    fi
     if [ -n "$SCRATCH_DIR" ] && [ -d "$SCRATCH_DIR" ]; then
         rm -rf "$SCRATCH_DIR" 2>/dev/null || true
     fi
@@ -640,12 +695,13 @@ report_exit() {
         fi
 
         v_layer="${VERIFICATION_LAYERS:-not-completed}"
+        m_state=$(current_mutation_state)
 
         status_json="$status"
         [ "$status" != "success" ] && status_json="refusal"
 
-        printf '{"status":%s,"operation":%s,"prefix":%s,"root_code":%s,"message":%s,"lane":%s,"platform_version":%s,"arch":%s,"route":%s,"lock_state":%s,"snapshot_consistency":%s,"receipt_paths":%s,"notices":%s,"verification_layers":%s,"components":{%s}}\n' \
-            "$(json_string "$status_json")" "$(json_string "$operation")" "$(json_string "$OPT_PREFIX")" "$(json_string "$code")" "$(json_string "$message")" "$(json_string "$OPT_LANE")" "$(json_string "${RESOLVED_VERSION:-$OPT_VERSION}")" "$(json_string "$HOST_ARCH")" "$(json_string "$OPT_ROUTE")" "$(json_string "$lock_st")" "$(json_string "$snap_st")" "$receipts_json" "${OPT_NOTICES_JSON}" "$(json_string "$v_layer")" "$comp_json"
+        printf '{"status":%s,"operation":%s,"prefix":%s,"root_code":%s,"message":%s,"lane":%s,"platform_version":%s,"arch":%s,"route":%s,"lock_state":%s,"snapshot_consistency":%s,"receipt_paths":%s,"notices":%s,"verification_layers":%s,"mutation_state":%s,"components":{%s}}\n' \
+            "$(json_string "$status_json")" "$(json_string "$operation")" "$(json_string "$OPT_PREFIX")" "$(json_string "$code")" "$(json_string "$message")" "$(json_string "$OPT_LANE")" "$(json_string "${RESOLVED_VERSION:-$OPT_VERSION}")" "$(json_string "$HOST_ARCH")" "$(json_string "$OPT_ROUTE")" "$(json_string "$lock_st")" "$(json_string "$snap_st")" "$receipts_json" "${OPT_NOTICES_JSON}" "$(json_string "$v_layer")" "$(json_string "$m_state")" "$comp_json"
     else
         if [ "$status" = "success" ] && [ "$OPT_DRY_RUN" -eq 1 ]; then
             log_info "@{installer-preview-complete-no-changes-made:d}@"
@@ -1572,19 +1628,295 @@ pq_canonicalize_executable() {
     printf '%s\n' "$pce_resolved"
 }
 
+pq_check_root_provenance() {
+    [ "$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)" -eq 0 ] || return 0
+    pcrp_target="$1"
+    [ -n "$pcrp_target" ] && [ ! -L "$pcrp_target" ] && [ -f "$pcrp_target" ] && [ -x "$pcrp_target" ] || return 1
+    pcrp_stat=$(stat -c '%u %a' "$pcrp_target" 2>/dev/null) || return 1
+    # shellcheck disable=SC2086
+    set -- $pcrp_stat
+    [ $# -eq 2 ] && [ "$1" = "0" ] || return 1
+    case "$2" in ''|*[!0-7]*) return 1 ;; esac
+    pcrp_oct="0${2}"
+    [ $(( pcrp_oct & 0022 )) -eq 0 ] || return 1
+    pcrp_dir=$(dirname -- "$pcrp_target")
+    pcrp_hops=0
+    while [ "$pcrp_hops" -lt 64 ]; do
+        [ ! -L "$pcrp_dir" ] && [ -d "$pcrp_dir" ] || return 1
+        pcrp_dstat=$(stat -c '%u %a' "$pcrp_dir" 2>/dev/null) || return 1
+        # shellcheck disable=SC2086
+        set -- $pcrp_dstat
+        [ $# -eq 2 ] && [ "$1" = "0" ] || return 1
+        case "$2" in ''|*[!0-7]*) return 1 ;; esac
+        pcrp_doct="0${2}"
+        [ $(( pcrp_doct & 0022 )) -eq 0 ] || return 1
+        [ "$pcrp_dir" != "/" ] || break
+        pcrp_parent=$(dirname -- "$pcrp_dir")
+        [ "$pcrp_parent" != "$pcrp_dir" ] || break
+        pcrp_dir="$pcrp_parent"
+        pcrp_hops=$((pcrp_hops + 1))
+    done
+    case "$pcrp_target" in
+        */solstone)
+            pcrp_sib="$(dirname -- "$pcrp_target")/solstone-core-sol"
+            if [ -e "$pcrp_sib" ] || [ -L "$pcrp_sib" ]; then
+                [ ! -L "$pcrp_sib" ] && [ -f "$pcrp_sib" ] && [ -x "$pcrp_sib" ] || return 1
+                pcrp_sstat=$(stat -c '%u %a' "$pcrp_sib" 2>/dev/null) || return 1
+                # shellcheck disable=SC2086
+                set -- $pcrp_sstat
+                [ $# -eq 2 ] && [ "$1" = "0" ] || return 1
+                case "$2" in ''|*[!0-7]*) return 1 ;; esac
+                pcrp_soct="0${2}"
+                [ $(( pcrp_soct & 0022 )) -eq 0 ] || return 1
+            fi
+            ;;
+    esac
+    return 0
+}
+
+# Normalize raw deb/rpm version and return 0 iff it is a pre-`update` 2.0.30..2.0.48 release.
+pq_version_is_pre_update() {
+    pvipu_raw="$1"
+    case "$pvipu_raw" in
+        0:*) pvipu_raw="${pvipu_raw#0:}" ;;
+        *:*) return 1 ;;
+    esac
+    pvipu_core="${pvipu_raw%%-*}"
+    case "$pvipu_core" in
+        2.0.3[0-9]|2.0.4[0-8]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Inspect host (or non-root fake test) package DB for an installed solstone-journal package.
+# Returns: 0 = present with verified IPMV_BIN and IPMV_VER; 1 = absent; 3 = pre-namespace (<2.0.30).
+# Fails closed (verifier-missing) on half-installed/corrupt states, query exit > 1, or unowned/missing binary.
+pq_find_package_owned_verifier() {
+    IPMV_BIN=""
+    IPMV_VER=""
+    IPMV_ROUTE=""
+    ipmv_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+    if package_tools_faked; then
+        [ "$ipmv_uid" -ne 0 ] && [ -n "${SOLSTONE_FAKE_PKG_DB:-}" ] || return 1
+        ipmv_found=0
+        for ipmv_kind in deb rpm; do
+            ipmv_file="${SOLSTONE_FAKE_PKG_DB}/${ipmv_kind}/solstone-journal"
+            [ -e "$ipmv_file" ] || continue
+            if [ ! -f "$ipmv_file" ] || [ ! -r "$ipmv_file" ]; then
+                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            fi
+            # shellcheck disable=SC2046
+            set -- $(sed -n '1p' "$ipmv_file")
+            if [ "$#" -ne 4 ] || { [ "$1" != "INSTALLED" ] && [ "$1" != "UNCONFIGURED" ]; } || [ "$2" != "solstone-journal" ]; then
+                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            fi
+            IPMV_ROUTE="$ipmv_kind"
+            IPMV_VER="$3"
+            ipmv_found=1
+            break
+        done
+        [ "$ipmv_found" -eq 1 ] || return 1
+        case "$(installed_journal_command "$IPMV_VER")" in
+            journal) return 3 ;;
+        esac
+        ipmv_cand="/usr/bin/solstone"
+        [ -z "${SOLSTONE_FAKE_ROOT:-}" ] || ipmv_cand="${SOLSTONE_FAKE_ROOT}/usr/bin/solstone"
+        IPMV_BIN=$(pq_canonicalize_executable "$ipmv_cand") \
+            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        return 0
+    fi
+
+    if command -v dpkg-query >/dev/null 2>&1; then
+        ipmv_rc=0
+        ipmv_raw=$(dpkg-query -W -f='${db:Status-Abbrev}\t${Version}\n' solstone-journal 2>/dev/null) || ipmv_rc=$?
+        if [ "$ipmv_rc" -eq 0 ]; then
+            ipmv_lines=$(printf '%s\n' "$ipmv_raw" | awk 'NF > 0 { c++ } END { print c + 0 }')
+            [ "$ipmv_lines" -eq 1 ] \
+                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            ipmv_st=$(printf '%s\n' "$ipmv_raw" | awk -F '\t' 'NR == 1 { gsub(/[[:space:]]+/, "", $1); print $1 }')
+            ipmv_v=$(printf '%s\n' "$ipmv_raw" | awk -F '\t' 'NR == 1 { gsub(/[[:space:]]+/, "", $2); print $2 }')
+            case "$ipmv_st" in
+                ii|iU|iF|iW|it)
+                    [ -n "$ipmv_v" ] \
+                        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                    IPMV_ROUTE="deb"
+                    IPMV_VER="$ipmv_v"
+                    ;;
+                rc) ;;
+                *)
+                    report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                    ;;
+            esac
+        elif [ "$ipmv_rc" -ne 1 ]; then
+            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        fi
+    fi
+
+    if [ -z "$IPMV_ROUTE" ] && command -v rpm >/dev/null 2>&1; then
+        ipmv_rc=0
+        ipmv_raw=$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' solstone-journal 2>/dev/null) || ipmv_rc=$?
+        if [ "$ipmv_rc" -eq 0 ]; then
+            ipmv_lines=$(printf '%s\n' "$ipmv_raw" | awk 'NF > 0 { c++ } END { print c + 0 }')
+            [ "$ipmv_lines" -eq 1 ] \
+                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            IPMV_ROUTE="rpm"
+            IPMV_VER=$(printf '%s\n' "$ipmv_raw" | awk 'NR == 1 { gsub(/[[:space:]]+/, "", $0); print $0 }')
+            [ -n "$IPMV_VER" ] \
+                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        elif [ "$ipmv_rc" -ne 1 ]; then
+            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        fi
+    fi
+
+    [ -n "$IPMV_ROUTE" ] || return 1
+    case "$(installed_journal_command "$IPMV_VER")" in
+        journal) return 3 ;;
+    esac
+
+    ipmv_owned=0
+    if [ "$IPMV_ROUTE" = "deb" ]; then
+        if ipmv_s=$(dpkg-query -S /usr/bin/solstone 2>/dev/null); then
+            if printf '%s\n' "$ipmv_s" | awk '
+                {
+                    idx = index($0, ": ")
+                    if (idx == 0) next
+                    pkg = substr($0, 1, idx - 1)
+                    path = substr($0, idx + 2)
+                    if (path == "/usr/bin/solstone" && (pkg == "solstone-journal" || pkg ~ /^solstone-journal:[A-Za-z0-9._-]+$/)) {
+                        ok = 1
+                    }
+                }
+                END { exit !ok }
+            '; then
+                ipmv_owned=1
+            fi
+        fi
+    else
+        if ipmv_qf=$(rpm -qf --qf '%{NAME}\n' /usr/bin/solstone 2>/dev/null) && [ "$ipmv_qf" = "solstone-journal" ]; then
+            ipmv_owned=1
+        fi
+    fi
+    [ "$ipmv_owned" -eq 1 ] \
+        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+    IPMV_BIN=$(pq_canonicalize_executable /usr/bin/solstone) \
+        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+    pq_check_root_provenance "$IPMV_BIN" \
+        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+    return 0
+}
+
+pq_nearest_existing_uid_gid() {
+    pneu_cur="$1"
+    pneu_hops=0
+    while [ "$pneu_hops" -lt 64 ]; do
+        if [ -L "$pneu_cur" ]; then
+            return 1
+        fi
+        if [ -e "$pneu_cur" ]; then
+            stat -c '%u %g' "$pneu_cur" 2>/dev/null
+            return $?
+        fi
+        [ "$pneu_cur" != "/" ] || return 1
+        pneu_next=$(dirname -- "$pneu_cur")
+        [ "$pneu_next" != "$pneu_cur" ] || return 1
+        pneu_cur="$pneu_next"
+        pneu_hops=$((pneu_hops + 1))
+    done
+    return 1
+}
+
+pq_check_owner_path_prefix() {
+    pcop_path="$1"
+    pcop_base="$2"
+    pcop_uid="$3"
+    pcop_cur="$pcop_path"
+    pcop_hops=0
+    while [ "$pcop_hops" -lt 64 ]; do
+        if [ -L "$pcop_cur" ]; then
+            return 1
+        fi
+        if [ -e "$pcop_cur" ]; then
+            [ -d "$pcop_cur" ] || return 1
+            pcop_u=$(stat -c '%u' "$pcop_cur" 2>/dev/null || echo "")
+            [ "$pcop_u" = "$pcop_uid" ] || return 1
+        fi
+        [ "$pcop_cur" != "$pcop_base" ] || return 0
+        [ "$pcop_cur" != "/" ] || return 1
+        pcop_next=$(dirname -- "$pcop_cur")
+        [ "$pcop_next" != "$pcop_cur" ] || return 1
+        pcop_cur="$pcop_next"
+        pcop_hops=$((pcop_hops + 1))
+    done
+    return 1
+}
+
+pq_check_entry_owner() {
+    pceo_path="$1"
+    pceo_uid="${2:-}"
+    [ -z "$pceo_uid" ] && return 0
+    pceo_actual=$(stat -c '%u' "$pceo_path" 2>/dev/null || echo "")
+    [ "$pceo_actual" = "$pceo_uid" ]
+}
+
+pq_check_state_tree_no_symlinks() {
+    pcst_dir="$1"
+    pcst_uid="${2:-}"
+    [ ! -L "$pcst_dir" ] || return 1
+    if [ -e "$pcst_dir" ]; then
+        [ -d "$pcst_dir" ] || return 1
+        pq_check_entry_owner "$pcst_dir" "$pcst_uid" || return 1
+    fi
+    pcst_auth="${pcst_dir}/update-auth"
+    if [ -L "$pcst_auth" ]; then return 1; fi
+    if [ -e "$pcst_auth" ]; then
+        [ -d "$pcst_auth" ] || return 1
+        pq_check_entry_owner "$pcst_auth" "$pcst_uid" || return 1
+        if [ -L "${pcst_auth}/state.json" ]; then return 1; fi
+        if [ -e "${pcst_auth}/state.json" ]; then
+            [ -f "${pcst_auth}/state.json" ] || return 1
+            pq_check_entry_owner "${pcst_auth}/state.json" "$pcst_uid" || return 1
+        fi
+        if [ -L "${pcst_auth}/update-auth.lock" ]; then return 1; fi
+        if [ -e "${pcst_auth}/update-auth.lock" ]; then
+            [ -f "${pcst_auth}/update-auth.lock" ] || return 1
+            pq_check_entry_owner "${pcst_auth}/update-auth.lock" "$pcst_uid" || return 1
+        fi
+        if [ -L "${pcst_auth}/install.lock" ]; then return 1; fi
+        if [ -e "${pcst_auth}/install.lock" ]; then
+            [ -f "${pcst_auth}/install.lock" ] || return 1
+            pq_check_entry_owner "${pcst_auth}/install.lock" "$pcst_uid" || return 1
+        fi
+        if [ -L "${pcst_auth}/cache" ]; then return 1; fi
+        if [ -e "${pcst_auth}/cache" ]; then
+            [ -d "${pcst_auth}/cache" ] || return 1
+            pq_check_entry_owner "${pcst_auth}/cache" "$pcst_uid" || return 1
+            for pcst_cf in "${pcst_auth}/cache"/*; do
+                [ -e "$pcst_cf" ] || [ -L "$pcst_cf" ] || continue
+                [ ! -L "$pcst_cf" ] && [ -f "$pcst_cf" ] || return 1
+                pq_check_entry_owner "$pcst_cf" "$pcst_uid" || return 1
+            done
+        fi
+    fi
+    return 0
+}
+
 pq_find_installed_verifier() {
     pfiv_recorded_prefix="$1"
+    pfiv_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
     for pfiv_cand in \
         "${pfiv_recorded_prefix:+${pfiv_recorded_prefix}/current/bin/solstone}" \
         "${OPT_PREFIX}/current/bin/solstone" \
         "${STANDALONE_PREFIX}/current/bin/solstone" \
         "${OPT_PREFIX}/bin/solstone"; do
         [ -n "$pfiv_cand" ] || continue
-        if pq_canonicalize_executable "$pfiv_cand"; then
-            return 0
+        if pfiv_res=$(pq_canonicalize_executable "$pfiv_cand"); then
+            if [ "$pfiv_uid" -ne 0 ] || pq_check_root_provenance "$pfiv_res"; then
+                printf '%s\n' "$pfiv_res"
+                return 0
+            fi
         fi
     done
-    if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_FAKE_ROOT:-}" ]; then
+    if [ "$pfiv_uid" -ne 0 ] && [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_FAKE_ROOT:-}" ]; then
         for pfiv_cand in \
             "${SOLSTONE_FAKE_ROOT}/usr/bin/solstone" \
             "${SOLSTONE_FAKE_ROOT}/usr/local/bin/solstone"; do
@@ -1594,13 +1926,18 @@ pq_find_installed_verifier() {
         done
     fi
     for pfiv_cand in /usr/bin/solstone /usr/local/bin/solstone; do
-        if pq_canonicalize_executable "$pfiv_cand"; then
-            return 0
+        if pfiv_res=$(pq_canonicalize_executable "$pfiv_cand"); then
+            if [ "$pfiv_uid" -ne 0 ] || pq_check_root_provenance "$pfiv_res"; then
+                printf '%s\n' "$pfiv_res"
+                return 0
+            fi
         fi
     done
-    pfiv_path_bin=$(command -v solstone 2>/dev/null || true)
-    if [ -n "$pfiv_path_bin" ] && pq_canonicalize_executable "$pfiv_path_bin"; then
-        return 0
+    if [ "$pfiv_uid" -ne 0 ]; then
+        pfiv_path_bin=$(command -v solstone 2>/dev/null || true)
+        if [ -n "$pfiv_path_bin" ] && pq_canonicalize_executable "$pfiv_path_bin"; then
+            return 0
+        fi
     fi
     return 1
 }
@@ -1624,6 +1961,7 @@ pq_owner_data_dir() {
 # (unreadable, crashed, wrong exit code, unexpected output -> fail closed).
 pq_probe_verifier_capability() {
     ppvc_bin="$1"
+    ppvc_pkg_ver="${2:-}"
     ppvc_rc=0
     ppvc_out=$(LC_ALL=C LANG=C SOL_SUPERVISOR_SPAWNED=1 "$ppvc_bin" update --verify-target 2>&1) || ppvc_rc=$?
     if [ "$ppvc_rc" -eq 2 ]; then
@@ -1634,6 +1972,11 @@ pq_probe_verifier_capability() {
     if [ "$ppvc_rc" -eq 64 ]; then
         case "$ppvc_out" in
             *"unrecognized flag: --verify-target"*) return 1 ;;
+            *"Unsupported native solstone command."*)
+                if [ -n "$ppvc_pkg_ver" ] && pq_version_is_pre_update "$ppvc_pkg_ver"; then
+                    return 1
+                fi
+                ;;
         esac
     fi
     return 2
@@ -1649,6 +1992,8 @@ init_pq_mode() {
         pq_check_safe_path_arg "$OPT_PQ_OFFER" "--pq-offer"
         # Canonicalize before any component mutation so flipping current never swaps the verifier.
         PQ_VERIFIER=$(pq_canonicalize_executable "$OPT_PQ_VERIFIER") \
+            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        pq_check_root_provenance "$PQ_VERIFIER" \
             || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
         PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
         PQ_OFFER="${SCRATCH_DIR}/pq-offer.cose"
@@ -1784,15 +2129,36 @@ init_pq_mode() {
         fi
     fi
 
+    ipm_locked_pkg_verifier=""
+    ipm_pkg_ver=""
+    if [ -z "$ipm_recorded_jprefix" ]; then
+        ipm_pv_rc=0
+        pq_find_package_owned_verifier || ipm_pv_rc=$?
+        if [ "$ipm_pv_rc" -eq 0 ]; then
+            ipm_locked_pkg_verifier="$IPMV_BIN"
+            ipm_pkg_ver="$IPMV_VER"
+            if [ "$ipm_hard_detected" -eq 0 ] && [ "$ipm_soft_detected" -eq 0 ]; then
+                ipm_soft_detected=1
+                if [ "$TEST_SEAM" -eq 0 ]; then
+                    ipm_requires_prod_origin=1
+                fi
+            fi
+        fi
+    fi
+
     if [ "$ipm_hard_detected" -eq 0 ] && [ "$ipm_soft_detected" -eq 0 ]; then
         return 0
     fi
 
     if [ "$ipm_hard_detected" -eq 0 ]; then
-        PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        if [ -n "$ipm_locked_pkg_verifier" ]; then
+            PQ_VERIFIER="$ipm_locked_pkg_verifier"
+        else
+            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
+                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        fi
         ipm_cap=0
-        pq_probe_verifier_capability "$PQ_VERIFIER" || ipm_cap=$?
+        pq_probe_verifier_capability "$PQ_VERIFIER" "$ipm_pkg_ver" || ipm_cap=$?
         case "$ipm_cap" in
             0) ;;
             1)
@@ -1810,35 +2176,160 @@ init_pq_mode() {
         if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
             report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
         fi
-        PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        if [ -n "$ipm_locked_pkg_verifier" ]; then
+            PQ_VERIFIER="$ipm_locked_pkg_verifier"
+        else
+            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
+                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        fi
     fi
 
     if [ -z "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ]; then
         report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
     fi
-    if [ ! -e "$ipm_data_dir" ]; then
-        if ! (umask 077 && mkdir -p -- "$ipm_data_dir" 2>/dev/null); then
+    ipm_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+    ipm_data_owner=""
+    ipm_data_group=""
+    ipm_drop_owner=0
+    ipm_drop_gid=""
+    PQ_STATE_OWNER_UID=""
+    if [ "$ipm_uid" -eq 0 ]; then
+        ipm_ug=$(pq_nearest_existing_uid_gid "$ipm_data_dir") \
+            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        # shellcheck disable=SC2086
+        set -- $ipm_ug
+        ipm_data_owner="${1:-}"
+        ipm_data_group="${2:-}"
+        case "$ipm_data_owner:$ipm_data_group" in
+            *[!0-9:]*|*:*[!0-9]*|:*)
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+                ;;
+        esac
+    fi
+    if [ "$ipm_uid" -eq 0 ] && [ "$ipm_data_owner" != "0" ]; then
+        # Elevated run with non-root owner state directory (for example sudo -E):
+        # durably commit verified trust before fetching offer.cose by dropping to the
+        # verified owner UID:GID via setpriv so policy/revocation updates persist across
+        # restarts without ever creating root-owned files under the owner's home.
+        # Refuse before package mutation if owner identity or durable state is unsafe.
+        case "$ipm_data_owner" in
+            ""|0|0*|*[!0-9]*)
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+                ;;
+        esac
+        if [ -n "${SUDO_UID:-}" ]; then
+            case "${SUDO_UID}:${SUDO_GID:-}" in
+                [1-9]*:[1-9]*) ;;
+                *) report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@" ;;
+            esac
+            case "${SUDO_UID}${SUDO_GID}" in
+                *[!0-9]*) report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@" ;;
+            esac
+            if [ "$SUDO_UID" != "$ipm_data_owner" ]; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+            ipm_drop_gid="$SUDO_GID"
+        else
+            ipm_pw_gid=$(awk -F: -v u="$ipm_data_owner" '$3 == u { c++; g = $4 } END { if (c == 1 && g ~ /^[1-9][0-9]*$/) print g }' /etc/passwd 2>/dev/null || true)
+            if [ -z "$ipm_pw_gid" ]; then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+            ipm_drop_gid="$ipm_pw_gid"
+        fi
+        ipm_sys_path="/usr/sbin:/usr/bin:/sbin:/bin"
+        ipm_drop_tool=""
+        ipm_drop_bin=""
+        if ipm_drop_bin=$(PATH="$ipm_sys_path" command -v setpriv 2>/dev/null); then
+            ipm_drop_tool="setpriv"
+        elif ipm_drop_bin=$(PATH="$ipm_sys_path" command -v chroot 2>/dev/null); then
+            ipm_drop_tool="chroot"
+        else
             report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
         fi
+        ipm_owner_base=""
+        case "${XDG_DATA_HOME:-}" in
+            /*) ipm_owner_base="${XDG_DATA_HOME%/}" ;;
+            *) ipm_owner_base="${HOME%/}" ;;
+        esac
+        [ -n "$ipm_owner_base" ] || ipm_owner_base="/"
+        if [ "$ipm_owner_base" != "/" ]; then
+            pq_check_owner_path_prefix "$ipm_data_dir" "$ipm_owner_base" "$ipm_data_owner" \
+                || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        pq_check_state_tree_no_symlinks "$ipm_data_dir" "$ipm_data_owner" \
+            || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        ipm_drop_owner=1
+        PQ_STATE_OWNER_UID="$ipm_data_owner"
+    else
+        if [ ! -e "$ipm_data_dir" ]; then
+            if ! (umask 077 && mkdir -p -- "$ipm_data_dir" 2>/dev/null); then
+                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+            fi
+        fi
+        if [ ! -d "$ipm_data_dir" ] || ! pq_check_state_tree_no_symlinks "$ipm_data_dir"; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        ipm_canon_data_dir=$(readlink -f -- "$ipm_data_dir" 2>/dev/null || true)
+        if [ -z "$ipm_canon_data_dir" ] || [ ! -d "$ipm_canon_data_dir" ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        PQ_STATE_DIR="$ipm_canon_data_dir"
     fi
-    if [ ! -d "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ] || [ -L "${ipm_data_dir}/update-auth" ]; then
-        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-    fi
-    ipm_canon_data_dir=$(readlink -f -- "$ipm_data_dir" 2>/dev/null || true)
-    if [ -z "$ipm_canon_data_dir" ] || [ ! -d "$ipm_canon_data_dir" ]; then
-        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
-    fi
-    PQ_STATE_DIR="$ipm_canon_data_dir"
 
     PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
     PQ_OFFER="${SCRATCH_DIR}/pq-offer.cose"
     fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/update-auth/v1/trust.cbor" "$PQ_TRUST" 1048576 "trust.cbor"
     chmod 0600 "$PQ_TRUST" 2>/dev/null || true
-    if ! "$PQ_VERIFIER" update --verify-trust \
-        --trust "$PQ_TRUST" \
-        --state-dir "$PQ_STATE_DIR" >/dev/null 2>&1; then
-        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+    if [ "$ipm_drop_owner" -eq 1 ]; then
+        ipm_drop_dir=$(umask 077; mktemp -d /var/tmp/.solstone-pq-trust.XXXXXXXXXX 2>/dev/null || true)
+        if [ -z "$ipm_drop_dir" ] || [ ! -d "$ipm_drop_dir" ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        PQ_TRUST_DROP_DIR="$ipm_drop_dir"
+        if ! cp -- "$PQ_TRUST" "${ipm_drop_dir}/trust.cbor" \
+            || ! chmod 0600 "${ipm_drop_dir}/trust.cbor" \
+            || ! chown "${ipm_data_owner}:${ipm_drop_gid}" "$ipm_drop_dir" "${ipm_drop_dir}/trust.cbor"; then
+            rm -rf -- "$ipm_drop_dir" 2>/dev/null || true
+            PQ_TRUST_DROP_DIR=""
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        ipm_vt_rc=0
+        if [ "$ipm_drop_tool" = "setpriv" ]; then
+            "$ipm_drop_bin" --reuid="$ipm_data_owner" --regid="$ipm_drop_gid" --clear-groups -- \
+                "$PQ_VERIFIER" update --verify-trust \
+                --trust "${ipm_drop_dir}/trust.cbor" \
+                --state-dir "$ipm_data_dir" >/dev/null 2>&1 || ipm_vt_rc=$?
+        else
+            "$ipm_drop_bin" --userspec="${ipm_data_owner}:${ipm_drop_gid}" --groups="" / \
+                "$PQ_VERIFIER" update --verify-trust \
+                --trust "${ipm_drop_dir}/trust.cbor" \
+                --state-dir "$ipm_data_dir" >/dev/null 2>&1 || ipm_vt_rc=$?
+        fi
+        rm -rf -- "$ipm_drop_dir" 2>/dev/null || true
+        PQ_TRUST_DROP_DIR=""
+        if [ "$ipm_vt_rc" -ne 0 ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        if [ "$ipm_owner_base" != "/" ]; then
+            pq_check_owner_path_prefix "$ipm_data_dir" "$ipm_owner_base" "$ipm_data_owner" \
+                || report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        if [ ! -d "$ipm_data_dir" ] || [ -L "$ipm_data_dir" ] \
+            || [ ! -f "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ] \
+            || ! pq_check_state_tree_no_symlinks "$ipm_data_dir" "$ipm_data_owner"; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        ipm_canon_data_dir=$(readlink -f -- "$ipm_data_dir" 2>/dev/null || true)
+        if [ -z "$ipm_canon_data_dir" ] || [ ! -d "$ipm_canon_data_dir" ]; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
+        PQ_STATE_DIR="$ipm_canon_data_dir"
+    else
+        if ! "$PQ_VERIFIER" update --verify-trust \
+            --trust "$PQ_TRUST" \
+            --state-dir "$PQ_STATE_DIR" >/dev/null 2>&1; then
+            report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
+        fi
     fi
     fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/update-auth/v1/solstone-linux-tree/${OPT_LANE}/offer.cose" "$PQ_OFFER" 131072 "offer.cose"
     chmod 0600 "$PQ_OFFER" 2>/dev/null || true
@@ -1855,10 +2346,13 @@ verify_pq_target() {
             report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$vpt_path"]}@"
             ;;
     esac
-    if [ -z "$PQ_VERIFIER" ] || [ ! -f "$PQ_VERIFIER" ] || [ ! -x "$PQ_VERIFIER" ]; then
+    if [ -z "$PQ_VERIFIER" ] || [ ! -f "$PQ_VERIFIER" ] || [ ! -x "$PQ_VERIFIER" ] || ! pq_check_root_provenance "$PQ_VERIFIER"; then
         report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
     fi
     if [ -L "$vpt_file" ] || [ ! -f "$vpt_file" ]; then
+        report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$vpt_path"]}@"
+    fi
+    if [ -n "$PQ_STATE_DIR" ] && ! pq_check_state_tree_no_symlinks "$PQ_STATE_DIR" "${PQ_STATE_OWNER_UID:-}"; then
         report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$vpt_path"]}@"
     fi
     set -- update --verify-target \
@@ -2883,45 +3377,142 @@ package_protocol_failure() {
     esac
 }
 
+verify_pkg_helper_integrity() {
+    vphi_uid=$(id -u 2>/dev/null || echo 1000)
+    if [ "$TEST_SEAM" -eq 1 ] && [ "$vphi_uid" -ne 0 ] && [ -n "${SOLSTONE_HELPER:-}" ]; then
+        [ -f "$helper_bin" ] || return 1
+        return 0
+    fi
+    [ -n "${helper_bin:-}" ] && [ ! -L "$helper_bin" ] && [ -f "$helper_bin" ] || return 1
+    [ -n "${EMBEDDED_PKG_HELPER_SHA256:-}" ] || return 1
+    vphi_actual=$(digest_file "$helper_bin" 2>/dev/null || true)
+    [ "$vphi_actual" = "$EMBEDDED_PKG_HELPER_SHA256" ]
+}
+
+run_pkg_helper() {
+    rph_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+    if [ "$TEST_SEAM" -eq 1 ] && [ "$rph_uid" -ne 0 ] && [ -n "${SOLSTONE_HELPER:-}" ]; then
+        if [ ! -f "$helper_bin" ]; then
+            printf 'ERROR:helper-missing\n'
+            return 1
+        fi
+        # shellcheck disable=SC2086
+        $sudo_prefix "$helper_bin" $helper_flags
+        return $?
+    fi
+    if [ -z "${helper_bin:-}" ] || [ -z "${EMBEDDED_PKG_HELPER_SHA256:-}" ]; then
+        printf 'ERROR:helper-missing\n'
+        return 1
+    fi
+    # Single-copy authenticated execution inside the elevated context: copy the
+    # extracted helper once with O_NONBLOCK|O_NOFOLLOW into a private 0600 inode
+    # owned by the elevated EUID, hash that exact inode against the embedded
+    # SHA-256, open it on fd 3, unlink the path, and exec /bin/sh /proc/self/fd/3.
+    # shellcheck disable=SC2016,SC2086
+    $sudo_prefix /bin/sh -c '
+        umask 077
+        src="$1"
+        expected="$2"
+        shift 2
+        euid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+        fail() {
+            [ -z "${tmp:-}" ] || rm -f -- "$tmp" 2>/dev/null || true
+            printf "ERROR:helper-missing\n"
+            exit 1
+        }
+        tmp=""
+        if [ "$euid" -eq 0 ]; then
+            PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+            export PATH
+            for d in /var /var/cache; do
+                [ ! -L "$d" ] && [ -d "$d" ] || fail
+                du=$(stat -c "%u" "$d" 2>/dev/null || echo "")
+                dm=$(stat -c "%a" "$d" 2>/dev/null || echo "")
+                [ "$du" = "0" ] && [ -n "$dm" ] || fail
+                [ $(( 0${dm} & 0022 )) -eq 0 ] || fail
+            done
+            if [ -L /var/cache/solstone ]; then
+                fail
+            elif [ ! -e /var/cache/solstone ]; then
+                mkdir /var/cache/solstone 2>/dev/null || fail
+                chmod 0711 /var/cache/solstone 2>/dev/null || fail
+            fi
+            [ ! -L /var/cache/solstone ] && [ -d /var/cache/solstone ] || fail
+            su=$(stat -c "%u" /var/cache/solstone 2>/dev/null || echo "")
+            sm=$(stat -c "%a" /var/cache/solstone 2>/dev/null || echo "")
+            [ "$su" = "0" ] && [ -n "$sm" ] && [ $(( 0${sm} & 0022 )) -eq 0 ] || fail
+            tmp=$(mktemp /var/cache/solstone/.helper.XXXXXXXXXX 2>/dev/null) || fail
+        else
+            base="${TMPDIR:-/var/tmp}"
+            tmp=$(mktemp "${base}/.solstone-helper.XXXXXXXXXX" 2>/dev/null) || fail
+        fi
+        dd if="$src" of="$tmp" bs=65536 count=16 iflag=nonblock,nofollow,fullblock status=none 2>/dev/null || fail
+        st=$(stat -c "%u %h %a" "$tmp" 2>/dev/null || echo "")
+        [ "$st" = "${euid} 1 600" ] || fail
+        sum=$(sha256sum -- "$tmp" 2>/dev/null | awk "{print \$1}")
+        [ -n "$sum" ] && [ "$sum" = "$expected" ] || fail
+        exec 3<"$tmp" || fail
+        rm -f -- "$tmp" 2>/dev/null || fail
+        tmp=""
+        exec /bin/sh /proc/self/fd/3 "$@"
+    ' solstone-pkg-helper "$helper_bin" "$EMBEDDED_PKG_HELPER_SHA256" $helper_flags
+}
+
 init_package_helper() {
     [ "$PACKAGE_HELPER_READY" -eq 0 ] || return 0
-    if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_HELPER:-}" ]; then
+    iph_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
+    if [ "$TEST_SEAM" -eq 1 ] && [ "$iph_uid" -ne 0 ] && [ -n "${SOLSTONE_HELPER:-}" ]; then
         helper_bin="$SOLSTONE_HELPER"
     else
         helper_bin="${BUNDLED_RUNTIME}/helpers/solstone-pkg-helper.sh"
     fi
-    [ -f "$helper_bin" ] || report_exit "refusal" "helper-missing" "@{installer-package-helper-script-not-found-at:d ["$helper_bin"]}@"
+    verify_pkg_helper_integrity || report_exit "refusal" "helper-missing" "@{installer-package-helper-script-not-found-at:d ["$helper_bin"]}@"
 
     helper_flags=""
-    if [ "$TEST_SEAM" -eq 1 ]; then
+    EXPECTED_STAGE_DIR="/var/cache/solstone/pkg-stage"
+    if [ "$TEST_SEAM" -eq 1 ] && [ "$iph_uid" -ne 0 ]; then
         [ -n "${SOLSTONE_LOCK_DIR:-}" ] && helper_flags="$helper_flags --lock-dir $SOLSTONE_LOCK_DIR"
         [ -n "${SOLSTONE_ETC_ROOT:-}" ] && helper_flags="$helper_flags --etc-root $SOLSTONE_ETC_ROOT"
+        if [ -n "${SOLSTONE_STAGE_DIR:-}" ]; then
+            EXPECTED_STAGE_DIR="$SOLSTONE_STAGE_DIR"
+            helper_flags="$helper_flags --stage-dir $SOLSTONE_STAGE_DIR"
+        elif [ -n "${SOLSTONE_FAKE_PKG_DB:-}" ] || [ -n "${SOLSTONE_LOCK_DIR:-}" ] || [ -n "${SOLSTONE_ETC_ROOT:-}" ]; then
+            iph_stage_base="${SOLSTONE_LOCK_DIR:-${SOLSTONE_FAKE_PKG_DB:-$SOLSTONE_ETC_ROOT}}"
+            EXPECTED_STAGE_DIR="${iph_stage_base}/.pkg-stage"
+            helper_flags="$helper_flags --stage-dir $EXPECTED_STAGE_DIR"
+        fi
         [ -n "${SOLSTONE_FAKE_PKG_DB:-}" ] && helper_flags="$helper_flags --fake-pkg-db $SOLSTONE_FAKE_PKG_DB"
         [ -n "${SOLSTONE_FAKE_ROOT:-}" ] && helper_flags="$helper_flags --fake-root $SOLSTONE_FAKE_ROOT"
         [ -n "${SOLSTONE_FAKE_JOURNAL_LAUNCHER:-}" ] && helper_flags="$helper_flags --fake-journal-launcher $SOLSTONE_FAKE_JOURNAL_LAUNCHER"
     fi
 
     sudo_prefix=""
-    if [ "$(id -u 2>/dev/null || echo 1000)" -ne 0 ]; then
+    if [ "$iph_uid" -ne 0 ]; then
         command -v sudo >/dev/null 2>&1 || report_exit refusal privilege-required "@{installer-package-operations-need-sudo-install-it-or:d ["sudo"]}@"
         if [ "$OPT_NON_INTERACTIVE" -eq 0 ] && [ "$OPT_JSON" -eq 0 ] && [ -t 0 ]; then
             sudo -v || report_exit refusal privilege-required "@{installer-sudo-authentication-failed:d ["sudo"]}@"
         fi
         sudo_prefix="sudo -n "
     fi
-    # shellcheck disable=SC2086
-    if ! ping_res=$(printf "PING\n" | $sudo_prefix "$helper_bin" $helper_flags 2>/dev/null); then
-        report_exit "refusal" "privilege-required" "@{installer-package-operations-need-sudo-access-run-then:d ["sudo", "sudo -v"]}@"
+    if ! ping_res=$(printf "PING\n" | run_pkg_helper 2>/dev/null); then
+        package_protocol_failure "$ping_res" "privilege-required" "@{installer-package-operations-need-sudo-access-run-then:d ["sudo", "sudo -v"]}@"
     fi
-    [ "$ping_res" = "PONG" ] || report_exit "refusal" "privilege-required" "@{installer-package-helper-ping-failed:d}@"
+    [ "$ping_res" = "PONG" ] || package_protocol_failure "$ping_res" "privilege-required" "@{installer-package-helper-ping-failed:d}@"
+    # Sweep any orphaned staging slots left by prior interrupted invocations.
+    if ! sweep_res=$(printf "SWEEP_PKG_STAGE %s\n" "$$" | run_pkg_helper 2>/dev/null); then
+        case "$sweep_res" in
+            ERROR:*)
+                package_protocol_failure "$sweep_res" "package-install-failed" "@{installer-package-helper-ping-failed:d}@"
+                ;;
+        esac
+    fi
     PACKAGE_HELPER_READY=1
 }
 
 package_read_receipt() {
     PACKAGE_RECEIPT_FILE="${SCRATCH_DIR}/package-receipt.conf"
     : > "$PACKAGE_RECEIPT_FILE" || report_exit "refusal" "receipt-read-failed" "@{installer-could-not-stage-package-receipt-read:d}@"
-    # shellcheck disable=SC2086
-    if ! printf "READ_ETC_RECEIPT\n" | $sudo_prefix "$helper_bin" $helper_flags > "$PACKAGE_RECEIPT_FILE"; then
+    if ! printf "READ_ETC_RECEIPT\n" | run_pkg_helper > "$PACKAGE_RECEIPT_FILE"; then
         package_read_error=$(sed -n '1p' "$PACKAGE_RECEIPT_FILE")
         package_protocol_failure "$package_read_error" "receipt-read-failed" "@{installer-could-not-read-package-receipt:d}@"
     fi
@@ -2966,17 +3557,28 @@ package_load_section() {
     PLS_PRIOR_ARCH=""
     PLS_PRIOR_SHA=""
     PLS_PRIOR_BUILD=""
+    PLS_HAS_ADOPT_PRIOR=0
+    PLS_ADOPT_PRIOR_ROLE=""
+    PLS_ADOPT_PRIOR_ROUTE=""
+    PLS_ADOPT_PRIOR_NAME=""
+    PLS_ADOPT_PRIOR_VERSION=""
+    PLS_ADOPT_PRIOR_ARCH=""
     pls_prior_keys=0
+    pls_adopt_prior_keys=0
     if [ "$PLS_PHASE" != "complete" ]; then
         pls_prior_keys=$(awk -v wanted="[$pls_section]" '
             /^\[/ { active = ($0 == wanted); next }
             active && /^(prior_role|prior_route|prior_service_policy|prior_package_name|prior_package_version|prior_package_arch|prior_artifact_sha256|prior_payload_build_id)=/ { count++ }
             END { print count + 0 }
         ' "$pls_file")
+        pls_adopt_prior_keys=$(awk -v wanted="[$pls_section]" '
+            /^\[/ { active = ($0 == wanted); next }
+            active && /^(adopt_prior_role|adopt_prior_route|adopt_prior_package_name|adopt_prior_package_version|adopt_prior_package_arch)=/ { count++ }
+            END { print count + 0 }
+        ' "$pls_file")
     fi
-    case "$pls_prior_keys" in
-        0) ;;
-        8) ;;
+    case "${pls_prior_keys}:${pls_adopt_prior_keys}" in
+        0:0|8:0|0:5) ;;
         *) return 1 ;;
     esac
     if [ "$pls_prior_keys" -eq 8 ]; then
@@ -2999,6 +3601,20 @@ package_load_section() {
         case "$PLS_PRIOR_BUILD" in *[!0123456789abcdef]*) return 1 ;; esac
         [ "${#PLS_PRIOR_SHA}" -eq 64 ] && [ "${#PLS_PRIOR_BUILD}" -eq 64 ] || return 1
         PLS_HAS_PRIOR=1
+    elif [ "$pls_adopt_prior_keys" -eq 5 ]; then
+        PLS_ADOPT_PRIOR_ROLE=$(receipt_value "$pls_file" "$pls_section" adopt_prior_role 2>/dev/null) || return 1
+        if ! PLS_ADOPT_PRIOR_ROUTE=$(receipt_value "$pls_file" "$pls_section" adopt_prior_route 2>/dev/null) \
+            || ! PLS_ADOPT_PRIOR_NAME=$(receipt_value "$pls_file" "$pls_section" adopt_prior_package_name 2>/dev/null) \
+            || ! PLS_ADOPT_PRIOR_VERSION=$(receipt_value "$pls_file" "$pls_section" adopt_prior_package_version 2>/dev/null) \
+            || ! PLS_ADOPT_PRIOR_ARCH=$(receipt_value "$pls_file" "$pls_section" adopt_prior_package_arch 2>/dev/null); then
+            return 1
+        fi
+        case "$PLS_ADOPT_PRIOR_ROLE:$PLS_ADOPT_PRIOR_ROUTE" in
+            "$pls_component":deb|"$pls_component":rpm) ;;
+            *) return 1 ;;
+        esac
+        [ -n "$PLS_ADOPT_PRIOR_NAME" ] && [ -n "$PLS_ADOPT_PRIOR_VERSION" ] && [ -n "$PLS_ADOPT_PRIOR_ARCH" ] || return 1
+        PLS_HAS_ADOPT_PRIOR=1
     fi
     return 0
 }
@@ -3010,6 +3626,12 @@ package_find_owner() {
     pfo_arch="$4"
     PFO_COUNT=0
     PFO_MATCH=""
+    PFO_HAS_ADOPT_PRIOR=0
+    PFO_ADOPT_PRIOR_ROLE=""
+    PFO_ADOPT_PRIOR_ROUTE=""
+    PFO_ADOPT_PRIOR_NAME=""
+    PFO_ADOPT_PRIOR_VERSION=""
+    PFO_ADOPT_PRIOR_ARCH=""
     for pfo_component in journal cli desktop tmux; do
         if ! package_load_section "$pfo_file" "$pfo_component"; then
             continue
@@ -3022,6 +3644,10 @@ package_find_owner() {
         if [ "$PLS_HAS_PRIOR" -eq 1 ] && [ "$PLS_PRIOR_ROUTE" = "$PKG_VARIANT" ] \
             && [ "$PLS_PRIOR_NAME" = "$pfo_name" ] \
             && [ "$PLS_PRIOR_VERSION" = "$pfo_version" ] && [ "$PLS_PRIOR_ARCH" = "$pfo_arch" ]; then
+            [ -n "$pfo_match" ] && pfo_match="both" || pfo_match="prior"
+        elif [ "$PLS_HAS_ADOPT_PRIOR" -eq 1 ] && [ "$PLS_ADOPT_PRIOR_ROUTE" = "$PKG_VARIANT" ] \
+            && [ "$PLS_ADOPT_PRIOR_NAME" = "$pfo_name" ] \
+            && [ "$PLS_ADOPT_PRIOR_VERSION" = "$pfo_version" ] && [ "$PLS_ADOPT_PRIOR_ARCH" = "$pfo_arch" ]; then
             [ -n "$pfo_match" ] && pfo_match="both" || pfo_match="prior"
         fi
         [ -n "$pfo_match" ] || continue
@@ -3046,6 +3672,12 @@ package_find_owner() {
         PFO_PRIOR_ARCH="$PLS_PRIOR_ARCH"
         PFO_PRIOR_SHA="$PLS_PRIOR_SHA"
         PFO_PRIOR_BUILD="$PLS_PRIOR_BUILD"
+        PFO_HAS_ADOPT_PRIOR="$PLS_HAS_ADOPT_PRIOR"
+        PFO_ADOPT_PRIOR_ROLE="$PLS_ADOPT_PRIOR_ROLE"
+        PFO_ADOPT_PRIOR_ROUTE="$PLS_ADOPT_PRIOR_ROUTE"
+        PFO_ADOPT_PRIOR_NAME="$PLS_ADOPT_PRIOR_NAME"
+        PFO_ADOPT_PRIOR_VERSION="$PLS_ADOPT_PRIOR_VERSION"
+        PFO_ADOPT_PRIOR_ARCH="$PLS_ADOPT_PRIOR_ARCH"
     done
 }
 
@@ -3069,9 +3701,16 @@ package_set_no_prior() {
     PC_PRIOR_ARCH=""
     PC_PRIOR_SHA=""
     PC_PRIOR_BUILD=""
+    PC_HAS_ADOPT_PRIOR=0
+    PC_ADOPT_PRIOR_ROLE=""
+    PC_ADOPT_PRIOR_ROUTE=""
+    PC_ADOPT_PRIOR_NAME=""
+    PC_ADOPT_PRIOR_VERSION=""
+    PC_ADOPT_PRIOR_ARCH=""
 }
 
 package_set_prior_from_owner_target() {
+    package_set_no_prior
     PC_HAS_PRIOR=1
     PC_PRIOR_ROLE="$PFO_ROLE"
     PC_PRIOR_ROUTE="$PFO_ROUTE"
@@ -3084,6 +3723,7 @@ package_set_prior_from_owner_target() {
 }
 
 package_set_prior_from_owner_prior() {
+    package_set_no_prior
     PC_HAS_PRIOR=1
     PC_PRIOR_ROLE="$PFO_PRIOR_ROLE"
     PC_PRIOR_ROUTE="$PFO_PRIOR_ROUTE"
@@ -3095,11 +3735,131 @@ package_set_prior_from_owner_prior() {
     PC_PRIOR_BUILD="$PFO_PRIOR_BUILD"
 }
 
+package_set_adopt_prior_from_owner() {
+    package_set_no_prior
+    PC_HAS_ADOPT_PRIOR=1
+    PC_ADOPT_PRIOR_ROLE="$PFO_ADOPT_PRIOR_ROLE"
+    PC_ADOPT_PRIOR_ROUTE="$PFO_ADOPT_PRIOR_ROUTE"
+    PC_ADOPT_PRIOR_NAME="$PFO_ADOPT_PRIOR_NAME"
+    PC_ADOPT_PRIOR_VERSION="$PFO_ADOPT_PRIOR_VERSION"
+    PC_ADOPT_PRIOR_ARCH="$PFO_ADOPT_PRIOR_ARCH"
+}
+
+package_receipt_all_converged() {
+    prac_file="$1"
+    prac_just_completed="${2:-}"
+    prac_mdir="${SCRATCH_DIR}/manifest"
+    prac_prior_verif=$(receipt_value "$PACKAGE_RECEIPT_FILE" solstone verification 2>/dev/null || true)
+    prac_any=0
+    for prac_comp in journal cli desktop tmux; do
+        receipt_value "$prac_file" "component:${prac_comp}" role >/dev/null 2>&1 || continue
+        prac_any=1
+        prac_ph=$(receipt_value "$prac_file" "component:${prac_comp}" phase 2>/dev/null || true)
+        prac_st=$(receipt_value "$prac_file" "component:${prac_comp}" status 2>/dev/null || true)
+        [ "$prac_ph" = "complete" ] && [ "$prac_st" = "installed" ] || return 1
+        prac_key="$prac_comp"
+        [ "$prac_comp" != "cli" ] || prac_key="journal"
+        prac_route=$(receipt_value "$prac_file" "component:${prac_comp}" route 2>/dev/null || true)
+        prac_base="${prac_mdir}/components/${prac_key}/arches/${HOST_ARCH}/${prac_route}"
+        if [ -d "$prac_base" ]; then
+            prac_ev=$(cat "${prac_base}/package_identity/version" 2>/dev/null || true)
+            prac_ea=$(cat "${prac_base}/package_identity/arch" 2>/dev/null || true)
+            prac_es=$(cat "${prac_base}/sha256" 2>/dev/null || true)
+            prac_eb=$(cat "${prac_base}/payload_build_id" 2>/dev/null || true)
+            [ "$(receipt_value "$prac_file" "component:${prac_comp}" package_version 2>/dev/null || true)" = "$prac_ev" ] || return 1
+            [ "$(receipt_value "$prac_file" "component:${prac_comp}" package_arch 2>/dev/null || true)" = "$prac_ea" ] || return 1
+            [ "$(receipt_value "$prac_file" "component:${prac_comp}" artifact_sha256 2>/dev/null || true)" = "$prac_es" ] || return 1
+            [ "$(receipt_value "$prac_file" "component:${prac_comp}" payload_build_id 2>/dev/null || true)" = "$prac_eb" ] || return 1
+            if [ "$PQ_ACTIVE" -eq 1 ] && [ "$prac_prior_verif" != "minisign+ml-dsa-65" ]; then
+                prac_seen=0
+                [ "$prac_comp" != "$prac_just_completed" ] || prac_seen=1
+                case " ${SUCCEEDED_COMPONENTS:-} " in *" ${prac_comp} "*) prac_seen=1 ;; esac
+                case " ${UNCHANGED_COMPONENTS:-} " in *" ${prac_comp} "*) prac_seen=1 ;; esac
+                [ "$prac_seen" -eq 1 ] || return 1
+            fi
+        fi
+    done
+    [ "$prac_any" -eq 1 ]
+}
+
+package_stage_header_for_sections() {
+    pshs_sections="$1"
+    pshs_out="$2"
+    pshs_force_pending="$3"
+    pshs_just_completed="${4:-}"
+    pshs_pending=0
+    if [ "$pshs_force_pending" -eq 1 ] || [ "${PACKAGE_MORE_PENDING:-0}" -eq 1 ]; then
+        pshs_pending=1
+    elif ! package_receipt_all_converged "$pshs_sections" "$pshs_just_completed"; then
+        pshs_pending=1
+    fi
+    pshs_plat="$RESOLVED_VERSION"
+    if [ "$pshs_pending" -eq 1 ]; then
+        pshs_prior_plat=$(receipt_value "$PACKAGE_RECEIPT_FILE" solstone platform_version 2>/dev/null || true)
+        [ -z "$pshs_prior_plat" ] || pshs_plat="$pshs_prior_plat"
+    fi
+    {
+        printf "[solstone]\n"
+        printf "schema_version=1\n"
+        printf "platform_version=%s\n" "$pshs_plat"
+        printf "lane=%s\n" "$OPT_LANE"
+        printf "origin=%s\n" "$OPT_ORIGIN"
+        printf "arch=%s\n" "$HOST_ARCH"
+        printf "verification=%s\n" "$(package_receipt_verification)"
+        printf "installer_revision=%s\n" "$INSTALLER_REVISION"
+        if [ "$pshs_pending" -eq 1 ]; then
+            printf "phase=pending\n"
+            printf "intended_platform_version=%s\n" "$RESOLVED_VERSION"
+        else
+            printf "phase=complete\n"
+        fi
+    } > "$pshs_out"
+}
+
+finalize_package_receipt_complete() {
+    [ "${PACKAGE_HELPER_READY:-0}" -eq 1 ] || return 0
+    [ -n "${PACKAGE_RECEIPT_FILE:-}" ] && [ -s "$PACKAGE_RECEIPT_FILE" ] || return 0
+    ! package_receipt_records_nothing "$PACKAGE_RECEIPT_FILE" || return 0
+    [ "${PACKAGE_MORE_PENDING:-0}" -eq 0 ] || return 0
+    package_receipt_all_converged "$PACKAGE_RECEIPT_FILE" || return 0
+    fprc_cur_phase=$(receipt_value "$PACKAGE_RECEIPT_FILE" solstone phase 2>/dev/null || true)
+    fprc_cur_plat=$(receipt_value "$PACKAGE_RECEIPT_FILE" solstone platform_version 2>/dev/null || true)
+    if [ "$fprc_cur_phase" = "complete" ] && [ "$fprc_cur_plat" = "$RESOLVED_VERSION" ]; then
+        return 0
+    fi
+    fprc_sections="${SCRATCH_DIR}/package-final-sections.$$"
+    fprc_next="${SCRATCH_DIR}/package-final-next.$$"
+    : > "$fprc_sections" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-receipt:d}@"
+    for fprc_existing in journal cli desktop tmux; do
+        if receipt_value "$PACKAGE_RECEIPT_FILE" "component:${fprc_existing}" role >/dev/null 2>&1; then
+            append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${fprc_existing}" "$fprc_sections" \
+                || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section:d}@"
+        fi
+    done
+    package_stage_header_for_sections "$fprc_sections" "$fprc_next" 0 \
+        || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-receipt:d}@"
+    cat "$fprc_sections" >> "$fprc_next" \
+        || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section:d}@"
+    if cmp -s "$fprc_next" "$PACKAGE_RECEIPT_FILE"; then
+        rm -f "$fprc_sections" "$fprc_next" 2>/dev/null || true
+        return 0
+    fi
+    mark_mutation_started
+    fprc_len=$(wc -c < "$fprc_next" | tr -d '[:space:]')
+    if ! fprc_result=$({ printf "WRITE_ETC_RECEIPT %s\n" "$fprc_len"; cat "$fprc_next"; } | run_pkg_helper); then
+        package_protocol_failure "$fprc_result" "receipt-write-failed" "@{installer-could-not-publish-package-receipt:d}@"
+    fi
+    [ "$fprc_result" = "OK" ] || package_protocol_failure "$fprc_result" "receipt-write-failed" "@{installer-could-not-publish-package-receipt:d}@"
+    cp "$fprc_next" "$PACKAGE_RECEIPT_FILE" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-retain-package-receipt-state:d}@"
+    rm -f "$fprc_sections" "$fprc_next" 2>/dev/null || true
+}
+
 package_publish_phase() {
     ppp_component="$1"
     ppp_phase="$2"
     ppp_status="$3"
     ppp_section="${SCRATCH_DIR}/package-section.${ppp_component}.$$"
+    ppp_sections="${SCRATCH_DIR}/package-sections.${ppp_component}.$$"
     ppp_receipt="${SCRATCH_DIR}/package-receipt-next.$$"
     {
         printf "[component:%s]\n" "$ppp_component"
@@ -3122,31 +3882,37 @@ package_publish_phase() {
             printf "prior_package_arch=%s\n" "$PC_PRIOR_ARCH"
             printf "prior_artifact_sha256=%s\n" "$PC_PRIOR_SHA"
             printf "prior_payload_build_id=%s\n" "$PC_PRIOR_BUILD"
+        elif [ "$ppp_phase" != "complete" ] && [ "${PC_HAS_ADOPT_PRIOR:-0}" -eq 1 ]; then
+            printf "adopt_prior_role=%s\n" "$PC_ADOPT_PRIOR_ROLE"
+            printf "adopt_prior_route=%s\n" "$PC_ADOPT_PRIOR_ROUTE"
+            printf "adopt_prior_package_name=%s\n" "$PC_ADOPT_PRIOR_NAME"
+            printf "adopt_prior_package_version=%s\n" "$PC_ADOPT_PRIOR_VERSION"
+            printf "adopt_prior_package_arch=%s\n" "$PC_ADOPT_PRIOR_ARCH"
         fi
     } > "$ppp_section" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-component-receipt:d}@"
-    {
-        printf "[solstone]\n"
-        printf "schema_version=1\n"
-        printf "platform_version=%s\n" "$RESOLVED_VERSION"
-        printf "lane=%s\n" "$OPT_LANE"
-        printf "origin=%s\n" "$OPT_ORIGIN"
-        printf "arch=%s\n" "$HOST_ARCH"
-        printf "verification=%s\n" "$(package_receipt_verification)"
-        printf "installer_revision=%s\n" "$INSTALLER_REVISION"
-    } > "$ppp_receipt" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-receipt:d}@"
+    : > "$ppp_sections" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-receipt:d}@"
     for ppp_existing in journal cli desktop tmux; do
         if [ "$ppp_existing" = "$ppp_component" ]; then
-            cat "$ppp_section" >> "$ppp_receipt" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-component-receipt:d}@"
-        elif component_selected "$ppp_existing"; then
-            [ ! -s "$PACKAGE_RECEIPT_FILE" ] || append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${ppp_existing}" "$ppp_receipt" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section:d}@"
+            cat "$ppp_section" >> "$ppp_sections" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-component-receipt:d}@"
         else
-            [ ! -s "$PACKAGE_RECEIPT_FILE" ] || append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${ppp_existing}" "$ppp_receipt" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section:d}@"
+            [ ! -s "$PACKAGE_RECEIPT_FILE" ] || append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${ppp_existing}" "$ppp_sections" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section:d}@"
         fi
     done
+    ppp_force_pending=0
+    ppp_just_done=""
+    if [ "$ppp_phase" != "complete" ]; then
+        ppp_force_pending=1
+    else
+        ppp_just_done="$ppp_component"
+    fi
+    package_stage_header_for_sections "$ppp_sections" "$ppp_receipt" "$ppp_force_pending" "$ppp_just_done" \
+        || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-package-receipt:d}@"
+    cat "$ppp_sections" >> "$ppp_receipt" \
+        || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section:d}@"
+    mark_mutation_started
     ppp_len=$(wc -c < "$ppp_receipt" | tr -d '[:space:]')
     if [ "$MOVE_DESKTOP_STEP" -eq 1 ] && [ "$ppp_component" = desktop ]; then MOVE_DESKTOP_WRITTEN=1; fi
-    # shellcheck disable=SC2086
-    if ! ppp_result=$({ printf "WRITE_ETC_RECEIPT %s\n" "$ppp_len"; cat "$ppp_receipt"; } | $sudo_prefix "$helper_bin" $helper_flags); then
+    if ! ppp_result=$({ printf "WRITE_ETC_RECEIPT %s\n" "$ppp_len"; cat "$ppp_receipt"; } | run_pkg_helper); then
         package_protocol_failure "$ppp_result" "receipt-write-failed" "@{installer-could-not-publish-package-receipt:d}@"
     fi
     [ "$ppp_result" = "OK" ] || package_protocol_failure "$ppp_result" "receipt-write-failed" "@{installer-could-not-publish-package-receipt:d}@"
@@ -3155,8 +3921,7 @@ package_publish_phase() {
 
 package_query_current() {
     pqc_name="$1"
-    # shellcheck disable=SC2086
-    if ! PQUERY_OUT=$(printf "QUERY_PKG %s %s\n" "$PKG_VARIANT" "$pqc_name" | $sudo_prefix "$helper_bin" $helper_flags); then
+    if ! PQUERY_OUT=$(printf "QUERY_PKG %s %s\n" "$PKG_VARIANT" "$pqc_name" | run_pkg_helper); then
         package_protocol_failure "$PQUERY_OUT" "query-failed" "@{installer-could-not-query-package:d ["$pqc_name"]}@"
     fi
     # shellcheck disable=SC2086
@@ -3182,74 +3947,130 @@ package_fetch_install() {
     pfi_path="${SCRATCH_DIR}/${PC_FILENAME}"
     if [ "$PQ_ACTIVE" -ne 1 ] || [ ! -f "${SCRATCH_DIR}/.pq-preverified.pkg.${PC_ROLE}" ] || [ ! -f "$pfi_path" ]; then
         fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$pfi_path"
-        verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$pfi_path"
+        verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$pfi_path" "$RESOLVED_VERSION"
         verify_sha256 "$pfi_path" "$PC_SHA"
     fi
-    if [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 1 ]; then
-        plan_req="PLAN_PKG $PKG_VARIANT $pfi_path"
-        [ -z "${PKG_EXTRA_OPT:-}" ] || plan_req="$plan_req $PKG_EXTRA_OPT"
-        # shellcheck disable=SC2086
-        if ! PPLAN_OUT=$(printf "%s\n" "$plan_req" | $sudo_prefix "$helper_bin" $helper_flags); then
+    case "${PC_BYTES:-}" in
+        ""|0*|*[!0-9]*)
+            report_exit "refusal" "digest-mismatch" "@{installer-package-command-plan-was-not-usable:d}@"
+            ;;
+    esac
+    plan_req="PLAN_PKG $PKG_VARIANT $pfi_path $PC_SHA $PC_BYTES $$"
+    [ -z "${PKG_EXTRA_OPT:-}" ] || plan_req="$plan_req $PKG_EXTRA_OPT"
+    if ! PPLAN_OUT=$(printf "%s\n" "$plan_req" | run_pkg_helper); then
+        package_protocol_failure "$PPLAN_OUT" "package-install-failed" "@{installer-package-helper-failed-to-plan-package:d ["$PC_FILENAME"]}@"
+    fi
+    case "$PPLAN_OUT" in
+        ERROR:*)
             package_protocol_failure "$PPLAN_OUT" "package-install-failed" "@{installer-package-helper-failed-to-plan-package:d ["$PC_FILENAME"]}@"
+            ;;
+    esac
+    # shellcheck disable=SC2086
+    set -- $PPLAN_OUT
+    plan_valid=1
+    [ "${1:-}" = "PLAN" ] || plan_valid=0
+    [ "${2:-}" = "$PKG_VARIANT" ] || plan_valid=0
+    plan_staged="${4:-}"
+    plan_rel=${plan_staged#"${EXPECTED_STAGE_DIR}/"}
+    plan_slot=${plan_rel%%/*}
+    plan_base=${plan_rel#*/}
+    plan_path_ok=1
+    if [ -z "$plan_staged" ] || [ "$plan_rel" = "$plan_staged" ] || [ "$plan_base" != "$PC_FILENAME" ]; then
+        plan_path_ok=0
+    fi
+    case "$plan_base" in
+        */*|""|.|..) plan_path_ok=0 ;;
+    esac
+    case "$plan_slot" in
+        pkg.*[!A-Za-z0-9._-]*|pkg.|pkg..|pkg.*..*) plan_path_ok=0 ;;
+        pkg.?*) ;;
+        *) plan_path_ok=0 ;;
+    esac
+    if [ "$plan_path_ok" -eq 1 ]; then
+        ACTIVE_STAGED_PKG="$plan_staged"
+        if [ -L "$plan_staged" ] || [ ! -f "$plan_staged" ]; then
+            plan_valid=0
         fi
-        case "$PPLAN_OUT" in
-            ERROR:*)
-                package_protocol_failure "$PPLAN_OUT" "package-install-failed" "@{installer-package-helper-failed-to-plan-package:d ["$PC_FILENAME"]}@"
-                ;;
-        esac
-        # shellcheck disable=SC2086
-        set -- $PPLAN_OUT
-        plan_valid=1
-        [ "${1:-}" = "PLAN" ] || plan_valid=0
-        [ "${2:-}" = "$PKG_VARIANT" ] || plan_valid=0
-        if [ "${PKG_EXTRA_OPT:-}" = "no-weak-deps" ]; then
-            case "$PKG_VARIANT" in
-                deb)
-                    [ "${3:-}" = "reinstall" ] || plan_valid=0
-                    [ "$#" -eq 12 ] || plan_valid=0
-                    [ "${11:-}" = "--no-install-recommends" ] || plan_valid=0
-                    [ "${12:-}" = "$pfi_path" ] || plan_valid=0
+    else
+        plan_valid=0
+    fi
+    case "$PKG_VARIANT" in
+        deb)
+            [ "${3:-}" = "reinstall" ] || plan_valid=0
+            [ "${5:-}" = "DEBIAN_FRONTEND=noninteractive" ] || plan_valid=0
+            [ "${6:-}" = "apt-get" ] || plan_valid=0
+            [ "${7:-}" = "install" ] || plan_valid=0
+            [ "${8:-}" = "-y" ] || plan_valid=0
+            [ "${9:-}" = "--reinstall" ] || plan_valid=0
+            [ "${10:-}" = "--no-remove" ] || plan_valid=0
+            if [ "${PKG_EXTRA_OPT:-}" = "no-weak-deps" ]; then
+                [ "$#" -eq 12 ] || plan_valid=0
+                [ "${11:-}" = "--no-install-recommends" ] || plan_valid=0
+                [ "${12:-}" = "$plan_staged" ] || plan_valid=0
+            else
+                [ "$#" -eq 11 ] || plan_valid=0
+                [ "${11:-}" = "$plan_staged" ] || plan_valid=0
+            fi
+            ;;
+        rpm)
+            case "${3:-}" in
+                install|reinstall) ;;
+                *) plan_valid=0 ;;
+            esac
+            case "${5:-}" in
+                dnf)
+                    [ "${6:-}" = "-y" ] || plan_valid=0
+                    [ "${7:-}" = "--setopt=localpkg_gpgcheck=False" ] || plan_valid=0
+                    if [ "${PKG_EXTRA_OPT:-}" = "no-weak-deps" ]; then
+                        [ "$#" -eq 10 ] || plan_valid=0
+                        [ "${8:-}" = "--setopt=install_weak_deps=False" ] || plan_valid=0
+                        [ "${9:-}" = "${3:-}" ] || plan_valid=0
+                        [ "${10:-}" = "$plan_staged" ] || plan_valid=0
+                    else
+                        [ "$#" -eq 9 ] || plan_valid=0
+                        [ "${8:-}" = "${3:-}" ] || plan_valid=0
+                        [ "${9:-}" = "$plan_staged" ] || plan_valid=0
+                    fi
                     ;;
-                rpm)
-                    case "${3:-}" in
-                        install|reinstall) ;;
-                        *) plan_valid=0 ;;
-                    esac
-                    [ "$#" -eq 10 ] || plan_valid=0
-                    [ "${9:-}" = "${3:-}" ] || plan_valid=0
-                    [ "${10:-}" = "$pfi_path" ] || plan_valid=0
+                zypper)
+                    [ "${6:-}" = "--non-interactive" ] || plan_valid=0
+                    [ "${7:-}" = "install" ] || plan_valid=0
+                    [ "${8:-}" = "--allow-unsigned-rpm" ] || plan_valid=0
+                    if [ "${PKG_EXTRA_OPT:-}" = "no-weak-deps" ]; then
+                        [ "${9:-}" = "--no-recommends" ] || plan_valid=0
+                    else
+                        [ "${9:-}" = "--recommends" ] || plan_valid=0
+                    fi
+                    if [ "${3:-}" = "reinstall" ]; then
+                        [ "$#" -eq 11 ] || plan_valid=0
+                        [ "${10:-}" = "--force" ] || plan_valid=0
+                        [ "${11:-}" = "$plan_staged" ] || plan_valid=0
+                    else
+                        [ "$#" -eq 10 ] || plan_valid=0
+                        [ "${10:-}" = "$plan_staged" ] || plan_valid=0
+                    fi
                     ;;
                 *) plan_valid=0 ;;
             esac
-        else
-            case "$PKG_VARIANT" in
-                deb)
-                    [ "${3:-}" = "reinstall" ] || plan_valid=0
-                    [ "$#" -eq 11 ] || plan_valid=0
-                    [ "${11:-}" = "$pfi_path" ] || plan_valid=0
-                    ;;
-                rpm)
-                    case "${3:-}" in
-                        install|reinstall) ;;
-                        *) plan_valid=0 ;;
-                    esac
-                    [ "$#" -eq 9 ] || plan_valid=0
-                    [ "${9:-}" = "$pfi_path" ] || plan_valid=0
-                    [ "${8:-}" = "${3:-}" ] || plan_valid=0
-                    ;;
-                *) plan_valid=0 ;;
-            esac
-        fi
-        [ "${4:-}" = "$pfi_path" ] || plan_valid=0
+            ;;
+        *) plan_valid=0 ;;
+    esac
 
-        if [ "$plan_valid" -eq 0 ]; then
-            report_exit "refusal" "plan-invalid" "@{installer-package-command-plan-was-not-usable:d}@"
-        fi
+    if [ "$plan_valid" -eq 0 ]; then
+        report_exit "refusal" "plan-invalid" "@{installer-package-command-plan-was-not-usable:d}@"
+    fi
 
-        plan_action="$3"
-        shift 4
-        display_cmd="$*"
+    plan_action="$3"
+    shift 4
+    display_cmd="$*"
 
+    # Drop the unprivileged copy now that the helper owns the protected staged inode.
+    rm -f "$pfi_path" "${SCRATCH_DIR}/.pq-preverified.pkg.${PC_ROLE}" 2>/dev/null || true
+
+    # Verify the exact protected staged package before showing any command or applying.
+    verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$plan_staged" "$RESOLVED_VERSION"
+
+    if [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 1 ]; then
         if [ "$OPT_JSON" -eq 1 ]; then
             consent_to_tty=0
         elif { sh -c 'test -t 0' </dev/tty; } >/dev/null 2>&1; then
@@ -3287,30 +4108,35 @@ package_fetch_install() {
             fi
         fi
 
-        if [ "$PC_PUBLISH_INTENDED" -eq 1 ]; then
-            package_publish_phase "$PC_ROLE" intended intended
-        fi
-
-        apply_req="APPLY_PKG $PKG_VARIANT $pfi_path $plan_action"
-        [ -z "${PKG_EXTRA_OPT:-}" ] || apply_req="$apply_req $PKG_EXTRA_OPT"
-        # shellcheck disable=SC2086
-        if ! PINSTALL_OUT=$(printf "%s\n" "$apply_req" | $sudo_prefix "$helper_bin" $helper_flags); then
-            package_protocol_failure "$PINSTALL_OUT" "package-install-failed" "@{installer-helper-failed-to-install-package:d ["$PC_FILENAME"]}@"
-        fi
-        [ "$PINSTALL_OUT" = "OK" ] || package_protocol_failure "$PINSTALL_OUT" "package-install-failed" "@{installer-helper-failed-to-install-package:d ["$PC_FILENAME"]}@"
-    else
-        install_req="INSTALL_PKG $PKG_VARIANT $pfi_path"
-        [ -z "${PKG_EXTRA_OPT:-}" ] || install_req="$install_req $PKG_EXTRA_OPT"
-        # shellcheck disable=SC2086
-        if ! PINSTALL_OUT=$(printf "%s\n" "$install_req" | $sudo_prefix "$helper_bin" $helper_flags); then
-            package_protocol_failure "$PINSTALL_OUT" "package-install-failed" "@{installer-helper-failed-to-install-package:d ["$PC_FILENAME"]}@"
-        fi
-        [ "$PINSTALL_OUT" = "OK" ] || package_protocol_failure "$PINSTALL_OUT" "package-install-failed" "@{installer-helper-failed-to-install-package:d ["$PC_FILENAME"]}@"
+        # Re-verify authorization and bytes on the protected staged package after consent.
+        verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${PC_FILENAME}" "$plan_staged" "$RESOLVED_VERSION"
     fi
+
+    mark_mutation_started
+    if [ "$PC_PUBLISH_INTENDED" -eq 1 ]; then
+        package_publish_phase "$PC_ROLE" intended intended
+    fi
+
+    apply_req="APPLY_PKG $PKG_VARIANT $plan_staged $plan_action $PC_SHA $PC_BYTES"
+    [ -z "${PKG_EXTRA_OPT:-}" ] || apply_req="$apply_req $PKG_EXTRA_OPT"
+    pfi_apply_rc=0
+    PINSTALL_OUT=$(printf "%s\n" "$apply_req" | run_pkg_helper) || pfi_apply_rc=$?
+    if [ "$pfi_apply_rc" -ne 0 ] || [ "$PINSTALL_OUT" != "OK" ]; then
+        case "$PINSTALL_OUT" in
+            ERROR:archive-missing|ERROR:archive-missing\ *|ERROR:archive-unparseable|ERROR:archive-unparseable\ *|ERROR:digest-mismatch|ERROR:stale-plan|ERROR:plan-invalid|ERROR:stage-owner-invalid|ERROR:stage-dir-invalid|ERROR:package-locked|ERROR:lock-dir-symlink|ERROR:lock-file-symlink|ERROR:unsupported-pkg-type|ERROR:test-flags-forbidden|ERROR:helper-missing)
+                ;;
+            *)
+                mark_mutation_ambiguous
+                ;;
+        esac
+        package_protocol_failure "$PINSTALL_OUT" "package-install-failed" "@{installer-helper-failed-to-install-package:d ["$PC_FILENAME"]}@"
+    fi
+    ACTIVE_STAGED_PKG=""
     PC_PUBLISH_INTENDED=0
     package_query_current "$PC_NAME"
     if [ "$PQUERY_STATE" != "INSTALLED" ] || [ "$PQUERY_NAME" != "$PC_NAME" ] \
         || [ "$PQUERY_VERSION" != "$PC_VERSION" ] || [ "$PQUERY_ARCH" != "$PC_ARCH" ]; then
+        mark_mutation_ambiguous
         report_exit "refusal" "package-install-failed" "@{installer-installed-package-identity-did-not-match-candidate:d ["$PC_NAME"]}@"
     fi
 }
@@ -3327,6 +4153,8 @@ package_command_declined() {
             TMUX_MOVE_REASON="declined"
             REPORT_COMPONENTS=$(remove_word "$REPORT_COMPONENTS" desktop)
             MOVE_DESKTOP_ROUTE=""
+            PACKAGE_MORE_PENDING=0
+            finalize_package_receipt_complete
             settle_empty_package_receipt
             report_exit "success" "installed" "@{installer-all-selected-components-installed-successfully:d}@"
         fi
@@ -4572,6 +5400,7 @@ package_component_authority() {
     pca_match=0
     if [ "$PPROBE_VERSION" = "$PLS_VERSION" ] && [ "$PPROBE_ARCH" = "$PLS_ARCH" ]; then pca_match=1; fi
     if [ "$PLS_HAS_PRIOR" -eq 1 ] && [ "$PPROBE_VERSION" = "$PLS_PRIOR_VERSION" ] && [ "$PPROBE_ARCH" = "$PLS_PRIOR_ARCH" ]; then pca_match=1; fi
+    if [ "${PLS_HAS_ADOPT_PRIOR:-0}" -eq 1 ] && [ "$PPROBE_VERSION" = "$PLS_ADOPT_PRIOR_VERSION" ] && [ "$PPROBE_ARCH" = "$PLS_ADOPT_PRIOR_ARCH" ]; then pca_match=1; fi
     [ "$pca_match" -eq 1 ] || report_exit "refusal" "ownership-unknown" "@{installer-package-database-identity-for-does-not-match:d ["$pca_component"]}@"
 }
 
@@ -5044,7 +5873,7 @@ preverify_pq_package_components() {
         pv_sha=$(cat "${pv_manifest_dir}/components/${pv_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/sha256")
         pv_path="${SCRATCH_DIR}/${pv_fn}"
         fetch_file_with_redirect_check "${OPT_ORIGIN}/solstone/${OPT_LANE}/${RESOLVED_VERSION}/${pv_fn}" "$pv_path"
-        verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${pv_fn}" "$pv_path"
+        verify_pq_target "solstone/${OPT_LANE}/${RESOLVED_VERSION}/${pv_fn}" "$pv_path" "$RESOLVED_VERSION"
         verify_sha256 "$pv_path" "$pv_sha"
         : > "$pv_mark"
     done
@@ -5198,6 +6027,7 @@ record_journal_pending() {
     printf '[component:%s]\nrole=%s\nplatform_version=%s\nlane=%s\norigin=%s\nroute=tree\nprefix=%s\narch=%s\nversion=%s\nprior_version=%s\nstatus=pending\ninstaller_revision=%s\n' \
         "$rjp_component" "$rjp_component" "$RESOLVED_VERSION" "$OPT_LANE" "$OPT_ORIGIN" "${JOURNAL_PREFIX:-$OPT_PREFIX}" "$HOST_ARCH" "$rjp_version" "$rjp_prior" "$INSTALLER_REVISION" >> "$rjp_tmp" \
         || { rm -f "$rjp_tmp"; report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-the-pending-journal-receipt:d}@"; }
+    mark_mutation_started
     mv -Tf "$rjp_tmp" "$rjp_receipt" \
         || { rm -f "$rjp_tmp"; report_exit "refusal" "receipt-write-failed" "@{installer-could-not-record-the-pending-journal-install:d}@"; }
 }
@@ -5427,6 +6257,7 @@ run_tree_component() {
                     printf '%s\n' "$symlink_target" > "${SCRATCH_DIR}/handler-rollback/attempted-${comp}" \
                         || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
                 fi
+                mark_mutation_started
                 # shellcheck disable=SC2086
                 "$handler_bin" "$@" >&2 \
                     || tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
@@ -5567,6 +6398,7 @@ run_tree_component() {
                 printf '%s\n' "$exec_path" > "${SCRATCH_DIR}/handler-rollback/attempted-${comp}" \
                     || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
             fi
+            mark_mutation_started
             # shellcheck disable=SC2086
             if ! "$handler_bin" "$@" >&2; then
                 tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
@@ -5688,6 +6520,7 @@ run_tree_component() {
         fi
     done
     if [ "$MOVE_DESKTOP_STEP" -eq 1 ] && component_selected desktop; then MOVE_DESKTOP_WRITTEN=1; fi
+    mark_mutation_started
     if ! mv -Tf "$receipt_tmp" "$receipt_file"; then
         tree_receipt_failure "@{installer-could-not-atomically-publish-the-tree-install:d}@"
     fi
@@ -5716,7 +6549,17 @@ run_package_install() {
     rpi_saved_no_start="$OPT_NO_START"
     rpi_saved_orig="$ORIG_OPT_NO_START"
     ORIG_OPT_NO_START="$OPT_NO_START"
+    # shellcheck disable=SC2086
+    set -- $SELECTED_COMPONENTS
+    rpi_total=$#
+    rpi_idx=0
     for comp in $SELECTED_COMPONENTS; do
+        rpi_idx=$((rpi_idx + 1))
+        if [ "$rpi_idx" -lt "$rpi_total" ] || { [ "$MOVE_DESKTOP_STEP" -eq 0 ] && [ "${TMUX_MOVE_ACTIVE:-0}" -eq 1 ]; }; then
+            PACKAGE_MORE_PENDING=1
+        else
+            PACKAGE_MORE_PENDING=0
+        fi
         OPT_NO_START=$(component_no_start "$comp")
         ATTEMPTED_COMPONENTS="${ATTEMPTED_COMPONENTS}${ATTEMPTED_COMPONENTS:+ }${comp}"
         PC_PUBLISH_INTENDED=0
@@ -5731,6 +6574,7 @@ run_package_install() {
         [ "$OPT_NO_START" -eq 0 ] || PC_POLICY="skip-service"
         PC_FILENAME=$(cat "${manifest_dir}/components/${c_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/filename")
         PC_SHA=$(cat "${manifest_dir}/components/${c_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/sha256")
+        PC_BYTES=$(cat "${manifest_dir}/components/${c_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/bytes")
         PC_NAME=$(cat "${manifest_dir}/components/${c_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/package_identity/name")
         PC_VERSION=$(cat "${manifest_dir}/components/${c_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/package_identity/version")
         PC_ARCH=$(cat "${manifest_dir}/components/${c_key}/arches/${HOST_ARCH}/${PKG_VARIANT}/package_identity/arch")
@@ -5764,14 +6608,17 @@ run_package_install() {
                     PC_PRIOR_ARCH="$PLS_PRIOR_ARCH"
                     PC_PRIOR_SHA="$PLS_PRIOR_SHA"
                     PC_PRIOR_BUILD="$PLS_PRIOR_BUILD"
+                elif [ "${PLS_HAS_ADOPT_PRIOR:-0}" -eq 1 ]; then
+                    PC_HAS_ADOPT_PRIOR=1
+                    PC_ADOPT_PRIOR_ROLE="$PLS_ADOPT_PRIOR_ROLE"
+                    PC_ADOPT_PRIOR_ROUTE="$PLS_ADOPT_PRIOR_ROUTE"
+                    PC_ADOPT_PRIOR_NAME="$PLS_ADOPT_PRIOR_NAME"
+                    PC_ADOPT_PRIOR_VERSION="$PLS_ADOPT_PRIOR_VERSION"
+                    PC_ADOPT_PRIOR_ARCH="$PLS_ADOPT_PRIOR_ARCH"
                 fi
                 PC_PUBLISH_INTENDED=0
             else
-                if [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 1 ]; then
-                    PC_PUBLISH_INTENDED=1
-                else
-                    package_publish_phase "$PC_ROLE" intended intended
-                fi
+                PC_PUBLISH_INTENDED=1
             fi
             package_fetch_install
             package_publish_phase "$PC_ROLE" payload payload
@@ -5802,7 +6649,16 @@ run_package_install() {
             package_set_no_prior
             PC_PUBLISH_INTENDED=0
             case " $ADOPT_PACKAGE_REPLACE " in
-                *" $PC_ROLE "*) package_fetch_install ;;
+                *" $PC_ROLE "*)
+                    PC_HAS_ADOPT_PRIOR=1
+                    PC_ADOPT_PRIOR_ROLE="$PC_ROLE"
+                    PC_ADOPT_PRIOR_ROUTE="$PKG_VARIANT"
+                    PC_ADOPT_PRIOR_NAME="$PQUERY_NAME"
+                    PC_ADOPT_PRIOR_VERSION="$PQUERY_VERSION"
+                    PC_ADOPT_PRIOR_ARCH="$PQUERY_ARCH"
+                    PC_PUBLISH_INTENDED=1
+                    package_fetch_install
+                    ;;
             esac
             package_publish_phase "$PC_ROLE" payload payload
             package_complete_after_payload
@@ -5837,11 +6693,7 @@ run_package_install() {
                     continue
                 fi
                 package_set_prior_from_owner_target
-                if [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 1 ]; then
-                    PC_PUBLISH_INTENDED=1
-                else
-                    package_publish_phase "$PC_ROLE" intended intended
-                fi
+                PC_PUBLISH_INTENDED=1
                 package_fetch_install
                 package_publish_phase "$PC_ROLE" payload payload
                 package_complete_after_payload
@@ -5850,6 +6702,8 @@ run_package_install() {
                 if package_owner_matches_target; then
                     if [ "$PFO_HAS_PRIOR" -eq 1 ]; then
                         package_set_prior_from_owner_prior
+                    elif [ "${PFO_HAS_ADOPT_PRIOR:-0}" -eq 1 ]; then
+                        package_set_adopt_prior_from_owner
                     fi
                     case "$PFO_MATCH" in
                         target|both)
@@ -5857,7 +6711,17 @@ run_package_install() {
                             package_complete_after_payload
                             ;;
                         prior)
-                            package_set_prior_from_owner_prior
+                            if [ "$PFO_HAS_PRIOR" -eq 1 ]; then
+                                if { [ "$PC_ROLE" = "journal" ] || [ "$PC_ROLE" = "cli" ]; } && [ "$PFO_PRIOR_ROLE" != "$PC_ROLE" ]; then
+                                    report_exit "refusal" "role-conflict" "@{installer-installed-journal-package-is-owned-by-role:d ["$PFO_PRIOR_ROLE"]}@"
+                                fi
+                                package_set_prior_from_owner_prior
+                            elif [ "${PFO_HAS_ADOPT_PRIOR:-0}" -eq 1 ]; then
+                                if { [ "$PC_ROLE" = "journal" ] || [ "$PC_ROLE" = "cli" ]; } && [ "$PFO_ADOPT_PRIOR_ROLE" != "$PC_ROLE" ]; then
+                                    report_exit "refusal" "role-conflict" "@{installer-installed-journal-package-is-owned-by-role:d ["$PFO_ADOPT_PRIOR_ROLE"]}@"
+                                fi
+                                package_set_adopt_prior_from_owner
+                            fi
                             PC_PUBLISH_INTENDED=0
                             package_fetch_install
                             package_publish_phase "$PC_ROLE" payload payload
@@ -5870,11 +6734,16 @@ run_package_install() {
                         report_exit "refusal" "role-conflict" "@{installer-installed-journal-package-is-owned-by-role:d ["$PFO_PRIOR_ROLE"]}@"
                     fi
                     package_set_prior_from_owner_prior
-                    if [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 1 ]; then
-                        PC_PUBLISH_INTENDED=1
-                    else
-                        package_publish_phase "$PC_ROLE" intended intended
+                    PC_PUBLISH_INTENDED=1
+                    package_fetch_install
+                    package_publish_phase "$PC_ROLE" payload payload
+                    package_complete_after_payload
+                elif { [ "$PFO_MATCH" = "prior" ] || [ "$PFO_MATCH" = "both" ]; } && [ "${PFO_HAS_ADOPT_PRIOR:-0}" -eq 1 ]; then
+                    if { [ "$PC_ROLE" = "journal" ] || [ "$PC_ROLE" = "cli" ]; } && [ "$PFO_ADOPT_PRIOR_ROLE" != "$PC_ROLE" ]; then
+                        report_exit "refusal" "role-conflict" "@{installer-installed-journal-package-is-owned-by-role:d ["$PFO_ADOPT_PRIOR_ROLE"]}@"
                     fi
+                    package_set_adopt_prior_from_owner
+                    PC_PUBLISH_INTENDED=1
                     package_fetch_install
                     package_publish_phase "$PC_ROLE" payload payload
                     package_complete_after_payload
@@ -5894,6 +6763,11 @@ run_package_install() {
     done
     OPT_NO_START="$rpi_saved_no_start"
     ORIG_OPT_NO_START="$rpi_saved_orig"
+    if [ "$MOVE_DESKTOP_STEP" -eq 0 ] && [ "${TMUX_MOVE_ACTIVE:-0}" -eq 1 ]; then
+        PACKAGE_MORE_PENDING=1
+    else
+        PACKAGE_MORE_PENDING=0
+    fi
 
     # If every selected component was already unchanged and no payload mutation occurred,
     # refresh the global section if needed without modifying component sections or running setup.
@@ -5905,39 +6779,37 @@ run_package_install() {
         esac
     done
     if [ "$all_pkg_selected_unchanged" -eq 1 ] && ! package_receipt_records_nothing "$PACKAGE_RECEIPT_FILE"; then
+        pgr_sections="${SCRATCH_DIR}/package-receipt-global-sections.$$"
         pgr_staged="${SCRATCH_DIR}/package-receipt-global-refresh.$$"
-        {
-            printf "[solstone]\n"
-            printf "schema_version=1\n"
-            printf "platform_version=%s\n" "$RESOLVED_VERSION"
-            printf "lane=%s\n" "$OPT_LANE"
-            printf "origin=%s\n" "$OPT_ORIGIN"
-            printf "arch=%s\n" "$HOST_ARCH"
-            printf "verification=%s\n" "$(package_receipt_verification)"
-            printf "installer_revision=%s\n" "$INSTALLER_REVISION"
-        } > "$pgr_staged" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-refreshed-package-receipt:d}@"
+        : > "$pgr_sections" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-refreshed-package-receipt:d}@"
         for pgr_existing in journal cli desktop tmux; do
             if receipt_value "$PACKAGE_RECEIPT_FILE" "component:${pgr_existing}" role >/dev/null 2>&1; then
-                append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${pgr_existing}" "$pgr_staged" \
+                append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${pgr_existing}" "$pgr_sections" \
                     || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section-for:d ["$pgr_existing"]}@"
             fi
         done
+        package_stage_header_for_sections "$pgr_sections" "$pgr_staged" 0 \
+            || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-refreshed-package-receipt:d}@"
+        cat "$pgr_sections" >> "$pgr_staged" \
+            || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-refreshed-package-receipt:d}@"
         if cmp -s "$pgr_staged" "$PACKAGE_RECEIPT_FILE"; then
-            rm -f "$pgr_staged" 2>/dev/null || true
+            rm -f "$pgr_sections" "$pgr_staged" 2>/dev/null || true
             return 0
         fi
         if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_FAIL_PACKAGE_GLOBAL_REFRESH:-0}" = "1" ]; then
-            rm -f "$pgr_staged" 2>/dev/null || true
+            rm -f "$pgr_sections" "$pgr_staged" 2>/dev/null || true
             report_exit "refusal" "receipt-write-failed" "@{installer-test-seam-forced-package-global-refresh-failure:d}@"
         fi
+        mark_mutation_started
         pgr_len=$(wc -c < "$pgr_staged" | tr -d '[:space:]')
-        # shellcheck disable=SC2086
-        if ! pgr_result=$({ printf "WRITE_ETC_RECEIPT %s\n" "$pgr_len"; cat "$pgr_staged"; } | $sudo_prefix "$helper_bin" $helper_flags); then
+        if ! pgr_result=$({ printf "WRITE_ETC_RECEIPT %s\n" "$pgr_len"; cat "$pgr_staged"; } | run_pkg_helper); then
             package_protocol_failure "$pgr_result" "receipt-write-failed" "@{installer-could-not-publish-refreshed-package-receipt:d}@"
         fi
         [ "$pgr_result" = "OK" ] || package_protocol_failure "$pgr_result" "receipt-write-failed" "@{installer-could-not-publish-refreshed-package-receipt:d}@"
         cp "$pgr_staged" "$PACKAGE_RECEIPT_FILE" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-retain-package-receipt-state-2:d}@"
+        rm -f "$pgr_sections" "$pgr_staged" 2>/dev/null || true
     fi
+    finalize_package_receipt_complete
 }
 
 stage_receipt_without_component() {
@@ -5966,6 +6838,7 @@ publish_tree_uninstall_receipt() {
         rm -f "$ptur_next" 2>/dev/null || true
         report_exit "refusal" "receipt-write-failed" "@{installer-could-not-publish-tree-uninstall-receipt:d}@"
     fi
+    mark_mutation_started
     if [ "$SRWC_REMAINING" -eq 0 ]; then
         rm -f "$ptur_next" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-discard-empty-tree-uninstall-receipt:d}@"
         rm -f "$ptur_receipt" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-remove-completed-tree-receipt:d}@"
@@ -5987,14 +6860,13 @@ package_publish_without_component() {
     if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_FAIL_UNINSTALL_RECEIPT:-}" = "$ppwc_component" ]; then
         return 1
     fi
+    mark_mutation_started
     ppwc_len=$(wc -c < "$ppwc_next" | tr -d '[:space:]')
-    # shellcheck disable=SC2086
-    PPWC_RESULT=$({ printf "WRITE_ETC_RECEIPT %s\n" "$ppwc_len"; cat "$ppwc_next"; } | $sudo_prefix "$helper_bin" $helper_flags) || return 1
+    PPWC_RESULT=$({ printf "WRITE_ETC_RECEIPT %s\n" "$ppwc_len"; cat "$ppwc_next"; } | run_pkg_helper) || return 1
     [ "$PPWC_RESULT" = "OK" ] || return 1
     cp "$ppwc_next" "$PACKAGE_RECEIPT_FILE" || return 1
     [ "$SRWC_REMAINING" -eq 0 ] || return 0
-    # shellcheck disable=SC2086
-    PPWC_RESULT=$(printf "DELETE_ETC_RECEIPT\n" | $sudo_prefix "$helper_bin" $helper_flags) || return 1
+    PPWC_RESULT=$(printf "DELETE_ETC_RECEIPT\n" | run_pkg_helper) || return 1
     [ "$PPWC_RESULT" = "OK" ] || return 1
     rm -f "$PACKAGE_RECEIPT_FILE" 2>/dev/null || true
 }
@@ -6121,6 +6993,7 @@ uninstall_package_component() {
     upc_name="$PLS_NAME"
     package_query_current "$upc_name"
     if [ "$PQUERY_STATE" != "ABSENT" ]; then
+        mark_mutation_started
         if [ "$upc_component" = "journal" ]; then
             if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_FAKE_ROOT:-}" ]; then upc_bin="${SOLSTONE_FAKE_ROOT}/usr/bin"; else upc_bin=/usr/bin; fi
             upc_journal=$(installed_journal_launcher "$PQUERY_VERSION" "$upc_bin")
@@ -6130,11 +7003,11 @@ uninstall_package_component() {
         case "$upc_component" in
             desktop|tmux) package_app_service "$upc_component" uninstall-service ;;
         esac
-        # shellcheck disable=SC2086
-        if ! upc_result=$(printf "REMOVE_PKG %s %s\n" "$PKG_VARIANT" "$upc_name" | $sudo_prefix "$helper_bin" $helper_flags); then
+        if ! upc_result=$(printf "REMOVE_PKG %s %s\n" "$PKG_VARIANT" "$upc_name" | run_pkg_helper); then
+            mark_mutation_ambiguous
             package_protocol_failure "$upc_result" "package-remove-failed" "@{installer-could-not-remove-package:d ["$upc_name"]}@"
         fi
-        [ "$upc_result" = "OK" ] || package_protocol_failure "$upc_result" "package-remove-failed" "@{installer-could-not-remove-package:d ["$upc_name"]}@"
+        [ "$upc_result" = "OK" ] || { mark_mutation_ambiguous; package_protocol_failure "$upc_result" "package-remove-failed" "@{installer-could-not-remove-package:d ["$upc_name"]}@"; }
         package_query_current "$upc_name"
         { [ "$PQUERY_STATE" = "ABSENT" ] || [ "$PQUERY_STATE" = "CONFIG_FILES" ]; } || report_exit "refusal" "package-remove-failed" "@{installer-package-remains-installed:d ["$upc_name"]}@"
     fi
@@ -6164,8 +7037,8 @@ settle_empty_package_receipt() {
     szb_receipt=$(package_receipt_path)
     package_receipt_records_nothing "$szb_receipt" || return 0
     if [ "$PACKAGE_HELPER_READY" -eq 1 ]; then
-        # shellcheck disable=SC2086
-        if szb_result=$(printf "DELETE_ETC_RECEIPT\n" | $sudo_prefix "$helper_bin" $helper_flags) && [ "$szb_result" = "OK" ]; then
+        mark_mutation_started
+        if szb_result=$(printf "DELETE_ETC_RECEIPT\n" | run_pkg_helper) && [ "$szb_result" = "OK" ]; then
             return 0
         fi
     fi
@@ -6214,25 +7087,30 @@ refresh_receipt_headers() {
     if [ -f "$rrh_package" ] && [ ! -L "$rrh_package" ] && ! package_receipt_records_nothing "$rrh_package"; then
         init_package_helper
         package_read_receipt
+        rrh_sections="${SCRATCH_DIR}/package-receipt-header-sections.$$"
         rrh_next="${SCRATCH_DIR}/package-receipt-header.$$"
-        printf '[solstone]\nschema_version=1\nplatform_version=%s\nlane=%s\norigin=%s\narch=%s\nverification=%s\ninstaller_revision=%s\n' \
-            "$RESOLVED_VERSION" "$OPT_LANE" "$OPT_ORIGIN" "$HOST_ARCH" "$(package_receipt_verification)" "$INSTALLER_REVISION" > "$rrh_next" \
+        : > "$rrh_sections" \
             || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-the-package-receipt-header:d}@"
         for rrh_component in journal cli desktop tmux; do
             if receipt_value "$PACKAGE_RECEIPT_FILE" "component:${rrh_component}" role >/dev/null 2>&1; then
-                append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${rrh_component}" "$rrh_next" \
+                append_receipt_section "$PACKAGE_RECEIPT_FILE" "component:${rrh_component}" "$rrh_sections" \
                     || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-preserve-package-receipt-section-for-2:d ["$rrh_component"]}@"
             fi
         done
+        package_stage_header_for_sections "$rrh_sections" "$rrh_next" 0 \
+            || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-the-package-receipt-header:d}@"
+        cat "$rrh_sections" >> "$rrh_next" \
+            || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-stage-the-package-receipt-header:d}@"
         if ! cmp -s "$rrh_next" "$PACKAGE_RECEIPT_FILE"; then
+            mark_mutation_started
             rrh_len=$(wc -c < "$rrh_next" | tr -d '[:space:]')
-            # shellcheck disable=SC2086
-            if ! rrh_result=$({ printf "WRITE_ETC_RECEIPT %s\n" "$rrh_len"; cat "$rrh_next"; } | $sudo_prefix "$helper_bin" $helper_flags); then
+            if ! rrh_result=$({ printf "WRITE_ETC_RECEIPT %s\n" "$rrh_len"; cat "$rrh_next"; } | run_pkg_helper); then
                 package_protocol_failure "$rrh_result" "receipt-write-failed" "@{installer-could-not-publish-the-package-receipt-header:d}@"
             fi
             [ "$rrh_result" = "OK" ] || package_protocol_failure "$rrh_result" "receipt-write-failed" "@{installer-could-not-publish-the-package-receipt-header:d}@"
             cp "$rrh_next" "$PACKAGE_RECEIPT_FILE" || report_exit "refusal" "receipt-write-failed" "@{installer-could-not-retain-package-receipt-state:d}@"
         fi
+        rm -f "$rrh_sections" "$rrh_next" 2>/dev/null || true
     fi
 }
 
@@ -6528,10 +7406,10 @@ remove_moved_package_tmux() {
             rmp_binary="${SOLSTONE_FAKE_ROOT}/usr/bin/solstone-tmux"
         fi
         [ -x "$rmp_binary" ] || return 1
+        mark_mutation_started
         "$rmp_binary" uninstall-service >&2 || return 1
-        # shellcheck disable=SC2086
-        rmp_result=$(printf "REMOVE_PKG %s %s\n" "$PKG_VARIANT" "$TMUX_OLD_PKG_NAME" | $sudo_prefix "$helper_bin" $helper_flags) || return 1
-        [ "$rmp_result" = "OK" ] || return 1
+        rmp_result=$(printf "REMOVE_PKG %s %s\n" "$PKG_VARIANT" "$TMUX_OLD_PKG_NAME" | run_pkg_helper) || { mark_mutation_ambiguous; return 1; }
+        [ "$rmp_result" = "OK" ] || { mark_mutation_ambiguous; return 1; }
         package_query_current "$TMUX_OLD_PKG_NAME"
         { [ "$PQUERY_STATE" = "ABSENT" ] || [ "$PQUERY_STATE" = "CONFIG_FILES" ]; } || return 1
     fi
@@ -7055,6 +7933,8 @@ main() {
     SELECTED_COMPONENTS="$requested_components"
 
     tmux_move_finish
+    PACKAGE_MORE_PENDING=0
+    finalize_package_receipt_complete
     settle_empty_package_receipt
     for comp in desktop tmux; do
         case " $SUCCEEDED_COMPONENTS " in *" $comp "*) ;; *) continue ;; esac

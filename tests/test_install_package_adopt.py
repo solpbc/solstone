@@ -208,11 +208,22 @@ class TestInstallPackageAdopt(HermeticInstallerTestCase):
             with self.subTest(line=line):
                 self.hand_install("journal")
                 (self.fake_db / "deb" / name).write_text(line + "\n")
-                before = self.unchanged_state()
-                result = self.run_installer("--components", "journal")
-                self.assertEqual(json.loads(result.stdout)["root_code"], code, result.stdout)
-                self.assertEqual(self.unchanged_state(), before)
-                self.assertEqual(self.server.request_paths and [p for p in self.server.request_paths if p.endswith(".deb")], [])
+                stub_solstone = self.fake_root / "usr/bin/solstone"
+                created_stub = False
+                if " 9.0.0 " in line and not stub_solstone.exists():
+                    stub_solstone.parent.mkdir(parents=True, exist_ok=True)
+                    stub_solstone.write_text("#!/bin/sh\necho 'unrecognized flag: --verify-target' >&2\nexit 64\n", encoding="utf-8")
+                    stub_solstone.chmod(0o755)
+                    created_stub = True
+                try:
+                    before = self.unchanged_state()
+                    result = self.run_installer("--components", "journal")
+                    self.assertEqual(json.loads(result.stdout)["root_code"], code, result.stdout)
+                    self.assertEqual(self.unchanged_state(), before)
+                    self.assertEqual(self.server.request_paths and [p for p in self.server.request_paths if p.endswith(".deb")], [])
+                finally:
+                    if created_stub:
+                        stub_solstone.unlink(missing_ok=True)
 
     def test_an_explicit_tree_route_names_the_package_route(self):
         self.hand_install("journal")

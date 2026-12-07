@@ -499,6 +499,28 @@ class PackageQualification(HermeticInstallerTestCase):
                         template_path=ROOT / "qualify/install.sh.in.rev7")
         build_installer(ROOT, self.new, platform_pub_path=self.public, platform_key_id=self.pin.key_id,
                         origin=self.server.origin, override_installer_revision=23, native_test_pins=self.server.native_pins)
+        self.old_helper = self.driver.work_dir / "rev7-helper-adapter.sh"
+        real_helper = ROOT / "helpers/solstone-pkg-helper.sh"
+        self.old_helper.write_text(
+            "#!/bin/sh\n"
+            "set -eu\n"
+            "IFS= read -r line || exit 1\n"
+            "case \"$line\" in\n"
+            "  'INSTALL_PKG '*)\n"
+            "    IFS=' ' read -r op variant pkg rest <<EOF\n"
+            "$line\n"
+            "EOF\n"
+            "    if [ -n \"${pkg:-}\" ] && [ -z \"${rest:-}\" ]; then\n"
+            "      sha=$(sha256sum \"$pkg\" | awk '{print $1}')\n"
+            "      bytes=$(stat -c '%s' \"$pkg\")\n"
+            "      line=\"$op $variant $pkg $sha $bytes\"\n"
+            "    fi\n"
+            "    ;;\n"
+            "esac\n"
+            f"{{ printf '%s\\n' \"$line\"; cat; }} | exec {str(real_helper)!r} --stage-dir {str(self.driver.work_dir / '.rev7-stage')!r} \"$@\"\n",
+            encoding="utf-8",
+        )
+        self.old_helper.chmod(0o700)
         self.sentinel = self.driver.work_dir / "tree-data/synthetic-owner-record"
         self.sentinel.parent.mkdir(parents=True, exist_ok=True)
         self.sentinel.write_bytes(b"owner data\n")
@@ -508,9 +530,12 @@ class PackageQualification(HermeticInstallerTestCase):
         self.driver.tearDown()
 
     def run_install(self, reader, coordinate, components="cli", *extra):
+        env = dict(self.driver.env)
+        if reader is self.old:
+            env["SOLSTONE_HELPER"] = str(self.old_helper)
         result = subprocess.run(["sh", str(reader), "--route", "deb", "--components", components,
                 "--version", coordinate, "--prefix", str(self.driver.prefix), "--no-start", "--json", *extra],
-                env=self.driver.env, capture_output=True, text=True, timeout=30)
+                env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(self.sentinel.read_bytes(), b"owner data\n")
         return result
 

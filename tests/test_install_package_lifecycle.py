@@ -407,6 +407,13 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
                 self.receipt.write_bytes(journal_receipt.replace(journal_section, epoch_section))
                 journal_db = self.fake_db / "deb" / "solstone-journal"
                 journal_db.write_text("INSTALLED solstone-journal 1:1.0 amd64\n", encoding="utf-8")
+                pre_bridge_sol = self.fake_root / "usr" / "bin" / "solstone"
+                pre_bridge_sol.parent.mkdir(parents=True, exist_ok=True)
+                pre_bridge_sol.write_text(
+                    "#!/bin/sh\necho 'unrecognized flag: --verify-target' >&2\nexit 64\n",
+                    encoding="utf-8",
+                )
+                pre_bridge_sol.chmod(0o755)
                 receipt_before = self.receipt.read_bytes()
                 db_epoch_before = journal_db.read_bytes()
                 epoch_installs = self.installs()

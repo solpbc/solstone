@@ -3,9 +3,12 @@
 
 """Test Families 10 & 11: Privileged helper opcode protocols and package phase recovery."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
+import signal
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -37,11 +40,30 @@ class TestInstallHelper(HermeticInstallerTestCase):
         self.etc_root.mkdir(parents=True, exist_ok=True)
         self.fake_pkg_db = self.work_dir / "fake_db"
         self.fake_pkg_db.mkdir(parents=True, exist_ok=True)
+        self.stage_dir = self.work_dir / "stage"
+        self.stage_dir.mkdir(parents=True, exist_ok=True)
         self.bin_dir = self.work_dir / "bin"
         setup_fake_sudo(self.bin_dir)
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    @staticmethod
+    def _file_meta(path: Path) -> tuple[str, int]:
+        data = path.read_bytes()
+        return hashlib.sha256(data).hexdigest(), len(data)
+
+    def _plan_cmd(self, pkg_type: str, archive: Path, extra: str = "", caller_pid: int | None = None) -> str:
+        sha, size = self._file_meta(archive)
+        pid = os.getpid() if caller_pid is None else caller_pid
+        return f"PLAN_PKG {pkg_type} {archive} {sha} {size} {pid}{extra}\n"
+
+    def _apply_cmd(self, pkg_type: str, staged: str, action: str, sha: str, size: int, extra: str = "") -> str:
+        return f"APPLY_PKG {pkg_type} {staged} {action} {sha} {size}{extra}\n"
+
+    def _install_cmd(self, pkg_type: str, archive: Path, extra: str = "") -> str:
+        sha, size = self._file_meta(archive)
+        return f"INSTALL_PKG {pkg_type} {archive} {sha} {size}{extra}\n"
 
     def run_helper(
         self,
@@ -50,8 +72,11 @@ class TestInstallHelper(HermeticInstallerTestCase):
         *,
         fake_db: bool = True,
         env: dict[str, str] | None = None,
+        include_stage_dir: bool = True,
     ) -> subprocess.CompletedProcess:
         flags = ["--lock-dir", str(self.lock_dir), "--etc-root", str(self.etc_root)]
+        if include_stage_dir:
+            flags.extend(["--stage-dir", str(self.stage_dir)])
         if fake_db:
             flags.extend(["--fake-pkg-db", str(self.fake_pkg_db)])
         if extra_flags:
@@ -122,11 +147,12 @@ class TestInstallHelper(HermeticInstallerTestCase):
         self.assertIn("ERROR:invalid-ping-operands", proc.stderr)
 
     def test_helper_relative_and_escaped_path_refused(self):
-        proc = self.run_helper("INSTALL_PKG deb relative/path.deb\n")
+        dummy_sha = "0" * 64
+        proc = self.run_helper(f"INSTALL_PKG deb relative/path.deb {dummy_sha} 12\n")
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("ERROR:path-not-absolute", proc.stderr)
 
-        proc2 = self.run_helper("INSTALL_PKG deb /tmp/../etc/passwd\n")
+        proc2 = self.run_helper(f"INSTALL_PKG deb /tmp/../etc/passwd {dummy_sha} 12\n")
         self.assertNotEqual(proc2.returncode, 0)
         self.assertIn("ERROR:path-unsafe", proc2.stderr)
 
@@ -191,8 +217,8 @@ class TestInstallHelper(HermeticInstallerTestCase):
 
         archive = self.work_dir / "solstone-journal_2.0.6_amd64.deb"
         create_tiny_deb(archive, "solstone-journal", "2.0.6", "amd64", "journal", b"#!/bin/sh\nexit 0\n")
-        fake = self.run_helper(f"INSTALL_PKG deb {archive}\n")
-        self.assertEqual(fake.returncode, 0, fake.stderr)
+        fake = self.run_helper(self._install_cmd("deb", archive))
+        self.assertEqual(fake.returncode, 0, fake.stderr + fake.stdout)
         self.assertEqual(fake.stdout, "OK\n")
         record = self.fake_pkg_db / "deb" / "solstone-journal"
         self.assertEqual(record.read_text(encoding="utf-8"), "INSTALLED solstone-journal 2.0.6 amd64\n")
@@ -206,15 +232,15 @@ class TestInstallHelper(HermeticInstallerTestCase):
             "journal",
             b"#!/bin/sh\nexit 0\n",
         )
-        epoch_fake = self.run_helper(f"INSTALL_PKG deb {epoch_archive}\n")
-        self.assertEqual(epoch_fake.returncode, 0, epoch_fake.stderr)
+        epoch_fake = self.run_helper(self._install_cmd("deb", epoch_archive))
+        self.assertEqual(epoch_fake.returncode, 0, epoch_fake.stderr + epoch_fake.stdout)
         self.assertEqual(epoch_fake.stdout, "OK\n")
         self.assertEqual(record.read_text(encoding="utf-8"), "INSTALLED solstone-journal 1:2.0.6 amd64\n")
 
         rpm_archive = self.work_dir / "solstone-journal-2.0.6-1.x86_64.rpm"
         create_tiny_synthetic_rpm(rpm_archive, "solstone-journal", "2.0.6", "x86_64", "journal", b"#!/bin/sh\nexit 0\n")
-        fake_rpm = self.run_helper(f"INSTALL_PKG rpm {rpm_archive}\n")
-        self.assertEqual(fake_rpm.returncode, 0, fake_rpm.stderr)
+        fake_rpm = self.run_helper(self._install_cmd("rpm", rpm_archive))
+        self.assertEqual(fake_rpm.returncode, 0, fake_rpm.stderr + fake_rpm.stdout)
         self.assertEqual(fake_rpm.stdout, "OK\n")
         rpm_record = self.fake_pkg_db / "rpm" / "solstone-journal"
         self.assertEqual(rpm_record.read_text(encoding="utf-8"), "INSTALLED solstone-journal 2.0.6-1 x86_64\n")
@@ -258,8 +284,8 @@ class TestInstallHelper(HermeticInstallerTestCase):
             "PATH": f"{manager_bin}:{os.environ['PATH']}",
             "SOLSTONE_MANAGER_STATE": str(state_file),
         }
-        installed = self.run_helper(f"INSTALL_PKG deb {archive}\n", fake_db=False, env=manager_env)
-        self.assertEqual(installed.returncode, 0, installed.stderr)
+        installed = self.run_helper(self._install_cmd("deb", archive), fake_db=False, env=manager_env)
+        self.assertEqual(installed.returncode, 0, installed.stderr + installed.stdout)
         self.assertIn("ordinary package-manager warning", installed.stderr)
         self.assertEqual(installed.stdout, "OK\n")
 
@@ -368,6 +394,13 @@ class TestInstallHelper(HermeticInstallerTestCase):
                 self.assertEqual(sum(line == "arg=setup" for line in setup_lines), 2)
 
                 # 3. Test exact-version downgrade refusal with a matching owned record.
+                # Version 3.0.0 is post-namespace (>= 2.0.30), so plant a pre-bridge solstone launcher.
+                pre_bridge_sol = fake_root / "usr" / "bin" / "solstone"
+                pre_bridge_sol.write_text(
+                    "#!/bin/sh\necho 'unrecognized flag: --verify-target' >&2\nexit 64\n",
+                    encoding="utf-8",
+                )
+                pre_bridge_sol.chmod(0o755)
                 pkg_file = self.fake_pkg_db / "deb" / "solstone-journal"
                 pkg_file.write_text("INSTALLED solstone-journal 3.0.0 amd64\n", encoding="utf-8")
                 content = receipt_file.read_text(encoding="utf-8")
@@ -439,24 +472,31 @@ class TestInstallHelper(HermeticInstallerTestCase):
             **os.environ,
             "PATH": f"{manager_bin}:{os.environ['PATH']}",
         }
-        # 1. PLAN_PKG
-        plan = self.run_helper(f"PLAN_PKG deb {archive}\n", fake_db=False, env=env)
-        self.assertEqual(plan.returncode, 0, plan.stderr)
-        expected_plan = f"PLAN deb reinstall {archive} DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-remove {archive}\n"
+        # 1. PLAN_PKG stages the exact package into helper-owned storage
+        sha, size = self._file_meta(archive)
+        plan = self.run_helper(self._plan_cmd("deb", archive), fake_db=False, env=env)
+        self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
+        tokens = plan.stdout.strip().split()
+        staged_path = tokens[3]
+        self.assertTrue(staged_path.startswith(f"{self.stage_dir}/pkg."), staged_path)
+        self.assertTrue(staged_path.endswith(f"/{archive.name}"), staged_path)
+        self.assertTrue(Path(staged_path).is_file())
+        expected_plan = f"PLAN deb reinstall {staged_path} DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-remove {staged_path}\n"
         self.assertEqual(plan.stdout, expected_plan)
         self.assertFalse(spy_log.exists(), "apt-get ran during PLAN_PKG")
 
-        # 2. APPLY_PKG
-        applied = self.run_helper(f"APPLY_PKG deb {archive} reinstall\n", fake_db=False, env=env)
-        self.assertEqual(applied.returncode, 0, applied.stderr)
+        # 2. APPLY_PKG executes the exact displayed staged pathname and removes the slot
+        applied = self.run_helper(self._apply_cmd("deb", staged_path, "reinstall", sha, size), fake_db=False, env=env)
+        self.assertEqual(applied.returncode, 0, applied.stderr + applied.stdout)
         self.assertEqual(applied.stdout, "OK\n")
         self.assertIn("apt-get stdout message", applied.stderr)
         self.assertIn("apt-get stderr message", applied.stderr)
         self.assertTrue(spy_log.exists())
         self.assertEqual(
             spy_log.read_text(encoding="utf-8").strip(),
-            f"env=noninteractive argv=install -y --reinstall --no-remove {archive}",
+            f"env=noninteractive argv=install -y --reinstall --no-remove {staged_path}",
         )
+        self.assertFalse(Path(staged_path).exists())
 
     def test_helper_rpm_plan_and_apply_install_vs_reinstall(self):
         archive = self.work_dir / "solstone-journal-2.0.6-1.x86_64.rpm"
@@ -494,34 +534,38 @@ class TestInstallHelper(HermeticInstallerTestCase):
             "PATH": f"{manager_bin}:{os.environ['PATH']}",
         }
         # Case A: Absent identity -> plans and applies "install"
-        plan_install = self.run_helper(f"PLAN_PKG rpm {archive}\n", fake_db=False, env=env)
-        self.assertEqual(plan_install.returncode, 0, plan_install.stderr)
-        expected_plan_install = f"PLAN rpm install {archive} dnf -y --setopt=localpkg_gpgcheck=False install {archive}\n"
+        sha, size = self._file_meta(archive)
+        plan_install = self.run_helper(self._plan_cmd("rpm", archive), fake_db=False, env=env)
+        self.assertEqual(plan_install.returncode, 0, plan_install.stderr + plan_install.stdout)
+        staged_install = plan_install.stdout.strip().split()[3]
+        self.assertTrue(staged_install.startswith(f"{self.stage_dir}/pkg."), staged_install)
+        expected_plan_install = f"PLAN rpm install {staged_install} dnf -y --setopt=localpkg_gpgcheck=False install {staged_install}\n"
         self.assertEqual(plan_install.stdout, expected_plan_install)
 
-        apply_install = self.run_helper(f"APPLY_PKG rpm {archive} install\n", fake_db=False, env=env)
-        self.assertEqual(apply_install.returncode, 0, apply_install.stderr)
+        apply_install = self.run_helper(self._apply_cmd("rpm", staged_install, "install", sha, size), fake_db=False, env=env)
+        self.assertEqual(apply_install.returncode, 0, apply_install.stderr + apply_install.stdout)
         self.assertEqual(apply_install.stdout, "OK\n")
         self.assertTrue(dnf_log.exists())
         self.assertEqual(
             dnf_log.read_text(encoding="utf-8").strip(),
-            f"argv=-y --setopt=localpkg_gpgcheck=False install {archive}",
+            f"argv=-y --setopt=localpkg_gpgcheck=False install {staged_install}",
         )
 
         # Now state_file has INSTALLED.
         # Case B: Installed identity -> plans and applies "reinstall"
         dnf_log.unlink()
-        plan_reinstall = self.run_helper(f"PLAN_PKG rpm {archive}\n", fake_db=False, env=env)
-        self.assertEqual(plan_reinstall.returncode, 0, plan_reinstall.stderr)
-        expected_plan_reinstall = f"PLAN rpm reinstall {archive} dnf -y --setopt=localpkg_gpgcheck=False reinstall {archive}\n"
+        plan_reinstall = self.run_helper(self._plan_cmd("rpm", archive), fake_db=False, env=env)
+        self.assertEqual(plan_reinstall.returncode, 0, plan_reinstall.stderr + plan_reinstall.stdout)
+        staged_reinstall = plan_reinstall.stdout.strip().split()[3]
+        expected_plan_reinstall = f"PLAN rpm reinstall {staged_reinstall} dnf -y --setopt=localpkg_gpgcheck=False reinstall {staged_reinstall}\n"
         self.assertEqual(plan_reinstall.stdout, expected_plan_reinstall)
 
-        apply_reinstall = self.run_helper(f"APPLY_PKG rpm {archive} reinstall\n", fake_db=False, env=env)
-        self.assertEqual(apply_reinstall.returncode, 0, apply_reinstall.stderr)
+        apply_reinstall = self.run_helper(self._apply_cmd("rpm", staged_reinstall, "reinstall", sha, size), fake_db=False, env=env)
+        self.assertEqual(apply_reinstall.returncode, 0, apply_reinstall.stderr + apply_reinstall.stdout)
         self.assertEqual(apply_reinstall.stdout, "OK\n")
         self.assertEqual(
             dnf_log.read_text(encoding="utf-8").strip(),
-            f"argv=-y --setopt=localpkg_gpgcheck=False reinstall {archive}",
+            f"argv=-y --setopt=localpkg_gpgcheck=False reinstall {staged_reinstall}",
         )
 
     def test_zypper_desktop_requests_recommendations_on_minimal_systems(self):
@@ -531,15 +575,17 @@ class TestInstallHelper(HermeticInstallerTestCase):
         # the command selection even when the test runner has both managers.
         manager_bin = self.work_dir / "suse-bin"
         manager_bin.mkdir()
-        for utility in ("mkdir", "flock", "awk", "dirname", "cat", "rm"):
+        for utility in ("mkdir", "flock", "awk", "dirname", "cat", "rm", "mktemp", "dd", "stat", "sha256sum", "chmod", "mv", "id"):
             (manager_bin / utility).symlink_to(Path("/usr/bin") / utility)
         write_path_stub(manager_bin, "rpm", 'case "$1" in -qp*) exec /usr/bin/rpm "$@";; *) exit 1;; esac\n')
         write_path_stub(manager_bin, "zypper", 'exit 0\n')
         env = {**os.environ, "PATH": str(manager_bin)}
         for extra, switch in (("", "--recommends"), (" no-weak-deps", "--no-recommends")):
-            plan = self.run_helper(f"PLAN_PKG rpm {archive}{extra}\n", fake_db=False, env=env)
-            self.assertEqual(plan.returncode, 0, plan.stderr)
-            self.assertIn(f"zypper --non-interactive install --allow-unsigned-rpm {switch} {archive}", plan.stdout)
+            plan = self.run_helper(self._plan_cmd("rpm", archive, extra=extra), fake_db=False, env=env)
+            self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
+            staged = plan.stdout.strip().split()[3]
+            self.assertIn(f"zypper --non-interactive install --allow-unsigned-rpm {switch} {staged}", plan.stdout)
+            self.run_helper(f"CLEAN_PKG_STAGE {staged} {os.getpid()}\n", fake_db=False, env=env)
 
     def test_helper_rpm_stale_plan_refused(self):
         archive = self.work_dir / "solstone-journal-2.0.6-1.x86_64.rpm"
@@ -574,42 +620,47 @@ class TestInstallHelper(HermeticInstallerTestCase):
             **os.environ,
             "PATH": f"{manager_bin}:{os.environ['PATH']}",
         }
-        plan = self.run_helper(f"PLAN_PKG rpm {archive}\n", fake_db=False, env=env)
-        self.assertEqual(plan.returncode, 0)
+        sha, size = self._file_meta(archive)
+        plan = self.run_helper(self._plan_cmd("rpm", archive), fake_db=False, env=env)
+        self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
         self.assertIn("install", plan.stdout)
+        staged = plan.stdout.strip().split()[3]
 
         # State flips to INSTALLED before apply
         state_file.write_text("INSTALLED\n", encoding="utf-8")
-        applied = self.run_helper(f"APPLY_PKG rpm {archive} install\n", fake_db=False, env=env)
+        applied = self.run_helper(self._apply_cmd("rpm", staged, "install", sha, size), fake_db=False, env=env)
         self.assertNotEqual(applied.returncode, 0)
         self.assertEqual(applied.stdout, "ERROR:stale-plan\n")
         self.assertFalse(dnf_log.exists())
+        self.assertFalse(Path(staged).exists())
 
     def test_helper_archive_missing_and_unparseable_with_basename(self):
+        dummy_sha = "a" * 64
         missing = self.work_dir / "missing-solstone-journal.deb"
-        plan_missing = self.run_helper(f"PLAN_PKG deb {missing}\n", fake_db=False)
+        plan_missing = self.run_helper(f"PLAN_PKG deb {missing} {dummy_sha} 12 {os.getpid()}\n", fake_db=False)
         self.assertNotEqual(plan_missing.returncode, 0)
         self.assertEqual(plan_missing.stdout, f"ERROR:archive-missing {missing.name}\n")
 
-        apply_missing = self.run_helper(f"APPLY_PKG deb {missing} reinstall\n", fake_db=False)
+        apply_missing = self.run_helper(f"APPLY_PKG deb {missing} reinstall {dummy_sha} 12\n", fake_db=False)
         self.assertNotEqual(apply_missing.returncode, 0)
-        self.assertEqual(apply_missing.stdout, f"ERROR:archive-missing {missing.name}\n")
+        self.assertEqual(apply_missing.stdout, "ERROR:stale-plan\n")
 
-        install_missing = self.run_helper(f"INSTALL_PKG deb {missing}\n", fake_db=False)
+        install_missing = self.run_helper(f"INSTALL_PKG deb {missing} {dummy_sha} 12\n", fake_db=False)
         self.assertNotEqual(install_missing.returncode, 0)
         self.assertEqual(install_missing.stdout, f"ERROR:archive-missing {missing.name}\n")
 
         garbage = self.work_dir / "garbage-solstone-journal.deb"
         garbage.write_bytes(b"not a deb file\n")
-        plan_garbage = self.run_helper(f"PLAN_PKG deb {garbage}\n", fake_db=False)
+        g_sha, g_size = self._file_meta(garbage)
+        plan_garbage = self.run_helper(f"PLAN_PKG deb {garbage} {g_sha} {g_size} {os.getpid()}\n", fake_db=False)
         self.assertNotEqual(plan_garbage.returncode, 0)
         self.assertEqual(plan_garbage.stdout, f"ERROR:archive-unparseable {garbage.name}\n")
 
-        apply_garbage = self.run_helper(f"APPLY_PKG deb {garbage} reinstall\n", fake_db=False)
+        apply_garbage = self.run_helper(f"APPLY_PKG deb {garbage} reinstall {g_sha} {g_size}\n", fake_db=False)
         self.assertNotEqual(apply_garbage.returncode, 0)
-        self.assertEqual(apply_garbage.stdout, f"ERROR:archive-unparseable {garbage.name}\n")
+        self.assertEqual(apply_garbage.stdout, "ERROR:stale-plan\n")
 
-        install_garbage = self.run_helper(f"INSTALL_PKG deb {garbage}\n", fake_db=False)
+        install_garbage = self.run_helper(f"INSTALL_PKG deb {garbage} {g_sha} {g_size}\n", fake_db=False)
         self.assertNotEqual(install_garbage.returncode, 0)
         self.assertEqual(install_garbage.stdout, f"ERROR:archive-unparseable {garbage.name}\n")
 
@@ -639,15 +690,205 @@ class TestInstallHelper(HermeticInstallerTestCase):
             **os.environ,
             "PATH": f"{manager_bin}:{os.environ['PATH']}",
         }
-        plan = self.run_helper(f"PLAN_PKG rpm {archive}\n", fake_db=False, env=env)
+        plan = self.run_helper(self._plan_cmd("rpm", archive), fake_db=False, env=env)
         self.assertNotEqual(plan.returncode, 0)
         self.assertEqual(plan.stdout, "ERROR:query-failed\n")
         self.assertFalse(dnf_log.exists())
 
-        apply_res = self.run_helper(f"APPLY_PKG rpm {archive} install\n", fake_db=False, env=env)
+        sha, size = self._file_meta(archive)
+        apply_res = self.run_helper(self._apply_cmd("rpm", str(archive), "install", sha, size), fake_db=False, env=env)
         self.assertNotEqual(apply_res.returncode, 0)
-        self.assertEqual(apply_res.stdout, "ERROR:query-failed\n")
+        self.assertEqual(apply_res.stdout, "ERROR:stale-plan\n")
         self.assertFalse(dnf_log.exists())
+
+    def test_helper_staging_bounds_symlink_fifo_umask_and_tamper(self):
+        archive = self.work_dir / "solstone-journal_2.0.6_amd64.deb"
+        create_tiny_deb(archive, "solstone-journal", "2.0.6", "amd64", "journal", b"#!/bin/sh\nexit 0\n")
+        sha, size = self._file_meta(archive)
+
+        # Missing operands and > 16 GiB expected_bytes rejected
+        self.assertNotEqual(self.run_helper(f"PLAN_PKG deb {archive}\n").returncode, 0)
+        self.assertNotEqual(self.run_helper(f"APPLY_PKG deb {archive} reinstall\n").returncode, 0)
+        self.assertNotEqual(self.run_helper(f"INSTALL_PKG deb {archive}\n").returncode, 0)
+        huge = self.run_helper(f"PLAN_PKG deb {archive} {sha} 17179869185 {os.getpid()}\n")
+        self.assertNotEqual(huge.returncode, 0)
+
+        # Symlink source rejected (O_NOFOLLOW)
+        sym = self.work_dir / "sym-solstone-journal.deb"
+        sym.symlink_to(archive)
+        sym_res = self.run_helper(f"PLAN_PKG deb {sym} {sha} {size} {os.getpid()}\n")
+        self.assertNotEqual(sym_res.returncode, 0)
+        self.assertEqual(sym_res.stdout, f"ERROR:archive-missing {sym.name}\n")
+
+        # FIFO source rejected without hanging (O_NONBLOCK)
+        fifo = self.work_dir / "fifo-solstone-journal.deb"
+        os.mkfifo(fifo)
+        fifo_res = subprocess.run(
+            [
+                str(HELPER_SCRIPT),
+                "--lock-dir", str(self.lock_dir),
+                "--etc-root", str(self.etc_root),
+                "--stage-dir", str(self.stage_dir),
+            ],
+            input=f"PLAN_PKG deb {fifo} {sha} {size} {os.getpid()}\n",
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        self.assertNotEqual(fifo_res.returncode, 0)
+        self.assertEqual(fifo_res.stdout, f"ERROR:archive-missing {fifo.name}\n")
+
+        # Non-root umask 022 still produces 0600 staged file and 0700 .meta / 0600 .plan
+        old_umask = os.umask(0o022)
+        try:
+            plan = self.run_helper(self._plan_cmd("deb", archive))
+        finally:
+            os.umask(old_umask)
+        self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
+        staged = Path(plan.stdout.strip().split()[3])
+        slot_name = staged.parent.name
+        plan_file = self.stage_dir / ".meta" / f"{slot_name}.plan"
+        self.assertEqual(stat.S_IMODE(staged.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE((self.stage_dir / ".meta").stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(plan_file.stat().st_mode), 0o600)
+
+        # Modified staged bytes -> ERROR:digest-mismatch and slot removed
+        data = bytearray(staged.read_bytes())
+        data[-1] ^= 0xFF
+        staged.write_bytes(bytes(data))
+        bad_bytes = self.run_helper(self._apply_cmd("deb", str(staged), "reinstall", sha, size))
+        self.assertNotEqual(bad_bytes.returncode, 0)
+        self.assertEqual(bad_bytes.stdout, "ERROR:digest-mismatch\n")
+        self.assertFalse(staged.parent.exists())
+        self.assertFalse(plan_file.exists())
+
+        # Hardlink alias (nlink > 1) -> refused and slot removed
+        plan2 = self.run_helper(self._plan_cmd("deb", archive))
+        staged2 = Path(plan2.stdout.strip().split()[3])
+        alias = self.work_dir / "alias.deb"
+        os.link(staged2, alias)
+        bad_link = self.run_helper(self._apply_cmd("deb", str(staged2), "reinstall", sha, size))
+        self.assertNotEqual(bad_link.returncode, 0)
+        self.assertTrue(bad_link.stdout.startswith("ERROR:"), bad_link.stdout)
+        self.assertFalse(staged2.parent.exists())
+
+        # Modified .plan -> ERROR:stale-plan and slot removed
+        plan3 = self.run_helper(self._plan_cmd("deb", archive))
+        staged3 = Path(plan3.stdout.strip().split()[3])
+        pf3 = self.stage_dir / ".meta" / f"{staged3.parent.name}.plan"
+        pf3.write_text(pf3.read_text().replace("action=reinstall", "action=install"))
+        bad_plan = self.run_helper(self._apply_cmd("deb", str(staged3), "reinstall", sha, size))
+        self.assertNotEqual(bad_plan.returncode, 0)
+        self.assertEqual(bad_plan.stdout, "ERROR:stale-plan\n")
+        self.assertFalse(staged3.parent.exists())
+
+        # Wrong size operand -> ERROR:digest-mismatch and slot removed
+        plan4 = self.run_helper(self._plan_cmd("deb", archive))
+        staged4 = Path(plan4.stdout.strip().split()[3])
+        bad_size = self.run_helper(self._apply_cmd("deb", str(staged4), "reinstall", sha, size + 1))
+        self.assertNotEqual(bad_size.returncode, 0)
+        self.assertEqual(bad_size.stdout, "ERROR:digest-mismatch\n")
+        self.assertFalse(staged4.parent.exists())
+
+    def test_helper_live_slot_concurrency_spoofed_pid_rss_and_sigkill_sweep(self):
+        archive = self.work_dir / "solstone-journal_2.0.6_amd64.deb"
+        create_tiny_deb(archive, "solstone-journal", "2.0.6", "amd64", "journal", b"#!/bin/sh\nexit 0\n")
+        sha, size = self._file_meta(archive)
+
+        # Spawn a live owner Python process that stages a slot with its own PID,
+        # then allocates memory (shifting /proc/<pid>/stat field 22 rss, keeping field 20 starttime).
+        owner_code = (
+            "import os, subprocess, sys\n"
+            f"cmd = [{str(HELPER_SCRIPT)!r}, '--lock-dir', {str(self.lock_dir)!r}, "
+            f"'--etc-root', {str(self.etc_root)!r}, '--stage-dir', {str(self.stage_dir)!r}]\n"
+            f"line = f'PLAN_PKG deb {archive} {sha} {size} {{os.getpid()}}\\n'\n"
+            "r = subprocess.run(cmd, input=line, capture_output=True, text=True)\n"
+            "print(f'PID={os.getpid()}', flush=True)\n"
+            "print(r.stdout.strip(), flush=True)\n"
+            "buf = bytearray(16 * 1024 * 1024)\n"
+            "for i in range(0, len(buf), 4096): buf[i] = 1\n"
+            "print('RSS_BUMPED', flush=True)\n"
+            "sys.stdin.read()\n"
+        )
+        owner = subprocess.Popen(
+            ["python3", "-c", owner_code],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert owner.stdout is not None
+            pid_line = owner.stdout.readline().strip()
+            plan_line = owner.stdout.readline().strip()
+            rss_line = owner.stdout.readline().strip()
+            self.assertEqual(rss_line, "RSS_BUMPED")
+            owner_pid = int(pid_line.split("=", 1)[1])
+            staged = Path(plan_line.split()[3])
+            self.assertTrue(staged.is_file())
+
+            # Sibling concurrent PLAN_PKG refuses ERROR:package-locked without deleting owner's slot
+            sibling = self.run_helper(self._plan_cmd("deb", archive))
+            self.assertNotEqual(sibling.returncode, 0)
+            self.assertEqual(sibling.stdout, "ERROR:package-locked\n")
+            self.assertTrue(staged.is_file(), "live slot must remain intact after RSS bump")
+
+            # Non-ancestor spoofing owner_pid is refused on SWEEP, CLEAN, and PLAN
+            for spoof_cmd in (
+                f"SWEEP_PKG_STAGE {owner_pid}\n",
+                f"CLEAN_PKG_STAGE {staged} {owner_pid}\n",
+                f"PLAN_PKG deb {archive} {sha} {size} {owner_pid}\n",
+            ):
+                sp = self.run_helper(spoof_cmd)
+                self.assertNotEqual(sp.returncode, 0, spoof_cmd)
+                self.assertEqual(sp.stdout, "ERROR:package-locked\n", spoof_cmd)
+                self.assertTrue(staged.is_file(), spoof_cmd)
+
+            # SIGKILL the owner (exit trap cannot run)
+            os.kill(owner.pid, signal.SIGKILL)
+            owner.wait(timeout=5)
+            self.assertTrue(staged.is_file(), "SIGKILL leaves orphaned slot")
+
+            # Restarting SWEEP_PKG_STAGE sweeps the dead slot cleanly
+            swept = self.run_helper(f"SWEEP_PKG_STAGE {os.getpid()}\n")
+            self.assertEqual(swept.returncode, 0, swept.stderr + swept.stdout)
+            self.assertEqual(swept.stdout, "OK\n")
+            self.assertFalse(staged.parent.exists())
+            self.assertEqual(list((self.stage_dir / ".meta").glob("*.plan")), [])
+        finally:
+            if owner.poll() is None:
+                owner.kill()
+                owner.wait(timeout=5)
+            for stream in (owner.stdin, owner.stdout, owner.stderr):
+                if stream is not None:
+                    stream.close()
+
+    def test_helper_forbids_test_flags_in_production_mode(self):
+        prod_helper = self.work_dir / "prod-helper.sh"
+        src_text = HELPER_SCRIPT.read_text(encoding="utf-8")
+        self.assertEqual(src_text.count("\nALLOW_TEST_FLAGS=1\n"), 1)
+        prod_helper.write_text(src_text.replace("\nALLOW_TEST_FLAGS=1\n", "\nALLOW_TEST_FLAGS=0\n", 1), encoding="utf-8")
+        prod_helper.chmod(0o755)
+        for flag in (
+            "--lock-dir",
+            "--etc-root",
+            "--stage-dir",
+            "--fake-pkg-db",
+            "--fake-root",
+            "--fake-journal-launcher",
+        ):
+            proc = subprocess.run(
+                [str(prod_helper), flag, str(self.work_dir)],
+                input="PING\n",
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc.returncode, 0, flag)
+            self.assertEqual(proc.stdout, "ERROR:test-flags-forbidden\n", flag)
+
+        dist_text = (REPO_ROOT / "dist" / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("EMBEDDED_PKG_HELPER_SHA256=", dist_text)
+        self.assertIn("ALLOW_TEST_FLAGS=0", dist_text)
 
 
 if __name__ == "__main__":

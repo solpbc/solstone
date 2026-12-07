@@ -296,7 +296,11 @@ class TestInstallRuntime(HermeticInstallerTestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             for source in [*REPO_ROOT.glob("handlers/*/v1/*"), REPO_ROOT / "helpers/solstone-pkg-helper.sh"]:
                 target = staged / "runtime" / source.relative_to(REPO_ROOT)
-                self.assertEqual(target.read_bytes(), source.read_bytes())
+                expected = source.read_bytes()
+                if source.name == "solstone-pkg-helper.sh":
+                    expected = expected.replace(b"\nALLOW_TEST_FLAGS=1\n", b"\nALLOW_TEST_FLAGS=0\n", 1)
+                    self.assertIn(b"\nALLOW_TEST_FLAGS=0\n", expected)
+                self.assertEqual(target.read_bytes(), expected)
                 self.assertEqual(target.stat().st_mode & 0o777, 0o700)
             # An unwritable staging destination must fail, never continue.
             bad = root / "not-a-directory"

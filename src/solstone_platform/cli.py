@@ -28,6 +28,7 @@ from solstone_platform.repo_publish import build_repos, publish_repos
 from solstone_platform.r2 import R2Config, R2Destination
 from solstone_platform.redact import redact_sensitive_text
 from solstone_platform.refusals import (
+    FIXTURE_KEY_REFUSED,
     PASSPHRASE_SOURCE_INVALID,
     PRODUCTION_UNAVAILABLE,
     SCHEMA_INVALID,
@@ -205,11 +206,25 @@ def main(argv: list[str] | None = None) -> int:
     p_brepos.add_argument("--platform-pub", type=Path, help="Path to platform public key file")
     p_brepos.add_argument("--out", type=Path, required=True, help="Output directory for staged repositories")
     p_brepos.add_argument("--acknowledge-production", action="store_true", help="Acknowledge production signing")
+    p_brepos.add_argument("--require-pq", action="store_true", help="Require ML-DSA-65 verification of staged package inputs")
+    p_brepos.add_argument("--pq-verifier-bin", type=Path, help="Path to solpbc-update-sign executable")
+    p_brepos.add_argument("--pq-verifier-sha256", type=str, help="Expected SHA-256 hex digest of solpbc-update-sign executable")
+    p_brepos.add_argument("--pq-trust", type=Path, help="Path to ML-DSA-65 trust.cbor bundle")
+    p_brepos.add_argument("--pq-offer", type=Path, help="Path to ML-DSA-65 offer.cose")
+    p_brepos.add_argument("--pq-staged", type=Path, help="Path to staged origin-relative directory verified by offer.cose")
+    p_brepos.add_argument("--pq-root-pub", type=Path, help="Non-production ML-DSA-65 root public key (rejected in production)")
 
     # publish-repos subcommand
     p_prepos = subparsers.add_parser("publish-repos", help="Atomically publish staged APT and RPM package repositories")
     p_prepos.add_argument("--repo-dir", type=Path, required=True, help="Path to staged repository directory containing repo-manifest.json")
     p_prepos.add_argument("--acknowledge-production", action="store_true", help="Acknowledge production publishing")
+    p_prepos.add_argument("--require-pq", action="store_true", help="Require ML-DSA-65 verification of staged package inputs")
+    p_prepos.add_argument("--pq-verifier-bin", type=Path, help="Path to solpbc-update-sign executable")
+    p_prepos.add_argument("--pq-verifier-sha256", type=str, help="Expected SHA-256 hex digest of solpbc-update-sign executable")
+    p_prepos.add_argument("--pq-trust", type=Path, help="Path to ML-DSA-65 trust.cbor bundle")
+    p_prepos.add_argument("--pq-offer", type=Path, help="Path to ML-DSA-65 offer.cose")
+    p_prepos.add_argument("--pq-staged", type=Path, help="Path to staged origin-relative directory verified by offer.cose")
+    p_prepos.add_argument("--pq-root-pub", type=Path, help="Non-production ML-DSA-65 root public key (rejected in production)")
 
     args = parser.parse_args(argv)
     repo_root = get_repo_root()
@@ -457,6 +472,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise Refusal(PRODUCTION_UNAVAILABLE, "--acknowledge-production required for production repository build")
             if is_production and os.environ.get("SOLSTONE_PLATFORM_PRODUCTION") != "ack":
                 raise Refusal(PRODUCTION_UNAVAILABLE, "SOLSTONE_PLATFORM_PRODUCTION=ack environment variable required")
+            if is_production and args.pq_root_pub is not None:
+                raise Refusal(FIXTURE_KEY_REFUSED, "--pq-root-pub is forbidden for production repository builds")
 
             repo_manifest = build_repos(
                 manifest_path=args.manifest,
@@ -475,6 +492,13 @@ def main(argv: list[str] | None = None) -> int:
                 selected_openpgp_pin=production_openpgp_pin,
                 is_production=is_production,
                 acknowledge_production=args.acknowledge_production,
+                pq_verifier_bin=args.pq_verifier_bin,
+                pq_verifier_sha256=args.pq_verifier_sha256,
+                pq_trust_path=args.pq_trust,
+                pq_offer_path=args.pq_offer,
+                pq_staged_dir=args.pq_staged,
+                pq_root_pub_path=args.pq_root_pub,
+                require_pq=args.require_pq,
             )
             print(
                 f"Built repositories for {repo_manifest['version']} on lane '{repo_manifest['lane']}' "
@@ -486,6 +510,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise Refusal(PRODUCTION_UNAVAILABLE, "--acknowledge-production required for production publishing")
             if os.environ.get("SOLSTONE_PLATFORM_PRODUCTION") != "ack":
                 raise Refusal(PRODUCTION_UNAVAILABLE, "SOLSTONE_PLATFORM_PRODUCTION=ack environment variable required")
+            if args.pq_root_pub is not None:
+                raise Refusal(FIXTURE_KEY_REFUSED, "--pq-root-pub is forbidden for production repository publishing")
 
             config = R2Config.from_env()
             if not config.endpoint or not config.bucket:
@@ -496,6 +522,13 @@ def main(argv: list[str] | None = None) -> int:
                 repo_dir=args.repo_dir,
                 dest=dest,
                 repo_root=repo_root,
+                pq_verifier_bin=args.pq_verifier_bin,
+                pq_verifier_sha256=args.pq_verifier_sha256,
+                pq_trust_path=args.pq_trust,
+                pq_offer_path=args.pq_offer,
+                pq_staged_dir=args.pq_staged,
+                pq_root_pub_path=args.pq_root_pub,
+                require_pq=args.require_pq,
             )
             print(
                 f"Published repositories for {report.version} on lane '{report.lane}' "

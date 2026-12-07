@@ -5,6 +5,7 @@
 """Build engine and pin substitution rail for the Solstone POSIX platform installer."""
 
 import argparse
+import hashlib
 from pathlib import Path
 import re
 import sys
@@ -74,7 +75,7 @@ def verify_native_pins(repo_root: Path) -> dict[str, tuple[str, str]]:
     }
 
 
-def embedded_runtime(repo_root: Path) -> str:
+def embedded_runtime(repo_root: Path, *, is_production: bool = False) -> str:
     """Stage the exact reviewed runtime; never execute helpers from caller cwd."""
     paths = [
         "helpers/solstone-pkg-helper.sh",
@@ -84,8 +85,16 @@ def embedded_runtime(repo_root: Path) -> str:
         "handlers/tmux/v1/uninstall-tmux-service",
     ]
     lines = ["init_bundled_runtime() {", '    BUNDLED_RUNTIME="${SCRATCH_DIR}/runtime"']
+    pkg_helper_sha256 = ""
     for index, relative in enumerate(paths):
         content = (repo_root / relative).read_text(encoding="utf-8")
+        if relative == "helpers/solstone-pkg-helper.sh":
+            if is_production:
+                marker = "\nALLOW_TEST_FLAGS=1\n"
+                if content.count(marker) != 1:
+                    raise Refusal("runtime-invalid", f"missing ALLOW_TEST_FLAGS=1 marker in {relative}")
+                content = content.replace(marker, "\nALLOW_TEST_FLAGS=0\n", 1)
+            pkg_helper_sha256 = hashlib.sha256(content.encode("utf-8")).hexdigest()
         delimiter = f"SOLSTONE_RUNTIME_FILE_{index}_END"
         if delimiter in content.splitlines() or not content.endswith("\n"):
             raise Refusal("runtime-invalid", f"invalid embedding boundary: {relative}")
@@ -99,6 +108,7 @@ def embedded_runtime(repo_root: Path) -> str:
             '    then report_exit refusal runtime-unavailable "@{installer-could-not-write-installer-runtime:d}@"; fi',
             f'    chmod 0700 {target} || report_exit refusal runtime-unavailable "@{{installer-could-not-prepare-installer-runtime:d}}@"',
         ])
+    lines.append(f'    EMBEDDED_PKG_HELPER_SHA256="{pkg_helper_sha256}"')
     lines.append("}")
     return "\n".join(lines)
 
@@ -227,7 +237,7 @@ def build_installer(
         "@TMUX_PUBKEY@": native_pins["tmux"][1],
         "@DEFAULT_ORIGIN@": resolved_origin,
         "@TEST_SEAM@": test_seam,
-        "@BUNDLED_RUNTIME@": embedded_runtime(repo_root),
+        "@BUNDLED_RUNTIME@": embedded_runtime(repo_root, is_production=is_production),
         "@INSTALL_HINT@": install_hint_block(repo_root),
         "@INSTALL_VERIFIER@": (repo_root / "helpers/install-verifier.sh").read_text(encoding="utf-8").rstrip("\n"),
     }

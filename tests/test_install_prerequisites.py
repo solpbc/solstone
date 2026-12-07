@@ -263,8 +263,20 @@ class TestInstallPrerequisites(HermeticInstallerTestCase):
     def test_real_package_probe_still_sees_a_package_the_host_reports(self):
         path = restricted_path(self.case_dir / "bin", drop_prefixes=PACKAGE_TOOL_PREFIXES)
         for name, body in (
-            ("rpm", "printf '2.0.3-1 x86_64\\n'\n"),
-            ("dpkg-query", "printf 'ii 2.0.3 amd64\\n'\n"),
+            (
+                "rpm",
+                "case \"$*\" in\n"
+                "  *'%{ARCH}'*) printf '2.0.3-1 x86_64\\n' ;;\n"
+                "  *) printf '2.0.3-1\\n' ;;\n"
+                "esac\n",
+            ),
+            (
+                "dpkg-query",
+                "case \"$*\" in\n"
+                "  *'\\t'*) printf 'ii\\t2.0.3\\n' ;;\n"
+                "  *) printf 'ii 2.0.3 amd64\\n' ;;\n"
+                "esac\n",
+            ),
         ):
             stub = Path(path) / name
             stub.write_text("#!/bin/sh\n" + body, encoding="utf-8")

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -50,6 +51,40 @@ def rpm_main_header_offset(data: bytes) -> int:
     if data[offset : offset + 4] != b"\x8e\xad\xe8\x01":
         raise Refusal(SCHEMA_INVALID, "invalid rpm general header magic")
     return offset
+
+
+def rpm_header_payload_continuity(path: Path, *, chunk_bytes: int = 1024 * 1024) -> tuple[str, int]:
+    """Stream-hash an RPM's immutable general header + payload tail without loading the full file."""
+    with path.open("rb") as fh:
+        prefix = fh.read(96 + 16)
+        if len(prefix) < 96:
+            raise Refusal(SCHEMA_INVALID, "rpm file too short for lead")
+        if prefix[:4] != b"\xed\xab\xee\xdb":
+            raise Refusal(SCHEMA_INVALID, "invalid rpm lead magic")
+        if len(prefix) < 96 + 16:
+            raise Refusal(SCHEMA_INVALID, "rpm truncated at signature header")
+        if prefix[96:100] != b"\x8e\xad\xe8\x01":
+            raise Refusal(SCHEMA_INVALID, "invalid rpm signature header magic")
+        _, n_sig_index, sig_data_size = struct.unpack(">4sII", prefix[100:112])
+        offset = 96 + 16 + (n_sig_index * 16) + sig_data_size
+        if offset % 8 != 0:
+            offset += 8 - (offset % 8)
+        fh.seek(offset)
+        header_intro = fh.read(16)
+        if len(header_intro) < 16:
+            raise Refusal(SCHEMA_INVALID, "rpm truncated at general header")
+        if header_intro[:4] != b"\x8e\xad\xe8\x01":
+            raise Refusal(SCHEMA_INVALID, "invalid rpm general header magic")
+        digest = hashlib.sha256()
+        digest.update(header_intro)
+        total = len(header_intro)
+        while True:
+            chunk = fh.read(chunk_bytes)
+            if not chunk:
+                break
+            digest.update(chunk)
+            total += len(chunk)
+    return digest.hexdigest(), total
 
 
 def _kill_gpg_agent(gnupghome: Path) -> None:

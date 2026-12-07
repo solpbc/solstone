@@ -1410,6 +1410,389 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertIn("phase=complete\n", retry_hdr, retry_hdr)
             self.assertIn("platform_version=2.0.1\n", retry_hdr, retry_hdr)
 
+    def _write_pq_files(self, tag: str, www: Path, coordinate: str, *, lane: str = "release") -> tuple[Path, Path]:
+        tb, ob = _build_offer_for_server_root(www, lane=lane, coordinate=coordinate)
+        d = self.work / f"pq-{tag}"
+        d.mkdir(parents=True, exist_ok=True)
+        tf = d / "trust.cbor"
+        of = d / "offer.cose"
+        tf.write_bytes(tb)
+        of.write_bytes(ob)
+        return tf, of
+
+    def test_single_copy_helper_tamper_ping_codes_and_direct_tampered_package(self):
+        with ephemeral_keypair("pq pkg helper integrity") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("pkg-int", sec, pub, pin, version="2.0.50")
+            verifier = _write_pq_verifier_double(self.work / "solstone", log_file=self.verifier_log)
+            tf, of = self._write_pq_files("int", www, "2.0.50")
+            # 1. Tampering EMBEDDED_PKG_HELPER_SHA256 fails closed inside run_pkg_helper (single-copy check)
+            bad_inst = self.work / "bad-helper-install.sh"
+            txt = installer.read_text(encoding="utf-8")
+            import re as _re
+            bad_txt, n = _re.subn(r'EMBEDDED_PKG_HELPER_SHA256="[0-9a-f]{64}"', 'EMBEDDED_PKG_HELPER_SHA256="' + ("0" * 64) + '"', txt)
+            self.assertEqual(n, 1)
+            bad_inst.write_text(bad_txt, encoding="utf-8")
+            bad_inst.chmod(0o755)
+            env = dict(self.env)
+            env.pop("SOLSTONE_HELPER", None)
+            stage_dir = self.work / "stage-int"
+            env["SOLSTONE_STAGE_DIR"] = str(stage_dir)
+            r_bad = subprocess.run(
+                [
+                    str(bad_inst), "--route", "deb", "--components", "desktop", "--no-start",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                ],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(r_bad.returncode, 0)
+            j_bad = json.loads(r_bad.stdout.strip())
+            self.assertEqual(j_bad["root_code"], "helper-missing")
+            self.assertEqual(j_bad["mutation_state"], "none")
+
+            # 2. PING errors (ERROR:package-locked, ERROR:test-flags-forbidden) surface verbatim with mutation_state:none
+            for code in ("package-locked", "test-flags-forbidden"):
+                stub = self.work / f"stub-{code}.sh"
+                stub.write_text(f"#!/bin/sh\necho 'ERROR:{code}'\nexit 1\n", encoding="utf-8")
+                stub.chmod(0o755)
+                env_s = {**self.env, "SOLSTONE_HELPER": str(stub)}
+                rs = subprocess.run(
+                    [
+                        str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                        "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                    ],
+                    env=env_s, capture_output=True, text=True,
+                )
+                self.assertNotEqual(rs.returncode, 0)
+                js = json.loads(rs.stdout.strip())
+                self.assertEqual(js["root_code"], code)
+                self.assertEqual(js["mutation_state"], "none")
+
+            # 3. Direct install.sh (no --confirm-package-command) with tampered .deb writes ZERO intended receipt
+            deb_files = list((www / "solstone/release/2.0.50").glob("solstone-linux*.deb"))
+            self.assertEqual(len(deb_files), 1)
+            orig = deb_files[0].read_bytes()
+            deb_files[0].write_bytes(orig[:-1] + bytes([orig[-1] ^ 0xFF]))
+            try:
+                rt = subprocess.run(
+                    [
+                        str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                        "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                    ],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(rt.returncode, 0)
+                jt = json.loads(rt.stdout.strip())
+                self.assertEqual(jt["root_code"], "signature-invalid")
+                self.assertEqual(jt["mutation_state"], "none")
+                self.assertFalse((self.etc_root / "solstone" / "install.conf").exists())
+            finally:
+                deb_files[0].write_bytes(orig)
+
+            # 4. Valid direct install.sh stages through PLAN_PKG -> verify_pq_target -> APPLY_PKG and cleans stage
+            rv = subprocess.run(
+                [
+                    str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of), "--json",
+                ],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(rv.returncode, 0, rv.stdout + rv.stderr)
+            jv = json.loads(rv.stdout.strip())
+            self.assertEqual(jv["status"], "success")
+            self.assertEqual(list(stage_dir.glob("pkg.*")), [])
+            calls = [c for c in self._read_verifier_calls() if c.get("path", "").endswith(".deb")]
+            self.assertTrue(any(c.get("coordinate") == "2.0.50" for c in calls), calls)
+
+    def test_post_consent_revocation_recheck_and_zypper_plan_validation(self):
+        import fcntl
+        import pty
+        import termios
+        import time as _time
+
+        with ephemeral_keypair("pq post consent and zypper") as (sec, pub, pin):
+            _, www, installer = self._build_server_and_installer("pkg-pc", sec, pub, pin, version="2.0.50")
+            verifier = _write_pq_verifier_double(self.work / "solstone-pc", log_file=self.verifier_log)
+            tf, of = self._write_pq_files("pc", www, "2.0.50")
+            state_dir = self.work / "state-pc"
+            (state_dir / "update-auth").mkdir(parents=True)
+            state_file = state_dir / "update-auth" / "state.json"
+            state_file.write_text(json.dumps({"policy_generation": 1}), encoding="utf-8")
+            stage_dir = self.work / "stage-pc"
+            env = dict(self.env)
+            env.pop("SOLSTONE_HELPER", None)
+            env["SOLSTONE_STAGE_DIR"] = str(stage_dir)
+
+            # Advance state.json to REVOKED while waiting at PTY consent prompt
+            master_fd, slave_fd = pty.openpty()
+
+            def _attach_ctty():
+                os.setsid()
+                fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+            proc = subprocess.Popen(
+                [
+                    str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                    "--confirm-package-command",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of),
+                    "--pq-state-dir", str(state_dir), "--json",
+                ],
+                env=env,
+                stdin=slave_fd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                preexec_fn=_attach_ctty,
+            )
+            os.close(slave_fd)
+            try:
+                assert proc.stderr is not None
+                # Wait until the consent prompt line prints on stderr (after pre-consent
+                # verify_pq_target has succeeded and PLAN is displayed) so REVOKED hits
+                # the post-consent verify_pq_target re-check deterministically.
+                displayed_lines: list[bytes] = []
+                while True:
+                    ln = proc.stderr.readline()
+                    if not ln:
+                        break
+                    displayed_lines.append(ln)
+                    if b"yes" in ln and b"no" in ln:
+                        break
+                err_head = b"".join(displayed_lines)
+                self.assertIn(f"{stage_dir}/pkg.".encode("utf-8"), err_head, err_head.decode("utf-8", "replace"))
+                self.assertTrue(list(stage_dir.glob("pkg.*")), "expected staged package during consent wait")
+                state_file.write_text("REVOKED\n", encoding="utf-8")
+                os.write(master_fd, b"yes\n")
+                out_b, err_tail = proc.communicate(timeout=15)
+                err_b = err_head + err_tail
+            finally:
+                os.close(master_fd)
+            self.assertNotEqual(proc.returncode, 0)
+            j = json.loads(out_b.decode("utf-8").strip())
+            self.assertEqual(j["root_code"], "signature-invalid")
+            self.assertEqual(j["mutation_state"], "none")
+            self.assertFalse((self.etc_root / "solstone" / "install.conf").exists())
+            self.assertEqual(list(stage_dir.glob("pkg.*")), [], "staged slot must be cleaned on post-consent refusal")
+            self.assertIn(f"{stage_dir}/pkg.", err_b.decode("utf-8"))
+
+            # G8: Direct zypper PLAN validation (10-token install, 11-token reinstall --force, bad token rejected)
+            state_file.write_text(json.dumps({"policy_generation": 1}), encoding="utf-8")
+            zbin = self.work / "zypper-bin"
+            zbin.mkdir()
+            for entry in Path("/usr/bin").iterdir():
+                if entry.name not in ("dnf", "rpm", "zypper", "sudo"):
+                    try:
+                        (zbin / entry.name).symlink_to(entry)
+                    except OSError:
+                        pass
+            zlog = self.work / "zypper.log"
+            zstate = self.work / "zypper.state"
+            write_path_stub(zbin, "zypper", f'printf "%s\\n" "$*" >> "{zlog}"\n: > "{zstate}"\nexit 0\n')
+            rpm_stub = (
+                'for a do case "$a" in *-qp*|-qp) exec /usr/bin/rpm "$@";; esac; done\n'
+                'case "$*" in *solstone-linux*) ;; *) exit 1 ;; esac\n'
+                f'if [ -f "{zstate}" ]; then\n'
+                '  case "$*" in\n'
+                '    *NAME*) printf "solstone-linux\\t2.0.37-1\\tx86_64\\n" ;;\n'
+                '    *) printf "2.0.37-1 x86_64\\n" ;;\n'
+                '  esac\n'
+                '  exit 0\n'
+                'fi\n'
+                'exit 1\n'
+            )
+            write_path_stub(zbin, "rpm", rpm_stub)
+            zenv = {**env, "PATH": f"{zbin}:{self.bin_dir}", "SOLSTONE_TEST_REAL_PKG_PROBE": "1"}
+            zenv.pop("SOLSTONE_FAKE_PKG_DB", None)
+            # 10-token install
+            rz1 = subprocess.run(
+                [
+                    str(installer), "--route", "rpm", "--components", "desktop", "--no-start",
+                    "--confirm-package-command", "--yes",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of),
+                    "--pq-state-dir", str(state_dir), "--json",
+                ],
+                env=zenv, capture_output=True, text=True,
+            )
+            self.assertEqual(rz1.returncode, 0, rz1.stdout + rz1.stderr)
+            self.assertIn("zypper --non-interactive install --allow-unsigned-rpm --recommends", rz1.stderr)
+            self.assertIn("--allow-unsigned-rpm --recommends", zlog.read_text(encoding="utf-8"))
+            # 11-token reinstall (--force) when package is already in DB with pre-PQ receipt verification
+            rcpt_p = self.etc_root / "solstone" / "install.conf"
+            rcpt_p.write_text(rcpt_p.read_text().replace("verification=minisign+ml-dsa-65", "verification=minisign"), encoding="utf-8")
+            zlog.unlink()
+            rz2 = subprocess.run(
+                [
+                    str(installer), "--route", "rpm", "--components", "desktop", "--no-start",
+                    "--confirm-package-command", "--yes",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of),
+                    "--pq-state-dir", str(state_dir), "--json",
+                ],
+                env=zenv, capture_output=True, text=True,
+            )
+            self.assertEqual(rz2.returncode, 0, rz2.stdout + rz2.stderr)
+            self.assertIn("zypper --non-interactive install --allow-unsigned-rpm --recommends --force", rz2.stderr)
+            self.assertIn("--recommends --force", zlog.read_text(encoding="utf-8"))
+            rcpt_p.unlink()
+            bad_z = self.work / "bad-zypper-helper.sh"
+            bad_z.write_text(
+                "#!/bin/sh\n"
+                "read -r line\n"
+                "case \"$line\" in\n"
+                "  PING*) echo PONG ;;\n"
+                "  SWEEP_PKG_STAGE*|CLEAN_PKG_STAGE*) echo OK ;;\n"
+                "  READ_ETC_RECEIPT*) ;;\n"
+                "  QUERY_PKG*) echo ABSENT ;;\n"
+                f"  PLAN_PKG*) d=\"{stage_dir}/pkg.bad\"; mkdir -p \"$d\"; src=$(echo \"$line\" | awk '{{print $3}}'); f=\"$d/$(basename \"$src\")\"; cp \"$src\" \"$f\"; echo \"PLAN rpm install $f zypper --non-interactive install --allow-unsigned-rpm --recommends --evil $f\" ;;\n"
+                "  *) echo OK ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            bad_z.chmod(0o755)
+            rz_bad = subprocess.run(
+                [
+                    str(installer), "--route", "rpm", "--components", "desktop", "--no-start",
+                    "--confirm-package-command", "--yes",
+                    "--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of),
+                    "--pq-state-dir", str(state_dir), "--json",
+                ],
+                env={**env, "SOLSTONE_HELPER": str(bad_z)}, capture_output=True, text=True,
+            )
+            self.assertNotEqual(rz_bad.returncode, 0)
+            jbz = json.loads(rz_bad.stdout.strip())
+            self.assertEqual(jbz["root_code"], "plan-invalid")
+            self.assertEqual(jbz["mutation_state"], "none")
+
+    def test_g6_package_owned_bridge_detection_version_boundaries_and_anti_shadowing(self):
+        with ephemeral_keypair("pq g6 self detection") as (sec, pub, pin):
+            _, _, installer = self._build_server_and_installer("pkg-g6", sec, pub, pin, version="2.0.50")
+            fake_root = self.work / "g6-root"
+            (fake_root / "usr" / "bin").mkdir(parents=True)
+            pkg_sol = _write_pq_verifier_double(fake_root / "usr" / "bin" / "solstone", log_file=self.verifier_log, tag="pkg-owned")
+            shadow_dir = self.prefix / "current" / "bin"
+            shadow_dir.mkdir(parents=True)
+            shadow_sol = shadow_dir / "solstone"
+            shadow_sol.write_text("#!/bin/sh\necho 'unrecognized flag: --verify-target' >&2\nexit 64\n", encoding="utf-8")
+            shadow_sol.chmod(0o755)
+
+            (self.fake_db / "deb").mkdir(parents=True, exist_ok=True)
+            db_file = self.fake_db / "deb" / "solstone-journal"
+            db_file.write_text("INSTALLED solstone-journal 2.0.50 amd64\n", encoding="utf-8")
+
+            g6_env = {
+                **self.env,
+                "SOLSTONE_FAKE_ROOT": str(fake_root),
+                "SOLSTONE_STAGE_DIR": str(self.work / "stage-g6"),
+            }
+            g6_env.pop("SOLSTONE_HELPER", None)
+
+            # Unreceipted bridge-capable package-owned solstone activates PQ and refuses Ed-only origin (not shadowed!)
+            r_ed = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--no-start", "--prefix", str(self.prefix), "--json"],
+                env=g6_env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(r_ed.returncode, 0)
+            self.assertEqual(json.loads(r_ed.stdout.strip())["root_code"], "fetch-failed")
+
+            # Pre-update 2.0.30-1 / 2.0.48-1 returning "Unsupported native solstone command." keep legacy path;
+            # negative twins 2.0.49-1, 2.0.300-1, 1:2.0.30-1 fail closed with verifier-missing.
+            pkg_sol.write_text("#!/bin/sh\necho 'Unsupported native solstone command.' >&2\nexit 64\n", encoding="utf-8")
+            pkg_sol.chmod(0o755)
+            for ver, should_allow in (
+                ("2.0.30-1", True),
+                ("2.0.48-1", True),
+                ("2.0.49-1", False),
+                ("2.0.300-1", False),
+                ("1:2.0.30-1", False),
+            ):
+                db_file.write_text(f"INSTALLED solstone-journal {ver} amd64\n", encoding="utf-8")
+                (self.etc_root / "solstone" / "install.conf").unlink(missing_ok=True)
+                (self.fake_db / "deb" / "solstone-linux").unlink(missing_ok=True)
+                rr = subprocess.run(
+                    [str(installer), "--route", "deb", "--components", "desktop", "--no-start", "--prefix", str(self.prefix), "--json"],
+                    env=g6_env, capture_output=True, text=True,
+                )
+                jr = json.loads(rr.stdout.strip())
+                if should_allow:
+                    self.assertEqual(rr.returncode, 0, (ver, jr, rr.stderr))
+                else:
+                    self.assertNotEqual(rr.returncode, 0, (ver, jr))
+                    self.assertEqual(jr["root_code"], "verifier-missing", (ver, jr))
+
+    def test_g4_g5_multicomponent_cli_desktop_pending_header_and_partial_retry(self):
+        with ephemeral_keypair("pq g5 cli desktop") as (sec, pub, pin):
+            s1_dir = self.work / "g5-v1"
+            s2_dir = self.work / "g5-v2"
+            s1_dir.mkdir()
+            s2_dir.mkdir()
+            s1, www1 = setup_test_release_server(
+                s1_dir, sec, pin, version="2.0.50", native_version="2.0.50", desktop_version="2.0.37",
+                native_build_marker="g5-v1", min_installer_revision=20, bootstrap_revision=5, bootstrap_journal_cli=True,
+            )
+            self.addCleanup(s1.stop)
+            s2, www2 = setup_test_release_server(
+                s2_dir, sec, pin, version="2.0.51", native_version="2.0.51", desktop_version="2.0.38",
+                native_build_marker="g5-v2", min_installer_revision=20, bootstrap_revision=5, bootstrap_journal_cli=True,
+            )
+            self.addCleanup(s2.stop)
+            inst1 = s1_dir / "install.sh"
+            inst2 = s2_dir / "install.sh"
+            build_installer(REPO_ROOT, inst1, platform_pub_path=pub, platform_key_id=pin.key_id, origin=s1.origin, native_test_pins=s1.native_pins)
+            build_installer(REPO_ROOT, inst2, platform_pub_path=pub, platform_key_id=pin.key_id, origin=s2.origin, native_test_pins=s2.native_pins)
+            verifier = _write_pq_verifier_double(self.work / "solstone-g5", log_file=self.verifier_log)
+            tf1, of1 = self._write_pq_files("g5-1", www1, "2.0.50")
+            tf2, of2 = self._write_pq_files("g5-2", www2, "2.0.51")
+            stage_dir = self.work / "stage-g5"
+            env = {**self.env, "SOLSTONE_STAGE_DIR": str(stage_dir)}
+            env.pop("SOLSTONE_HELPER", None)
+            # Install v1 cli + desktop
+            r1 = subprocess.run(
+                [str(inst1), "--route", "deb", "--components", "cli,desktop", "--no-start",
+                 "--pq-verifier", str(verifier), "--pq-trust", str(tf1), "--pq-offer", str(of1), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+            rcpt = self.etc_root / "solstone" / "install.conf"
+            self.assertIn("platform_version=2.0.50\n", rcpt.read_text())
+            self.assertIn("phase=complete\n", rcpt.read_text())
+
+            # Simulate cli lagging an older journal artifact digest so cli -> journal mapping is exercised
+            cli_sec = receipt_section(rcpt.read_bytes(), "component:cli").decode("utf-8")
+            old_cli_sha = next(ln.split("=", 1)[1] for ln in cli_sec.splitlines() if ln.startswith("artifact_sha256="))
+            rcpt.write_text(rcpt.read_text().replace(f"artifact_sha256={old_cli_sha}", "artifact_sha256=" + ("0" * 64), 1), encoding="utf-8")
+
+            # Partial upgrade of desktop only (cli lags v2) -> header stays pending at 2.0.50!
+            r_part = subprocess.run(
+                [str(inst2), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(verifier), "--pq-trust", str(tf2), "--pq-offer", str(of2), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_part.returncode, 0, r_part.stdout + r_part.stderr)
+            hdr_part = rcpt.read_text().partition("[component:")[0]
+            self.assertIn("platform_version=2.0.50\n", hdr_part)
+            self.assertIn("phase=pending\n", hdr_part)
+            self.assertIn("intended_platform_version=2.0.51\n", hdr_part)
+
+            # Re-running desktop only (all_pkg_selected_unchanged) MUST still keep header pending while cli lags!
+            r_unch = subprocess.run(
+                [str(inst2), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(verifier), "--pq-trust", str(tf2), "--pq-offer", str(of2), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_unch.returncode, 0, r_unch.stdout + r_unch.stderr)
+            hdr_unch = rcpt.read_text().partition("[component:")[0]
+            self.assertIn("platform_version=2.0.50\n", hdr_unch)
+            self.assertIn("phase=pending\n", hdr_unch)
+
+            # Upgrading cli completes all recorded components -> header advances to 2.0.51 + phase=complete!
+            r_fin = subprocess.run(
+                [str(inst2), "--route", "deb", "--components", "cli,desktop", "--no-start",
+                 "--pq-verifier", str(verifier), "--pq-trust", str(tf2), "--pq-offer", str(of2), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(r_fin.returncode, 0, r_fin.stdout + r_fin.stderr)
+            hdr_fin = rcpt.read_text().partition("[component:")[0]
+            self.assertIn("platform_version=2.0.51\n", hdr_fin)
+            self.assertIn("phase=complete\n", hdr_fin)
+            self.assertNotIn("intended_platform_version=", hdr_fin)
+
 
 if __name__ == "__main__":
     unittest.main()

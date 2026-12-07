@@ -34,16 +34,19 @@ from solstone_platform.pins import OpenPGPPin, PinSet
 from solstone_platform.publish import publish_release
 from solstone_platform.r2 import R2Config, R2Destination, classify_destination_key
 from solstone_platform.refusals import (
+    FIXTURE_KEY_REFUSED,
     LANE_INVALID,
     PIN_MISMATCH,
     PRODUCTION_UNAVAILABLE,
     RELEASE_COHERENCE,
     ROLLBACK_REFUSED,
     SAME_VERSION_DIFFERENT_BYTES,
+    SCHEMA_INVALID,
     SIGNATURE_PIN_MISMATCH,
     UNSAFE_FILENAME,
     Refusal,
 )
+from solstone_platform.pq_auth import PQ_PRODUCT_LINUX_TREE, TRUST_KEY, offer_pointer_key
 from solstone_platform.repo_publish import build_repos, publish_repos
 from solstone_platform.sign import ephemeral_keypair, sign_manifest
 from solstone_platform.testdest import FixtureDestination
@@ -776,6 +779,468 @@ class TestRepos(unittest.TestCase):
             str(self.root),
         ])
         self.assertEqual(rc, 1)
+
+    def test_pq_build_and_publish_repos_real_signer_and_negative_controls(self):
+        import json as _json
+
+        signer_env = os.environ.get("SOLSTONE_TEST_PQ_SIGNER_BIN")
+        signer_path = Path(signer_env) if signer_env else (Path(shutil.which("solpbc-update-sign")) if shutil.which("solpbc-update-sign") else None)
+        if signer_path is None or not signer_path.is_file() or not os.access(signer_path, os.X_OK):
+            self.skipTest("SOLSTONE_TEST_PQ_SIGNER_BIN not set")
+        signer_sha = hashlib.sha256(signer_path.read_bytes()).hexdigest()
+
+        now = 1796500000
+        work = self.root / "pq-repo-e2e"
+        keys = work / "keys"
+        ledger = work / "ledger"
+        keys.mkdir(parents=True)
+        ledger.mkdir(parents=True)
+
+        def run_s(*args: str) -> dict:
+            proc = subprocess.run([str(signer_path), *args], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, f"{args}\nstderr={proc.stderr}\nstdout={proc.stdout}")
+            return _json.loads(proc.stdout)
+
+        r1 = run_s("keygen", "--authority", "test", "--dir", str(keys), "--name", "root-1")
+        run_s("keygen", "--authority", "test", "--dir", str(keys), "--name", "leaf-1")
+        spec = work / "policy-g1.json"
+        spec.write_text(
+            _json.dumps({
+                "root_generation": 1,
+                "generation": 1,
+                "validity_days": 30,
+                "signers": [{
+                    "public_key": str(keys / "leaf-1.pub"),
+                    "role": "release",
+                    "scopes": [{
+                        "product": PQ_PRODUCT_LINUX_TREE,
+                        "lanes": ["release"],
+                        "arches": ["aarch64", "x86_64"],
+                    }],
+                }],
+                "revoked": [],
+            }),
+            encoding="utf-8",
+        )
+        pol1 = work / "policy-g1.cose"
+        run_s("policy", "--root", str(keys / "root-1.seed"), "--spec", str(spec), "--out", str(pol1), "--now", str(now))
+        trust1 = work / "trust-g1.cbor"
+        run_s("bundle", "--policy", str(pol1), "--out", str(trust1), "--root-pub", str(keys / "root-1.pub"), "--now", str(now))
+
+        cfg = work / "signer-config.json"
+        cfg.write_text(
+            _json.dumps({
+                "schema": "solpbc-update-signer-config/1",
+                "authority": "test",
+                "root": {
+                    "public_key": str(keys / "root-1.pub"),
+                    "generation": 1,
+                    "kid": r1["kid"],
+                },
+                "leaf_seed": str(keys / "leaf-1.seed"),
+                "ledger": str(ledger),
+                "products": {
+                    PQ_PRODUCT_LINUX_TREE: {
+                        "lanes": ["release"],
+                        "native_keys": {"platform": str(self.platform_pub)},
+                        "required_receipts": {"catalogue": "platform"},
+                        "required_targets": [
+                            {"path": "solstone/{lane}/{coordinate}/platform.json", "kind": "catalogue", "receipt": "platform"},
+                        ],
+                        "advisory": {"prefix": "security/advisories/", "key": "platform"},
+                    }
+                },
+            }),
+            encoding="utf-8",
+        )
+
+        natives_dir = work / "natives"
+        pinset, dirs = build_repo_test_natives(natives_dir, journal_version="2.0.76", desktop_version="2.0.40")
+        inst_bytes = b"#!/bin/sh\necho ok\n"
+        inst_file = work / "install.sh"
+        inst_file.write_bytes(inst_bytes)
+
+        # Schema-2 coordinate 2.0.76-r1 carrying installer.revision=25 (protected release)
+        manifest_bytes = generate_platform_manifest(
+            version=None,
+            lane="release",
+            created_unix=now,
+            source_commit="3075c36b12fad469d4c9c0ab4555908fe8ecca1b",
+            platform_key_id=self.platform_pin.key_id,
+            repo_root=self.repo_root,
+            journal_dir=dirs["journal"],
+            desktop_dir=dirs["desktop"],
+            journal_origin="https://updates.solstone.app",
+            catalogue_revision=1,
+            installer={
+                "filename": "install.sh",
+                "revision": 25,
+                "sha256": hashlib.sha256(inst_bytes).hexdigest(),
+            },
+            pins=pinset,
+        )
+        manifest_obj = parse_json_strict(manifest_bytes)
+        coord = "2.0.76-r1"
+        manifest_path = work / "platform.json"
+        sig_path = work / "platform.json.minisig"
+        manifest_path.write_bytes(manifest_bytes)
+        sig_bytes = sign_manifest(
+            manifest_bytes=manifest_bytes,
+            secret_key_path=self.platform_sec,
+            selected_pin=self.platform_pin,
+            passphrase_callback=lambda: "",
+            is_production=False,
+            acknowledge_production=False,
+            repo_root=self.repo_root,
+        )
+        sig_path.write_bytes(sig_bytes)
+
+        # Stage origin-relative directory containing platform.json + sig + 8 component packages + advisory
+        staged_dir = work / "pq-staged"
+        rel_dir = staged_dir / "solstone" / "release" / coord
+        rel_dir.mkdir(parents=True)
+        (rel_dir / "platform.json").write_bytes(manifest_bytes)
+        (rel_dir / "platform.json.minisig").write_bytes(sig_bytes)
+
+        targets = [
+            {
+                "path": f"solstone/release/{coord}/platform.json",
+                "kind": "catalogue",
+                "arch": "any",
+                "length": len(manifest_bytes),
+                "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                "receipt": {
+                    "path": f"solstone/release/{coord}/platform.json.minisig",
+                    "length": len(sig_bytes),
+                    "sha256": hashlib.sha256(sig_bytes).hexdigest(),
+                },
+            },
+        ]
+        for role, base_dir in (("journal", dirs["journal"]), ("desktop", dirs["desktop"])):
+            arches = manifest_obj["components"][role]["arches"]
+            for arch in sorted(arches.keys()):
+                for fmt in ("deb", "rpm"):
+                    entry = arches[arch][fmt]
+                    fn = entry["filename"]
+                    src = base_dir / f"linux-{arch}" / fn
+                    if not src.is_file():
+                        src = base_dir / fn
+                    data = src.read_bytes()
+                    (rel_dir / fn).write_bytes(data)
+                    targets.append({
+                        "path": f"solstone/release/{coord}/{fn}",
+                        "kind": "installer",
+                        "arch": arch,
+                        "length": len(data),
+                        "sha256": hashlib.sha256(data).hexdigest(),
+                    })
+        # Also include platform.json.minisig itself as a target so len(non_advisory) == offer.targets
+        targets.append({
+            "path": f"solstone/release/{coord}/platform.json.minisig",
+            "kind": "signature",
+            "arch": "any",
+            "length": len(sig_bytes),
+            "sha256": hashlib.sha256(sig_bytes).hexdigest(),
+        })
+
+        adv_bytes = canonical_json_bytes({"schema_version": 1, "sequence": 1, "issued_unix": now, "expires_unix": now + 86400 * 30, "floors": {}})
+        adv_sha = hashlib.sha256(adv_bytes).hexdigest()
+        adv_dir = staged_dir / "security" / "advisories"
+        adv_dir.mkdir(parents=True)
+        adv_doc = adv_dir / f"{adv_sha}.json"
+        adv_sig = adv_dir / f"{adv_sha}.json.minisig"
+        adv_doc.write_bytes(adv_bytes)
+        subprocess.run(
+            ["minisign", "-S", "-W", "-s", str(self.platform_sec), "-m", str(adv_doc), "-x", str(adv_sig), "-t", "solstone security advisory 1"],
+            check=True,
+        )
+
+        handoff_path = work / "handoff.json"
+        handoff_path.write_text(
+            _json.dumps({
+                "schema": "solpbc-update-handoff/1",
+                "product": PQ_PRODUCT_LINUX_TREE,
+                "lane": "release",
+                "release": {"coordinate": coord, "version": [2, 0, 76], "revision": 1},
+                "targets": targets,
+                "advisory": {
+                    "path": f"security/advisories/{adv_sha}.json",
+                    "length": len(adv_bytes),
+                    "sha256": adv_sha,
+                },
+            }),
+            encoding="utf-8",
+        )
+        offer1 = work / "offer-1.cose"
+        run_s(
+            "offer",
+            "--config", str(cfg),
+            "--handoff", str(handoff_path),
+            "--staged", str(staged_dir),
+            "--bundle", str(trust1),
+            "--published-head", "none",
+            "--out", str(offer1),
+            "--now", str(now),
+        )
+
+        pq_kwargs = dict(
+            pq_verifier_bin=signer_path,
+            pq_verifier_sha256=signer_sha,
+            pq_trust_path=trust1,
+            pq_offer_path=offer1,
+            pq_staged_dir=staged_dir,
+            pq_root_pub_path=keys / "root-1.pub",
+            require_pq=True,
+            pq_now_unix=now,
+        )
+        repo_out = work / "staged-repos"
+
+        # Protected release (installer.revision >= 24) without PQ args MUST refuse
+        with self.assertRaises(Refusal) as ctx:
+            build_repos(
+                manifest_path=manifest_path,
+                signature_path=sig_path,
+                journal_dir=dirs["journal"],
+                desktop_dir=dirs["desktop"],
+                output_dir=repo_out,
+                gpg_secret_key_path=self.gpg_sec,
+                passphrase_callback=lambda: self.gpg_pass,
+                repo_root=self.repo_root,
+                selected_platform_pin=self.platform_pin,
+                selected_openpgp_pin=self.openpgp_pin,
+            )
+        self.assertEqual(ctx.exception.name, SCHEMA_INVALID)
+        self.assertFalse(repo_out.exists())
+
+        # Partial PQ args (including lone pq_root_pub_path, lone pq_now_unix, lone pq_verifier_sha256) refuse
+        for partial in (
+            {"require_pq": True},
+            {"pq_root_pub_path": keys / "root-1.pub"},
+            {"pq_now_unix": now},
+            {"pq_verifier_sha256": signer_sha},
+            {"pq_verifier_bin": signer_path, "pq_trust_path": trust1},
+        ):
+            with self.assertRaises(Refusal, msg=str(partial)) as ctx:
+                build_repos(
+                    manifest_path=manifest_path,
+                    signature_path=sig_path,
+                    journal_dir=dirs["journal"],
+                    desktop_dir=dirs["desktop"],
+                    output_dir=repo_out,
+                    gpg_secret_key_path=self.gpg_sec,
+                    passphrase_callback=lambda: self.gpg_pass,
+                    repo_root=self.repo_root,
+                    selected_platform_pin=self.platform_pin,
+                    selected_openpgp_pin=self.openpgp_pin,
+                    **partial,
+                )
+            self.assertEqual(ctx.exception.name, SCHEMA_INVALID, partial)
+
+        # Wrong pq_verifier_sha256 refuses SIGNATURE_PIN_MISMATCH
+        with self.assertRaises(Refusal) as ctx:
+            build_repos(
+                manifest_path=manifest_path,
+                signature_path=sig_path,
+                journal_dir=dirs["journal"],
+                desktop_dir=dirs["desktop"],
+                output_dir=repo_out,
+                gpg_secret_key_path=self.gpg_sec,
+                passphrase_callback=lambda: self.gpg_pass,
+                repo_root=self.repo_root,
+                selected_platform_pin=self.platform_pin,
+                selected_openpgp_pin=self.openpgp_pin,
+                **{**pq_kwargs, "pq_verifier_sha256": "0" * 64},
+            )
+        self.assertEqual(ctx.exception.name, SIGNATURE_PIN_MISMATCH)
+
+        # Production build_repos forbids pq_now_unix override
+        with self.assertRaises(Refusal) as ctx:
+            build_repos(
+                manifest_path=manifest_path,
+                signature_path=sig_path,
+                journal_dir=dirs["journal"],
+                desktop_dir=dirs["desktop"],
+                output_dir=repo_out,
+                gpg_secret_key_path=self.gpg_sec,
+                passphrase_callback=lambda: self.gpg_pass,
+                repo_root=self.repo_root,
+                is_production=True,
+                acknowledge_production=True,
+                **pq_kwargs,
+            )
+        self.assertEqual(ctx.exception.name, FIXTURE_KEY_REFUSED)
+
+        # Extra unverified file in pq_staged_dir refused by pigeonhole count
+        stray = rel_dir / "unverified-extra.bin"
+        stray.write_bytes(b"stray")
+        try:
+            with self.assertRaises(Refusal) as ctx:
+                build_repos(
+                    manifest_path=manifest_path,
+                    signature_path=sig_path,
+                    journal_dir=dirs["journal"],
+                    desktop_dir=dirs["desktop"],
+                    output_dir=repo_out,
+                    gpg_secret_key_path=self.gpg_sec,
+                    passphrase_callback=lambda: self.gpg_pass,
+                    repo_root=self.repo_root,
+                    selected_platform_pin=self.platform_pin,
+                    selected_openpgp_pin=self.openpgp_pin,
+                    **pq_kwargs,
+                )
+            self.assertEqual(ctx.exception.name, RELEASE_COHERENCE)
+        finally:
+            stray.unlink()
+
+        # Expired offer refused
+        with self.assertRaises(Refusal):
+            build_repos(
+                manifest_path=manifest_path,
+                signature_path=sig_path,
+                journal_dir=dirs["journal"],
+                desktop_dir=dirs["desktop"],
+                output_dir=repo_out,
+                gpg_secret_key_path=self.gpg_sec,
+                passphrase_callback=lambda: self.gpg_pass,
+                repo_root=self.repo_root,
+                selected_platform_pin=self.platform_pin,
+                selected_openpgp_pin=self.openpgp_pin,
+                **{**pq_kwargs, "pq_now_unix": now + 86400 * 60},
+            )
+
+        # Valid build_repos succeeds with zero remote offer pointer
+        repo_manifest = build_repos(
+            manifest_path=manifest_path,
+            signature_path=sig_path,
+            journal_dir=dirs["journal"],
+            desktop_dir=dirs["desktop"],
+            output_dir=repo_out,
+            gpg_secret_key_path=self.gpg_sec,
+            passphrase_callback=lambda: self.gpg_pass,
+            repo_root=self.repo_root,
+            selected_platform_pin=self.platform_pin,
+            selected_openpgp_pin=self.openpgp_pin,
+            **pq_kwargs,
+        )
+        pq_iv = repo_manifest["pq_input_verification"]
+        self.assertEqual(pq_iv["coordinate"], coord)
+        self.assertEqual(pq_iv["offer_target_count"], 10)
+        self.assertEqual(len(pq_iv["packages"]), 8)
+        debs = [p for p in pq_iv["packages"] if p["format"] == "deb"]
+        rpms = [p for p in pq_iv["packages"] if p["format"] == "rpm"]
+        self.assertEqual(len(debs), 4)
+        self.assertEqual(len(rpms), 4)
+        for d in debs:
+            self.assertTrue(d["byte_identical"])
+            self.assertEqual(d["input_sha256"], d["final_sha256"])
+        for r in rpms:
+            self.assertFalse(r["byte_identical"])
+            self.assertNotEqual(r["input_sha256"], r["final_sha256"])
+            self.assertEqual(r["openpgp_fingerprint"], self.openpgp_pin.fingerprint)
+            self.assertEqual(len(r["rpm_payload_continuity_sha256"]), 64)
+
+        # Prepare FixtureDestination with promoted platform.json (NO remote offer.cose!)
+        dest = FixtureDestination(pinset=pinset, platform_pin=self.platform_pin)
+        dest.put_if_absent(f"solstone/release/{coord}/platform.json", manifest_bytes, "application/json", "public, max-age=31536000, immutable")
+        dest.compare_and_swap("solstone/release/latest", f"{coord}\n".encode("utf-8"), "", "text/plain; charset=utf-8", "no-store, max-age=0")
+        keys_before = set(dest.objects.keys())
+        pub_pins = dict(selected_platform_pin=self.platform_pin, selected_openpgp_pin=self.openpgp_pin)
+
+        # Non-fixture destination forbids pq_now_unix override
+        r2 = R2Destination(R2Config(endpoint="https://example.invalid", bucket="updates"))
+        with self.assertRaises(Refusal) as ctx:
+            publish_repos(repo_dir=repo_out, dest=r2, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(ctx.exception.name, FIXTURE_KEY_REFUSED)
+
+        # Direct publish_repos without PQ args on PQ-verified repo refuses with ZERO writes
+        with self.assertRaises(Refusal) as ctx:
+            publish_repos(repo_dir=repo_out, dest=dest, repo_root=self.repo_root, **pub_pins)
+        self.assertEqual(ctx.exception.name, SCHEMA_INVALID)
+        self.assertEqual(set(dest.objects.keys()), keys_before)
+
+        # Negative: tamper + re-sign staged RPM with valid OpenPGP key AND rewrite repo-manifest.json
+        tampered_dir = work / "tampered-rpm-repo"
+        shutil.copytree(repo_out, tampered_dir)
+        rpm_entry = rpms[0]
+        rpm_file = tampered_dir / rpm_entry["final_repo_key"]
+        alt_unsigned = work / "alt.rpm"
+        build_real_tiny_rpm(alt_unsigned, "solstone-journal", "2.0.76", "1", "aarch64" if rpm_entry["arch"] == "aarch64" else "x86_64", "journal", b"#!/bin/sh\necho tampered\n")
+        with isolated_gnupghome(secret_key_path=self.gpg_sec, passphrase=self.gpg_pass, selected_pin=self.openpgp_pin) as gh:
+            sign_rpm_file(unsigned_rpm=alt_unsigned, signed_rpm=rpm_file, gnupghome=gh, key_fingerprint=self.openpgp_pin.fingerprint, passphrase=self.gpg_pass, created_unix=now)
+        new_rpm_bytes = rpm_file.read_bytes()
+        new_rpm_sha = hashlib.sha256(new_rpm_bytes).hexdigest()
+        off = rpm_main_header_offset(new_rpm_bytes)
+        new_cont_sha = hashlib.sha256(new_rpm_bytes[off:]).hexdigest()
+        tm_obj = parse_json_strict((tampered_dir / "repo-manifest.json").read_bytes())
+        for im in tm_obj["immutable_objects"]:
+            if im["key"] == rpm_entry["final_repo_key"]:
+                im["sha256"] = new_rpm_sha
+                im["bytes"] = len(new_rpm_bytes)
+        for pe in tm_obj["pq_input_verification"]["packages"]:
+            if pe["final_repo_key"] == rpm_entry["final_repo_key"]:
+                pe["final_sha256"] = new_rpm_sha
+                pe["final_bytes"] = len(new_rpm_bytes)
+                pe["rpm_payload_continuity_sha256"] = new_cont_sha
+                pe["rpm_payload_continuity_bytes"] = len(new_rpm_bytes) - off
+        (tampered_dir / "repo-manifest.json").write_bytes(canonical_json_bytes(tm_obj))
+        with self.assertRaises(Refusal) as ctx:
+            publish_repos(repo_dir=tampered_dir, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(ctx.exception.name, RELEASE_COHERENCE)
+        self.assertEqual(set(dest.objects.keys()), keys_before)
+
+        # Negative: omit a component package from repo-manifest.json and staged tree
+        omitted_dir = work / "omitted-comp-repo"
+        shutil.copytree(repo_out, omitted_dir)
+        drop_key = debs[0]["final_repo_key"]
+        (omitted_dir / drop_key).unlink()
+        om_obj = parse_json_strict((omitted_dir / "repo-manifest.json").read_bytes())
+        om_obj["immutable_objects"] = [x for x in om_obj["immutable_objects"] if x["key"] != drop_key]
+        om_obj["pq_input_verification"]["packages"] = [x for x in om_obj["pq_input_verification"]["packages"] if x["final_repo_key"] != drop_key]
+        (omitted_dir / "repo-manifest.json").write_bytes(canonical_json_bytes(om_obj))
+        with self.assertRaises(Refusal) as ctx:
+            publish_repos(repo_dir=omitted_dir, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(ctx.exception.name, RELEASE_COHERENCE)
+        self.assertEqual(set(dest.objects.keys()), keys_before)
+
+        # Negative: bool-vs-int tampering (byte_identical: 1) in pq_input_verification
+        bool_dir = work / "bool-tamper-repo"
+        shutil.copytree(repo_out, bool_dir)
+        bm_obj = parse_json_strict((bool_dir / "repo-manifest.json").read_bytes())
+        bm_obj["pq_input_verification"]["packages"][0]["byte_identical"] = 1
+        (bool_dir / "repo-manifest.json").write_bytes(canonical_json_bytes(bm_obj))
+        with self.assertRaises(Refusal) as ctx:
+            publish_repos(repo_dir=bool_dir, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(ctx.exception.name, RELEASE_COHERENCE)
+        self.assertEqual(set(dest.objects.keys()), keys_before)
+
+        # Negative: stripping pq_input_verification and omitting PQ args still refuses on rev >= 24 destination manifest
+        stripped_dir = work / "stripped-pq-repo"
+        shutil.copytree(repo_out, stripped_dir)
+        sm_obj = parse_json_strict((stripped_dir / "repo-manifest.json").read_bytes())
+        del sm_obj["pq_input_verification"]
+        (stripped_dir / "repo-manifest.json").write_bytes(canonical_json_bytes(sm_obj))
+        with self.assertRaises(Refusal) as ctx:
+            publish_repos(repo_dir=stripped_dir, dest=dest, repo_root=self.repo_root, **pub_pins)
+        self.assertEqual(ctx.exception.name, SCHEMA_INVALID)
+        self.assertEqual(set(dest.objects.keys()), keys_before)
+
+        # Valid publish_repos succeeds against FixtureDestination without remote offer.cose
+        rep1 = publish_repos(repo_dir=repo_out, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(rep1.version, coord)
+        self.assertGreater(rep1.pointers_promoted, 0)
+
+        # Idempotent retry WITH matching PQ args succeeds with 0 pointers promoted
+        rep2 = publish_repos(repo_dir=repo_out, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+        self.assertEqual(rep2.pointers_promoted, 0)
+
+        # Retry WITHOUT PQ args refuses SCHEMA_INVALID
+        with self.assertRaises(Refusal) as ctx:
+            publish_repos(repo_dir=repo_out, dest=dest, repo_root=self.repo_root, **pub_pins)
+        self.assertEqual(ctx.exception.name, SCHEMA_INVALID)
+
+        # Verify TRUST_KEY/offer_pointer_key presence check also refuses even on pre-bridge repo-manifest
+        self.assertTrue(TRUST_KEY.endswith("trust.cbor"))
+        self.assertTrue(offer_pointer_key(PQ_PRODUCT_LINUX_TREE, "release").endswith("offer.cose"))
 
 
 if __name__ == "__main__":
