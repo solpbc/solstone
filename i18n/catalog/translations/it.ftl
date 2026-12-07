@@ -148,6 +148,7 @@ installer-desktop-solstone-desktop-role-desktop-version = { "  - desktop: solsto
 installer-desktop-source-commit-is-invalid = Il commit di origine desktop non è valido
 installer-desktop-source-dirty-must-be-boolean = desktop { $arg1 } deve essere un valore booleano
 installer-disk-image = immagine disco di { $arg1 }
+installer-downgrade-refused = solstone si aggiorna solo in avanti ({ $arg1 } è precedente a { $arg2 }). non è stato modificato nulla. se hai passato { $arg3 }, esegui di nuovo il programma di installazione senza usarlo per installare l'ultima release.
 installer-download = scaricamento
 installer-download-origin-default = origine dei download (predefinita: { $arg1 })
 installer-downloading = scaricamento di { $arg1 }
