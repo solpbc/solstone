@@ -1946,6 +1946,570 @@ class TestPQInstaller(HermeticInstallerTestCase):
             )
             self.assertEqual(r_mix_ok.returncode, 0, r_mix_ok.stdout + r_mix_ok.stderr)
 
+    def _make_standalone_tree(
+        self,
+        sa_root: Path,
+        *,
+        version: str = "2.0.102",
+        digest_char: str = "a",
+        lane: str = "release",
+        origin: str = "https://updates.solstone.app",
+        role: str = "journal",
+        service_policy: str = "no-start",
+        setup_status: str = "complete",
+        sig_verif: str = "verified",
+        tag: str = "sa-core",
+        log_file: Path | None = None,
+        with_wrapper: bool = True,
+    ) -> tuple[Path, Path, Path]:
+        digest = digest_char * 64
+        vdir = sa_root / "versions" / f"{version}-{digest[:12]}"
+        bdir = vdir / "bin"
+        bdir.mkdir(parents=True, exist_ok=True)
+        (vdir / ".release").write_text(
+            f"product=solstone-journal\nversion={version}\nmin_bootstrap_revision=5\n",
+            encoding="utf-8",
+        )
+        (vdir / ".archive-sha256").write_text(f"{digest}\n", encoding="utf-8")
+        v_log = log_file if log_file is not None else self.verifier_log
+        core = _write_pq_verifier_double(bdir / "solstone-core-sol", log_file=v_log, tag=tag)
+        wrap = bdir / "solstone"
+        if with_wrapper:
+            wrap.write_text(
+                '#!/bin/sh\nd=$(cd -P -- "$(dirname -- "$0")" && pwd)\nexec "$d/solstone-core-sol" "$@"\n',
+                encoding="utf-8",
+            )
+            wrap.chmod(0o755)
+        cur = sa_root / "current"
+        if cur.is_symlink() or cur.exists():
+            if cur.is_dir() and not cur.is_symlink():
+                shutil.rmtree(cur)
+            else:
+                cur.unlink()
+        cur.symlink_to(f"versions/{vdir.name}")
+        (sa_root / "install-receipt").write_text(
+            f"schema_version=1\njournal_version={version}\nlane={lane}\norigin={origin}\n"
+            f"route=tree\nsignature_verification={sig_verif}\npq_verification=verified\n"
+            f"bootstrap_revision=5\nrole={role}\nservice_policy={service_policy}\n"
+            f"setup_status={setup_status}\n",
+            encoding="utf-8",
+        )
+        return vdir, wrap, core
+
+    def test_production_mode_standalone_takeover_and_tree_binding(self):
+        prod_installer = self.work / "prod-install.sh"
+        build_installer(REPO_ROOT, prod_installer, is_production=True)
+        prod_installer.chmod(0o755)
+
+        t1 = self.work / "prod-t1.cbor"
+        t2 = self.work / "prod-t2.cbor"
+        t3 = self.work / "prod-t3.cbor"
+        t1.write_text(json.dumps({"valid": True, "policy_generation": 1}), encoding="utf-8")
+        t2.write_text(json.dumps({"valid": True, "policy_generation": 2}), encoding="utf-8")
+        t3.write_text(json.dumps({"valid": True, "policy_generation": 3}), encoding="utf-8")
+        missing_offer = self.work / "prod-missing.cose"
+        base_path = os.environ["PATH"]
+
+        def run_prod(home_dir: Path, xdg_dir: Path, extra_args: list[str], *, path_env: str = base_path):
+            env = {"HOME": str(home_dir), "XDG_DATA_HOME": str(xdg_dir), "PATH": path_env}
+            return subprocess.run(
+                [str(prod_installer), "--upgrade", "--json", "--no-path", "--confirm-package-command", *extra_args],
+                env=env, capture_output=True, text=True,
+            )
+
+        def log_lines(log_p: Path) -> list[dict]:
+            if not log_p.exists():
+                return []
+            return [json.loads(line) for line in log_p.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+        # 1. Standalone-only bridge (role=journal): diverging --pq-state-dir refuses before
+        # creating owner_data_dir or invoking verifier; valid core & wrapper binaries both
+        # pass ownership binding and commit trust durably before missing --pq-offer refuses.
+        h1 = self.work / "h-sa-journal"
+        x1 = self.work / "x-sa-journal"
+        log1 = self.work / "log-sa-journal.jsonl"
+        sa1 = h1 / ".local" / "solstone-journal"
+        _, wrap1, core1 = self._make_standalone_tree(sa1, log_file=log1, tag="sa-j")
+        alt_state = self.work / "alt-state-prod"
+        alt_state.mkdir(parents=True)
+        owner_state1 = x1 / "solstone"
+
+        r_div = run_prod(h1, x1, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+            "--pq-verifier", str(core1), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+            "--pq-state-dir", str(alt_state),
+        ])
+        self.assertNotEqual(r_div.returncode, 0)
+        self.assertEqual(json.loads(r_div.stdout)["root_code"], "signature-invalid", r_div.stdout)
+        self.assertFalse(owner_state1.exists(), "owner_data_dir must remain absent on diverging --pq-state-dir")
+        self.assertEqual(log_lines(log1), [])
+
+        # Trailing-slash symlink --pq-state-dir refused with 0 invocations.
+        sym_state = self.work / "sym-state-prod"
+        sym_state.symlink_to(alt_state)
+        r_sym_sd = run_prod(h1, x1, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+            "--pq-verifier", str(core1), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+            "--pq-state-dir", f"{sym_state}/",
+        ])
+        self.assertNotEqual(r_sym_sd.returncode, 0)
+        self.assertEqual(json.loads(r_sym_sd.stdout)["root_code"], "signature-invalid", r_sym_sd.stdout)
+        self.assertEqual(log_lines(log1), [])
+
+        # Offline TEST_SEAM=0 witness (omitted --pq-state-dir): commits gen-2 trust before missing offer.
+        r_core = run_prod(h1, x1, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+            "--pq-verifier", str(core1), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertNotEqual(r_core.returncode, 0)
+        self.assertEqual(json.loads(r_core.stdout)["root_code"], "signature-invalid", r_core.stdout)
+        entries = log_lines(log1)
+        self.assertEqual(len(entries), 1, entries)
+        self.assertEqual(entries[0]["mode"], "verify-trust")
+        self.assertEqual(entries[0]["argv0"], str(core1.resolve()))
+        self.assertEqual(entries[0]["policy_generation"], 2)
+        st1 = json.loads((owner_state1 / "update-auth" / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(st1["policy_generation"], 2)
+
+        # Replay of gen-1 trust refused after durable gen-2 commit (both with and without --pq-state-dir).
+        for extra in ([], ["--pq-state-dir", str(owner_state1)]):
+            r_rep = run_prod(h1, x1, [
+                "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+                "--pq-verifier", str(core1), "--pq-trust", str(t1), "--pq-offer", str(missing_offer), *extra,
+            ])
+            self.assertNotEqual(r_rep.returncode, 0)
+            self.assertEqual(json.loads(r_rep.stdout)["root_code"], "signature-invalid", r_rep.stdout)
+
+        # Valid wrapper current/bin/solstone with regular sibling solstone-core-sol succeeds binding.
+        r_wrap = run_prod(h1, x1, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+            "--pq-verifier", str(sa1 / "current" / "bin" / "solstone"),
+            "--pq-trust", str(t3), "--pq-offer", str(missing_offer),
+            "--pq-state-dir", str(owner_state1),
+        ])
+        self.assertNotEqual(r_wrap.returncode, 0)
+        self.assertEqual(json.loads(r_wrap.stdout)["root_code"], "signature-invalid", r_wrap.stdout)
+        st1_after = json.loads((owner_state1 / "update-auth" / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(st1_after["policy_generation"], 3)
+
+        # Dotfile symlinks inside cache/, staging/, and staged/ refused before --verify-trust.
+        for subname in ("cache", "staging", "staged"):
+            subdir = owner_state1 / "update-auth" / subname
+            subdir.mkdir(parents=True, exist_ok=True)
+            dotlink = subdir / ".evil"
+            dotlink.symlink_to(t3)
+            before_n = len(log_lines(log1))
+            r_dot = run_prod(h1, x1, [
+                "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+                "--pq-verifier", str(core1), "--pq-trust", str(t3), "--pq-offer", str(missing_offer),
+            ])
+            dotlink.unlink()
+            self.assertNotEqual(r_dot.returncode, 0, subname)
+            self.assertEqual(json.loads(r_dot.stdout)["root_code"], "signature-invalid", (subname, r_dot.stdout))
+            self.assertEqual(len(log_lines(log1)), before_n, subname)
+
+        # Explicit --route deb|rpm|package refuses standalone-only verifier under TEST_SEAM=0.
+        for pkg_route in ("deb", "rpm", "package"):
+            before_n = len(log_lines(log1))
+            r_rt = run_prod(h1, x1, [
+                "--route", pkg_route, "--lane", "release", "--components", "journal", "--version", "2.0.103",
+                "--no-start", "--pq-verifier", str(core1), "--pq-trust", str(t3), "--pq-offer", str(missing_offer),
+            ])
+            self.assertNotEqual(r_rt.returncode, 0, pkg_route)
+            rc_code = json.loads(r_rt.stdout)["root_code"]
+            self.assertIn(rc_code, ("verifier-missing", "missing-package-tool"), (pkg_route, r_rt.stdout))
+            self.assertEqual(len(log_lines(log1)), before_n, pkg_route)
+
+        # 2. Standalone-only bridge (role=cli) succeeds binding under TEST_SEAM=0.
+        h_cli = self.work / "h-sa-cli"
+        x_cli = self.work / "x-sa-cli"
+        log_cli = self.work / "log-sa-cli.jsonl"
+        _, _, core_cli = self._make_standalone_tree(
+            h_cli / ".local" / "solstone-journal",
+            role="cli", service_policy="none", setup_status="not-applicable",
+            log_file=log_cli, tag="sa-cli",
+        )
+        r_cli = run_prod(h_cli, x_cli, [
+            "--lane", "release", "--components", "cli", "--version", "2.0.103",
+            "--pq-verifier", str(core_cli), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertEqual(json.loads(r_cli.stdout)["root_code"], "signature-invalid", r_cli.stdout)
+        self.assertEqual(len(log_lines(log_cli)), 1)
+
+        # 3. Desktop-only tree install.conf + standalone bridge succeeds binding under TEST_SEAM=0.
+        h_dt = self.work / "h-dt-only"
+        x_dt = self.work / "x-dt-only"
+        log_dt = self.work / "log-dt-only.jsonl"
+        _, _, core_dt = self._make_standalone_tree(
+            h_dt / ".local" / "solstone-journal", log_file=log_dt, tag="sa-dt",
+        )
+        (x_dt / "solstone").mkdir(parents=True)
+        (x_dt / "solstone" / "install.conf").write_text(
+            f"[solstone]\nschema_version=1\nroute=tree\nphase=complete\nprefix={h_dt / '.local'}\n"
+            f"origin=https://updates.solstone.app\nlane=release\nverification=minisign+ml-dsa-65\n"
+            f"[component:desktop]\nrole=desktop\nroute=tree\nstatus=installed\nprefix={h_dt / '.local'}\n"
+            f"version=2.0.102\n",
+            encoding="utf-8",
+        )
+        r_dt = run_prod(h_dt, x_dt, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+            "--pq-verifier", str(core_dt), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertEqual(json.loads(r_dt.stdout)["root_code"], "signature-invalid", r_dt.stdout)
+        self.assertEqual(len(log_lines(log_dt)), 1)
+
+        # 4. Post-takeover recorded tree prefix: active v2 accepted, older retained v1 refused,
+        # stray standalone refused when recorded prefix points elsewhere.
+        h_post = self.work / "h-post"
+        x_post = self.work / "x-post"
+        log_post = self.work / "log-post.jsonl"
+        sa_post = h_post / ".local" / "solstone-journal"
+        _, _, core_old = self._make_standalone_tree(
+            sa_post, version="2.0.102", digest_char="a", log_file=log_post, tag="old",
+        )
+        _, _, core_new = self._make_standalone_tree(
+            sa_post, version="2.0.103", digest_char="b", log_file=log_post, tag="new",
+        )
+        (x_post / "solstone").mkdir(parents=True)
+        ic_post = x_post / "solstone" / "install.conf"
+        ic_post.write_text(
+            f"[solstone]\nschema_version=1\nroute=tree\nphase=complete\nprefix={h_post / '.local'}\n"
+            f"origin=https://updates.solstone.app\nlane=release\nverification=minisign+ml-dsa-65\n"
+            f"[component:journal]\nrole=journal\nroute=tree\nstatus=installed\nlane=release\n"
+            f"prefix={sa_post}\nversion=2.0.103\n",
+            encoding="utf-8",
+        )
+        r_stale = run_prod(h_post, x_post, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.104", "--no-start",
+            "--pq-verifier", str(core_old), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertEqual(json.loads(r_stale.stdout)["root_code"], "verifier-missing", r_stale.stdout)
+        self.assertEqual(log_lines(log_post), [])
+
+        r_lane_rec = run_prod(h_post, x_post, [
+            "--lane", "dev", "--components", "journal", "--version", "2.0.104", "--no-start",
+            "--pq-verifier", str(core_new), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertEqual(json.loads(r_lane_rec.stdout)["root_code"], "lane-mismatch", r_lane_rec.stdout)
+        self.assertEqual(log_lines(log_post), [])
+
+        r_active = run_prod(h_post, x_post, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.104", "--no-start",
+            "--pq-verifier", str(core_new), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertEqual(json.loads(r_active.stdout)["root_code"], "signature-invalid", r_active.stdout)
+        self.assertEqual(len(log_lines(log_post)), 1)
+
+        # Recorded prefix elsewhere wins over stray standalone tree.
+        other_pfx = self.work / "other-recorded-pfx"
+        self._make_standalone_tree(other_pfx, version="2.0.103", digest_char="c", log_file=log_post, tag="other")
+        ic_post.write_text(
+            f"[solstone]\nroute=tree\nphase=complete\nprefix={other_pfx}\nverification=minisign+ml-dsa-65\n"
+            f"[component:journal]\nrole=journal\nroute=tree\nstatus=installed\nprefix={other_pfx}\n",
+            encoding="utf-8",
+        )
+        before_n = len(log_lines(log_post))
+        r_shadow = run_prod(h_post, x_post, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.104", "--no-start",
+            "--pq-verifier", str(core_new), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertEqual(json.loads(r_shadow.stdout)["root_code"], "verifier-missing", r_shadow.stdout)
+        self.assertEqual(len(log_lines(log_post)), before_n)
+
+        # 5. Corrupt, duplicate, conflicting, symlinked, or unreadable install.conf fails closed
+        # instead of falling through to the valid standalone bridge.
+        bad_configs = {
+            "missing_prefix": (
+                f"[solstone]\nroute=tree\nphase=complete\nprefix={h_post / '.local'}\n"
+                "[component:journal]\nrole=journal\nroute=tree\nstatus=installed\n"
+            ),
+            "dup_prefix": (
+                f"[solstone]\nroute=tree\nphase=complete\nprefix={h_post / '.local'}\n"
+                f"[component:journal]\nrole=journal\nroute=tree\nprefix={sa_post}\nprefix={sa_post}\n"
+            ),
+            "dup_section": (
+                f"[solstone]\nroute=tree\nprefix={h_post / '.local'}\n"
+                f"[component:journal]\nrole=journal\nprefix={sa_post}\n"
+                f"[component:journal]\nrole=journal\nprefix={sa_post}\n"
+            ),
+            "both_journal_and_cli": (
+                f"[solstone]\nroute=tree\nprefix={h_post / '.local'}\n"
+                f"[component:journal]\nrole=journal\nprefix={sa_post}\n"
+                f"[component:cli]\nrole=cli\nprefix={sa_post}\n"
+            ),
+        }
+        for label, body in bad_configs.items():
+            ic_post.write_text(body, encoding="utf-8")
+            before_n = len(log_lines(log_post))
+            r_bad = run_prod(h_post, x_post, [
+                "--lane", "release", "--components", "journal", "--version", "2.0.104", "--no-start",
+                "--pq-verifier", str(core_new), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+            ])
+            self.assertEqual(json.loads(r_bad.stdout)["root_code"], "verifier-missing", (label, r_bad.stdout))
+            self.assertEqual(len(log_lines(log_post)), before_n, label)
+
+        ic_post.unlink()
+        ic_target = self.work / "real-ic.conf"
+        ic_target.write_text("[solstone]\nroute=tree\n", encoding="utf-8")
+        ic_post.symlink_to(ic_target)
+        r_sym_ic = run_prod(h_post, x_post, [
+            "--lane", "release", "--components", "journal", "--version", "2.0.104", "--no-start",
+            "--pq-verifier", str(core_new), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+        ])
+        self.assertEqual(json.loads(r_sym_ic.stdout)["root_code"], "verifier-missing", r_sym_ic.stdout)
+        ic_post.unlink()
+        ic_post.write_text("[solstone]\nroute=tree\n", encoding="utf-8")
+        ic_post.chmod(0o000)
+        try:
+            r_unr_ic = run_prod(h_post, x_post, [
+                "--lane", "release", "--components", "journal", "--version", "2.0.104", "--no-start",
+                "--pq-verifier", str(core_new), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+            ])
+            self.assertEqual(json.loads(r_unr_ic.stdout)["root_code"], "verifier-missing", r_unr_ic.stdout)
+        finally:
+            ic_post.chmod(0o600)
+
+        # 6. Wrapper sibling, raw symlink leaf, current pointer, receipt & version negative controls.
+        neg_log = self.work / "log-neg.jsonl"
+
+        def expect_neg(case_name: str, mutate_fn, expected_code: str = "verifier-missing", use_wrap: bool = False, extra_args=None):
+            h_n = self.work / f"h-neg-{case_name}"
+            x_n = self.work / f"x-neg-{case_name}"
+            sa_n = h_n / ".local" / "solstone-journal"
+            vdir_n, wrap_n, core_n = self._make_standalone_tree(sa_n, log_file=neg_log, tag=case_name)
+            v_arg = mutate_fn(h_n, sa_n, vdir_n, wrap_n, core_n)
+            if v_arg is None:
+                v_arg = wrap_n if use_wrap else core_n
+            before_n = len(log_lines(neg_log))
+            args = [
+                "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+                "--pq-verifier", str(v_arg), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+            ]
+            if extra_args is not None:
+                args = extra_args(v_arg)
+            r_n = run_prod(h_n, x_n, args)
+            self.assertNotEqual(r_n.returncode, 0, case_name)
+            self.assertEqual(json.loads(r_n.stdout)["root_code"], expected_code, (case_name, r_n.stdout))
+            self.assertEqual(len(log_lines(neg_log)), before_n, case_name)
+
+        expect_neg("spoof-true", lambda h, sa, vd, w, c: Path("/usr/bin/true"))
+        expect_neg("raw-symlink-leaf", lambda h, sa, vd, w, c: (
+            (h / "vlink").symlink_to(c) or (h / "vlink")
+        ))
+        expect_neg("wrap-missing-sib", lambda h, sa, vd, w, c: c.unlink(), use_wrap=True)
+        expect_neg("wrap-nonexec-sib", lambda h, sa, vd, w, c: c.chmod(0o644), use_wrap=True)
+        expect_neg("wrap-symlink-sib", lambda h, sa, vd, w, c: (
+            c.rename(h / "moved-core") and False or c.symlink_to(h / "moved-core")
+        ), use_wrap=True)
+        expect_neg("wrap-symlink-self", lambda h, sa, vd, w, c: (w.unlink() or w.symlink_to(c)), use_wrap=True)
+        expect_neg("current-trailing-slash", lambda h, sa, vd, w, c: (
+            (sa / "current").unlink() or (sa / "current").symlink_to(f"versions/{vd.name}/")
+        ))
+        expect_neg("current-abs-target", lambda h, sa, vd, w, c: (
+            (sa / "current").unlink() or (sa / "current").symlink_to(str(vd))
+        ))
+        expect_neg("current-dotdot", lambda h, sa, vd, w, c: (
+            (sa / "current").unlink() or (sa / "current").symlink_to(f"versions/../versions/{vd.name}")
+        ))
+        expect_neg("current-real-dir", lambda h, sa, vd, w, c: (
+            (sa / "current").unlink() or shutil.copytree(vd, sa / "current") and None
+        ))
+        expect_neg("skipped-sig", lambda h, sa, vd, w, c: (
+            (sa / "install-receipt").write_text(
+                (sa / "install-receipt").read_text(encoding="utf-8").replace(
+                    "signature_verification=verified", "signature_verification=skipped"
+                ),
+                encoding="utf-8",
+            ) and None
+        ))
+        expect_neg("symlink-receipt", lambda h, sa, vd, w, c: (
+            (sa / "install-receipt").rename(h / "rcpt") and False or (sa / "install-receipt").symlink_to(h / "rcpt")
+        ))
+        expect_neg("oversized-receipt", lambda h, sa, vd, w, c: (
+            (sa / "install-receipt").write_text(
+                (sa / "install-receipt").read_text(encoding="utf-8") + ("# " + "x" * 4100 + "\n"),
+                encoding="utf-8",
+            ) and None
+        ))
+        expect_neg("wrong-origin", lambda h, sa, vd, w, c: (
+            (sa / "install-receipt").write_text(
+                (sa / "install-receipt").read_text(encoding="utf-8").replace(
+                    "origin=https://updates.solstone.app", "origin=local"
+                ),
+                encoding="utf-8",
+            ) and None
+        ))
+        expect_neg("bad-sha", lambda h, sa, vd, w, c: (
+            (vd / ".archive-sha256").write_text("b" * 64 + "\n", encoding="utf-8") and None
+        ))
+        expect_neg("pre-namespace", lambda h, sa, vd, w, c: (
+            shutil.rmtree(sa) or self._make_standalone_tree(sa, version="2.0.29", log_file=neg_log, tag="old29")[2]
+        ))
+        # Lane mismatches (default omitted lane and explicit cross-lane).
+        expect_neg(
+            "lane-explicit-mismatch",
+            lambda h, sa, vd, w, c: None,
+            expected_code="lane-mismatch",
+            extra_args=lambda v: [
+                "--lane", "dev", "--components", "journal", "--version", "2.0.103", "--no-start",
+                "--pq-verifier", str(v), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+            ],
+        )
+        expect_neg(
+            "lane-default-mismatch",
+            lambda h, sa, vd, w, c: (
+                (sa / "install-receipt").write_text(
+                    (sa / "install-receipt").read_text(encoding="utf-8").replace("lane=release", "lane=staging"),
+                    encoding="utf-8",
+                ) and None
+            ),
+            expected_code="lane-mismatch",
+            extra_args=lambda v: [
+                "--components", "journal", "--version", "2.0.103", "--no-start",
+                "--pq-verifier", str(v), "--pq-trust", str(t2), "--pq-offer", str(missing_offer),
+            ],
+        )
+
+        # Relative HOME fails positive standalone check cleanly (even with an absolute --prefix).
+        r_rel = subprocess.run(
+            [str(prod_installer), "--upgrade", "--json", "--no-path", "--confirm-package-command",
+             "--prefix", str(self.work / "abs-pfx"),
+             "--lane", "release", "--components", "journal", "--version", "2.0.103", "--no-start",
+             "--pq-verifier", str(core1), "--pq-trust", str(t2), "--pq-offer", str(missing_offer)],
+            env={"HOME": "relative/home", "XDG_DATA_HOME": str(x1), "PATH": base_path},
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(r_rel.returncode, 0)
+        self.assertEqual(json.loads(r_rel.stdout)["root_code"], "verifier-missing", r_rel.stdout)
+
+        # 7. Implicit self-detection (TEST_SEAM=0): unverified standalone on PATH or via --prefix
+        # must NOT bypass pq_positive_standalone_prefix; valid standalone with wrong lane refuses lane-mismatch.
+        h_imp = self.work / "h-imp"
+        x_imp = self.work / "x-imp"
+        log_imp = self.work / "log-imp.jsonl"
+        sa_imp = h_imp / ".local" / "solstone-journal"
+        self._make_standalone_tree(sa_imp, sig_verif="skipped", log_file=log_imp, tag="imp-skip")
+        poisoned_path = f"{sa_imp / 'current' / 'bin'}:{base_path}"
+        for extra in ([], ["--prefix", str(sa_imp)]):
+            r_imp = run_prod(h_imp, x_imp, ["--components", "journal", "--no-start", *extra], path_env=poisoned_path)
+            self.assertNotEqual(r_imp.returncode, 0, extra)
+            self.assertEqual(json.loads(r_imp.stdout)["root_code"], "verifier-missing", (extra, r_imp.stdout))
+            self.assertEqual(log_lines(log_imp), [], extra)
+
+        (sa_imp / "install-receipt").write_text(
+            (sa_imp / "install-receipt").read_text(encoding="utf-8")
+            .replace("signature_verification=skipped", "signature_verification=verified")
+            .replace("lane=release", "lane=staging"),
+            encoding="utf-8",
+        )
+        r_imp_lane = run_prod(h_imp, x_imp, ["--components", "journal", "--no-start"], path_env=poisoned_path)
+        self.assertNotEqual(r_imp_lane.returncode, 0)
+        self.assertEqual(json.loads(r_imp_lane.stdout)["root_code"], "lane-mismatch", r_imp_lane.stdout)
+        self.assertEqual(log_lines(log_imp), [])
+
+        # Valid standalone tree whose wrapper sibling is a symlink must fail closed in implicit
+        # TEST_SEAM=0 discovery even when --prefix points at the standalone tree, ~/.local/bin/solstone
+        # is poisoned, and PATH contains a spoofed solstone.
+        spoof_bin_dir = self.work / "imp-spoof-bin"
+        spoof_bin_dir.mkdir()
+        spoof_log = self.work / "log-imp-spoof.jsonl"
+        spoof_sol = _write_pq_verifier_double(spoof_bin_dir / "solstone", log_file=spoof_log, tag="spoof")
+        (h_imp / ".local" / "bin").mkdir(parents=True, exist_ok=True)
+        (h_imp / ".local" / "bin" / "solstone").symlink_to(spoof_sol)
+        imp_vdir = (sa_imp / "current").resolve()
+        imp_core = imp_vdir / "bin" / "solstone-core-sol"
+        imp_moved = h_imp / "moved-imp-core"
+        imp_core.rename(imp_moved)
+        imp_core.symlink_to(imp_moved)
+        (sa_imp / "install-receipt").write_text(
+            (sa_imp / "install-receipt").read_text(encoding="utf-8").replace("lane=staging", "lane=release"),
+            encoding="utf-8",
+        )
+        spoof_path = f"{spoof_bin_dir}:{base_path}"
+        for extra in ([], ["--prefix", str(sa_imp)]):
+            r_imp_sib = run_prod(h_imp, x_imp, ["--components", "journal", "--no-start", *extra], path_env=spoof_path)
+            self.assertNotEqual(r_imp_sib.returncode, 0, extra)
+            self.assertEqual(json.loads(r_imp_sib.stdout)["root_code"], "verifier-missing", (extra, r_imp_sib.stdout))
+        self.assertEqual(log_lines(log_imp), [])
+        self.assertEqual(log_lines(spoof_log), [])
+
+        # Recorded tree whose active bin/solstone is replaced by a symlink and lacks solstone-core-sol
+        # must also fail closed in implicit TEST_SEAM=0 discovery without falling back to --prefix or PATH.
+        imp_core.unlink()
+        imp_wrap = imp_vdir / "bin" / "solstone"
+        imp_wrap.unlink()
+        imp_wrap.symlink_to(spoof_sol)
+        (x_imp / "solstone").mkdir(parents=True, exist_ok=True)
+        (x_imp / "solstone" / "install.conf").write_text(
+            f"[solstone]\nroute=tree\nphase=complete\nprefix={h_imp / '.local'}\n"
+            f"origin=https://updates.solstone.app\nlane=release\nverification=minisign+ml-dsa-65\n"
+            f"[component:journal]\nrole=journal\nroute=tree\nstatus=installed\nlane=release\n"
+            f"prefix={sa_imp}\nversion=2.0.102\n",
+            encoding="utf-8",
+        )
+        for extra in ([], ["--prefix", str(sa_imp)]):
+            r_rec_sym = run_prod(h_imp, x_imp, ["--components", "journal", "--no-start", *extra], path_env=spoof_path)
+            self.assertNotEqual(r_rec_sym.returncode, 0, extra)
+            self.assertEqual(json.loads(r_rec_sym.stdout)["root_code"], "verifier-missing", (extra, r_rec_sym.stdout))
+        self.assertEqual(log_lines(spoof_log), [])
+
+    def test_package_precedence_over_standalone_takeover(self):
+        with ephemeral_keypair("pq pkg-over-sa") as (sec, pub, pin):
+            server, www, installer = self._build_server_and_installer("pkg-sa", sec, pub, pin, version="2.0.50")
+            sa = Path(self.env["HOME"]) / ".local" / "solstone-journal"
+            log_sa = self.work / "log-pkg-sa.jsonl"
+            _, _, sa_core = self._make_standalone_tree(sa, origin=server.origin, log_file=log_sa, tag="sa")
+            fake_root = self.work / "pkg-sa-root"
+            (fake_root / "usr" / "bin").mkdir(parents=True)
+            _write_pq_verifier_double(fake_root / "usr" / "bin" / "solstone", log_file=log_sa, tag="pkg")
+            (self.fake_db / "deb").mkdir(parents=True, exist_ok=True)
+            (self.fake_db / "deb" / "solstone-journal").write_text(
+                "INSTALLED solstone-journal 2.0.50 amd64\n", encoding="utf-8",
+            )
+            trust_b, offer_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.50")
+            tf = self.work / "pkg-sa-t.cbor"
+            of = self.work / "pkg-sa-o.cose"
+            tf.write_bytes(trust_b)
+            of.write_bytes(offer_b)
+            env = {**self.env, "SOLSTONE_FAKE_ROOT": str(fake_root)}
+            env.pop("SOLSTONE_HELPER", None)
+
+            # Installed solstone-journal package wins over valid standalone bridge.
+            r_pkg = subprocess.run(
+                [str(installer), "--upgrade", "--components", "journal", "--no-start",
+                 "--pq-verifier", str(sa_core), "--pq-trust", str(tf), "--pq-offer", str(of), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(json.loads(r_pkg.stdout)["root_code"], "verifier-missing", r_pkg.stdout)
+
+            # Package DB absent, package receipt records component:journal (including duplicate section)
+            # or is a symlink -> still wins over valid standalone bridge.
+            (self.fake_db / "deb" / "solstone-journal").unlink()
+            pkg_rcpt = self.etc_root / "solstone" / "install.conf"
+            pkg_rcpt.parent.mkdir(parents=True, exist_ok=True)
+            for label, body in (
+                ("single_pkg_j", "[solstone]\nroute=deb\nphase=complete\n[component:journal]\nrole=journal\n"),
+                ("dup_pkg_j", "[solstone]\nroute=deb\n[component:journal]\nrole=journal\n[component:journal]\nrole=journal\n"),
+            ):
+                pkg_rcpt.write_text(body, encoding="utf-8")
+                r_pr = subprocess.run(
+                    [str(installer), "--upgrade", "--components", "journal", "--no-start",
+                     "--pq-verifier", str(sa_core), "--pq-trust", str(tf), "--pq-offer", str(of), "--json"],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(json.loads(r_pr.stdout)["root_code"], "verifier-missing", (label, r_pr.stdout))
+            pkg_rcpt.unlink()
+            target_pr = self.work / "sym-pkg-rcpt.conf"
+            target_pr.write_text("[solstone]\nroute=deb\n", encoding="utf-8")
+            pkg_rcpt.symlink_to(target_pr)
+            r_spr = subprocess.run(
+                [str(installer), "--upgrade", "--components", "journal", "--no-start",
+                 "--pq-verifier", str(sa_core), "--pq-trust", str(tf), "--pq-offer", str(of), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(json.loads(r_spr.stdout)["root_code"], "verifier-missing", r_spr.stdout)
+            self.assertFalse(log_sa.exists(), "standalone verifier must never run when package authority exists")
+
 
 if __name__ == "__main__":
     unittest.main()

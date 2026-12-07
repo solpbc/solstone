@@ -1551,7 +1551,7 @@ verify_minisign_signature() {
     pubkey="$3"
 
     if [ "$MINISIGN_MODE" = "builtin" ]; then
-        if [ -z "$PQ_VERIFIER" ] || [ ! -f "$PQ_VERIFIER" ] || [ ! -x "$PQ_VERIFIER" ]; then
+        if [ -z "$PQ_VERIFIER" ] || [ ! -f "$PQ_VERIFIER" ] || [ ! -x "$PQ_VERIFIER" ] || ! pq_check_root_provenance "$PQ_VERIFIER"; then
             report_exit refusal verifier-missing "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
         fi
         if ! "$PQ_VERIFIER" update --verify-minisig --pubkey "$pubkey" --file "$artifact_path" --sig "$sig_path" >/dev/null 2>&1; then
@@ -1597,12 +1597,40 @@ pq_check_safe_path_arg() {
     esac
 }
 
+pq_strip_trailing_slashes() {
+    psts_p="$1"
+    while :; do
+        case "$psts_p" in
+            /) break ;;
+            */) psts_p="${psts_p%/}" ;;
+            *) break ;;
+        esac
+    done
+    printf '%s\n' "$psts_p"
+}
+
+pq_path_has_dot_segments() {
+    case "/$1/" in
+        */./*|*/../*) return 0 ;;
+    esac
+    return 1
+}
+
+pq_receipt_has_section() {
+    prhs_file="$1"
+    prhs_section="$2"
+    awk -v wanted="[$prhs_section]" '
+        $0 == wanted { found = 1 }
+        END { exit !found }
+    ' "$prhs_file" 2>/dev/null
+}
+
 pq_stage_input_file() {
-    psif_src="$1"
+    psif_src=$(pq_strip_trailing_slashes "$1")
     psif_dst="$2"
     psif_max="$3"
     psif_label="$4"
-    if [ -L "$psif_src" ] || [ ! -f "$psif_src" ] || [ ! -r "$psif_src" ]; then
+    if [ -z "$psif_src" ] || [ -L "$psif_src" ] || [ ! -f "$psif_src" ] || [ ! -r "$psif_src" ]; then
         report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$psif_label"]}@"
     fi
     psif_bytes=$(wc -c < "$psif_src" 2>/dev/null | tr -d '[:space:]') || psif_bytes=""
@@ -1630,8 +1658,13 @@ pq_canonicalize_executable() {
 
 pq_check_root_provenance() {
     [ "$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)" -eq 0 ] || return 0
-    pcrp_target="$1"
-    [ -n "$pcrp_target" ] && [ ! -L "$pcrp_target" ] && [ -f "$pcrp_target" ] && [ -x "$pcrp_target" ] || return 1
+    pcrp_target=$(pq_strip_trailing_slashes "$1")
+    case "$pcrp_target" in
+        /*) ;;
+        *) return 1 ;;
+    esac
+    ! pq_path_has_dot_segments "$pcrp_target" || return 1
+    [ ! -L "$pcrp_target" ] && [ -f "$pcrp_target" ] && [ -x "$pcrp_target" ] || return 1
     pcrp_stat=$(stat -c '%u %a' "$pcrp_target" 2>/dev/null) || return 1
     # shellcheck disable=SC2086
     set -- $pcrp_stat
@@ -1641,6 +1674,7 @@ pq_check_root_provenance() {
     [ $(( pcrp_oct & 0022 )) -eq 0 ] || return 1
     pcrp_dir=$(dirname -- "$pcrp_target")
     pcrp_hops=0
+    pcrp_reached_root=0
     while [ "$pcrp_hops" -lt 64 ]; do
         [ ! -L "$pcrp_dir" ] && [ -d "$pcrp_dir" ] || return 1
         pcrp_dstat=$(stat -c '%u %a' "$pcrp_dir" 2>/dev/null) || return 1
@@ -1650,12 +1684,16 @@ pq_check_root_provenance() {
         case "$2" in ''|*[!0-7]*) return 1 ;; esac
         pcrp_doct="0${2}"
         [ $(( pcrp_doct & 0022 )) -eq 0 ] || return 1
-        [ "$pcrp_dir" != "/" ] || break
+        if [ "$pcrp_dir" = "/" ]; then
+            pcrp_reached_root=1
+            break
+        fi
         pcrp_parent=$(dirname -- "$pcrp_dir")
-        [ "$pcrp_parent" != "$pcrp_dir" ] || break
+        [ "$pcrp_parent" != "$pcrp_dir" ] || return 1
         pcrp_dir="$pcrp_parent"
         pcrp_hops=$((pcrp_hops + 1))
     done
+    [ "$pcrp_reached_root" -eq 1 ] || return 1
     case "$pcrp_target" in
         */solstone)
             pcrp_sib="$(dirname -- "$pcrp_target")/solstone-core-sol"
@@ -1859,9 +1897,9 @@ pq_check_entry_owner() {
 }
 
 pq_check_state_tree_no_symlinks() {
-    pcst_dir="$1"
+    pcst_dir=$(pq_strip_trailing_slashes "$1")
     pcst_uid="${2:-}"
-    [ ! -L "$pcst_dir" ] || return 1
+    [ -n "$pcst_dir" ] && [ ! -L "$pcst_dir" ] || return 1
     if [ -e "$pcst_dir" ]; then
         [ -d "$pcst_dir" ] || return 1
         pq_check_entry_owner "$pcst_dir" "$pcst_uid" || return 1
@@ -1886,36 +1924,94 @@ pq_check_state_tree_no_symlinks() {
             [ -f "${pcst_auth}/install.lock" ] || return 1
             pq_check_entry_owner "${pcst_auth}/install.lock" "$pcst_uid" || return 1
         fi
-        if [ -L "${pcst_auth}/cache" ]; then return 1; fi
-        if [ -e "${pcst_auth}/cache" ]; then
-            [ -d "${pcst_auth}/cache" ] || return 1
-            pq_check_entry_owner "${pcst_auth}/cache" "$pcst_uid" || return 1
-            for pcst_cf in "${pcst_auth}/cache"/*; do
-                [ -e "$pcst_cf" ] || [ -L "$pcst_cf" ] || continue
-                [ ! -L "$pcst_cf" ] && [ -f "$pcst_cf" ] || return 1
-                pq_check_entry_owner "$pcst_cf" "$pcst_uid" || return 1
-            done
-        fi
+        for pcst_subname in cache staging staged; do
+            pcst_sub="${pcst_auth}/${pcst_subname}"
+            if [ -L "$pcst_sub" ]; then return 1; fi
+            if [ -e "$pcst_sub" ]; then
+                [ -d "$pcst_sub" ] || return 1
+                pq_check_entry_owner "$pcst_sub" "$pcst_uid" || return 1
+                for pcst_cf in "${pcst_sub}"/* "${pcst_sub}"/.[!.]* "${pcst_sub}"/..?*; do
+                    [ -e "$pcst_cf" ] || [ -L "$pcst_cf" ] || continue
+                    [ ! -L "$pcst_cf" ] && [ -f "$pcst_cf" ] || return 1
+                    pq_check_entry_owner "$pcst_cf" "$pcst_uid" || return 1
+                done
+            fi
+        done
     fi
     return 0
 }
 
 pq_find_installed_verifier() {
     pfiv_recorded_prefix="$1"
+    pfiv_standalone_prefix="${2:-}"
     pfiv_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
-    for pfiv_cand in \
-        "${pfiv_recorded_prefix:+${pfiv_recorded_prefix}/current/bin/solstone}" \
-        "${OPT_PREFIX}/current/bin/solstone" \
-        "${STANDALONE_PREFIX}/current/bin/solstone" \
-        "${OPT_PREFIX}/bin/solstone"; do
-        [ -n "$pfiv_cand" ] || continue
+    pfiv_sa_clean=$(pq_strip_trailing_slashes "$STANDALONE_PREFIX")
+    pfiv_sa_canon=""
+    if [ -n "$pfiv_sa_clean" ] && [ -d "$pfiv_sa_clean" ]; then
+        pfiv_sa_canon=$(readlink -f -- "$pfiv_sa_clean" 2>/dev/null || true)
+    fi
+    if [ -n "$pfiv_recorded_prefix" ]; then
+        if [ "$TEST_SEAM" -eq 0 ]; then
+            for pfiv_name in solstone solstone-core-sol; do
+                pfiv_cand="${pfiv_recorded_prefix}/current/bin/${pfiv_name}"
+                if [ ! -L "$pfiv_cand" ] && pfiv_res=$(pq_canonicalize_executable "$pfiv_cand") \
+                    && pq_tree_owns_verifier_path "$pfiv_res" "$pfiv_recorded_prefix"; then
+                    printf '%s\n' "$pfiv_res"
+                    return 0
+                fi
+            done
+            return 1
+        fi
+        pfiv_cand="${pfiv_recorded_prefix}/current/bin/solstone"
         if pfiv_res=$(pq_canonicalize_executable "$pfiv_cand"); then
             if [ "$pfiv_uid" -ne 0 ] || pq_check_root_provenance "$pfiv_res"; then
                 printf '%s\n' "$pfiv_res"
                 return 0
             fi
         fi
-    done
+    fi
+    if [ "$TEST_SEAM" -eq 0 ] && [ -n "$pfiv_standalone_prefix" ]; then
+        for pfiv_name in solstone solstone-core-sol; do
+            pfiv_cand="${pfiv_standalone_prefix}/current/bin/${pfiv_name}"
+            if [ ! -L "$pfiv_cand" ] && pfiv_res=$(pq_canonicalize_executable "$pfiv_cand") \
+                && pq_tree_owns_verifier_path "$pfiv_res" "$pfiv_standalone_prefix"; then
+                printf '%s\n' "$pfiv_res"
+                return 0
+            fi
+        done
+        return 1
+    fi
+    pfiv_skip_opt=0
+    if [ "$TEST_SEAM" -eq 0 ]; then
+        pfiv_opt_clean=$(pq_strip_trailing_slashes "$OPT_PREFIX")
+        if [ "$pfiv_opt_clean" = "$pfiv_sa_clean" ]; then
+            pfiv_skip_opt=1
+        elif [ -n "$pfiv_sa_canon" ] && [ -d "$pfiv_opt_clean" ]; then
+            pfiv_opt_canon=$(readlink -f -- "$pfiv_opt_clean" 2>/dev/null || true)
+            if [ "$pfiv_opt_canon" = "$pfiv_sa_canon" ]; then
+                pfiv_skip_opt=1
+            fi
+        fi
+    fi
+    if [ "$pfiv_skip_opt" -eq 0 ]; then
+        for pfiv_cand in "${OPT_PREFIX}/current/bin/solstone" "${OPT_PREFIX}/bin/solstone"; do
+            if pfiv_res=$(pq_canonicalize_executable "$pfiv_cand"); then
+                if [ "$pfiv_uid" -ne 0 ] || pq_check_root_provenance "$pfiv_res"; then
+                    printf '%s\n' "$pfiv_res"
+                    return 0
+                fi
+            fi
+        done
+    fi
+    if [ "$TEST_SEAM" -ne 0 ]; then
+        pfiv_cand="${STANDALONE_PREFIX}/current/bin/solstone"
+        if pfiv_res=$(pq_canonicalize_executable "$pfiv_cand"); then
+            if [ "$pfiv_uid" -ne 0 ] || pq_check_root_provenance "$pfiv_res"; then
+                printf '%s\n' "$pfiv_res"
+                return 0
+            fi
+        fi
+    fi
     if [ "$pfiv_uid" -ne 0 ] && [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_FAKE_ROOT:-}" ]; then
         for pfiv_cand in \
             "${SOLSTONE_FAKE_ROOT}/usr/bin/solstone" \
@@ -1934,8 +2030,17 @@ pq_find_installed_verifier() {
         fi
     done
     if [ "$pfiv_uid" -ne 0 ]; then
+        if [ "$TEST_SEAM" -eq 0 ] && [ -z "$pfiv_standalone_prefix" ] && standalone_receipt_present; then
+            return 1
+        fi
         pfiv_path_bin=$(command -v solstone 2>/dev/null || true)
-        if [ -n "$pfiv_path_bin" ] && pq_canonicalize_executable "$pfiv_path_bin"; then
+        if [ -n "$pfiv_path_bin" ] && pfiv_res=$(pq_canonicalize_executable "$pfiv_path_bin"); then
+            if [ "$TEST_SEAM" -eq 0 ] && [ -z "$pfiv_standalone_prefix" ] && [ -n "$pfiv_sa_canon" ]; then
+                case "$pfiv_res" in
+                    "${pfiv_sa_canon}"/*) return 1 ;;
+                esac
+            fi
+            printf '%s\n' "$pfiv_res"
             return 0
         fi
     fi
@@ -1944,12 +2049,24 @@ pq_find_installed_verifier() {
 
 pq_owner_data_dir() {
     case "${XDG_DATA_HOME:-}" in
-        /) printf '/solstone\n' ;;
-        /*) printf '%s/solstone\n' "${XDG_DATA_HOME%/}" ;;
+        /*)
+            podd_base=$(pq_strip_trailing_slashes "$XDG_DATA_HOME")
+            if [ "$podd_base" = "/" ]; then
+                printf '/solstone\n'
+            else
+                printf '%s/solstone\n' "$podd_base"
+            fi
+            ;;
         *)
             case "${HOME:-}" in
-                /) printf '/.local/share/solstone\n' ;;
-                /*) printf '%s/.local/share/solstone\n' "${HOME%/}" ;;
+                /*)
+                    podd_base=$(pq_strip_trailing_slashes "$HOME")
+                    if [ "$podd_base" = "/" ]; then
+                        printf '/.local/share/solstone\n'
+                    else
+                        printf '%s/.local/share/solstone\n' "$podd_base"
+                    fi
+                    ;;
                 *) return 1 ;;
             esac
             ;;
@@ -2027,44 +2144,147 @@ pq_pkg_owns_verifier_path() {
 }
 
 pq_tree_owns_verifier_path() {
-    ptovp_canon="$1"
-    ptovp_prefix="$2"
-    [ -n "$ptovp_canon" ] && [ -n "$ptovp_prefix" ] || return 1
+    ptovp_canon=$(pq_strip_trailing_slashes "$1")
+    ptovp_prefix=$(pq_strip_trailing_slashes "$2")
+    case "$ptovp_canon" in
+        /*) ;;
+        *) return 1 ;;
+    esac
+    case "$ptovp_prefix" in
+        /*) ;;
+        *) return 1 ;;
+    esac
+    ! pq_path_has_dot_segments "$ptovp_prefix" || return 1
     [ ! -L "$ptovp_canon" ] && [ -f "$ptovp_canon" ] && [ -x "$ptovp_canon" ] || return 1
     pq_check_root_provenance "$ptovp_canon" || return 1
+    [ ! -L "$ptovp_prefix" ] && [ -d "$ptovp_prefix" ] || return 1
+    [ ! -L "${ptovp_prefix}/versions" ] && [ -d "${ptovp_prefix}/versions" ] || return 1
+    [ -L "${ptovp_prefix}/current" ] || return 1
+    ptovp_link=$(readlink "${ptovp_prefix}/current" 2>/dev/null || true)
+    case "$ptovp_link" in
+        versions/*) ptovp_entry="${ptovp_link#versions/}" ;;
+        *) return 1 ;;
+    esac
+    case "$ptovp_entry" in
+        ""|.|..|*/*) return 1 ;;
+    esac
+    ptovp_dest="${ptovp_prefix}/versions/${ptovp_entry}"
+    [ ! -L "$ptovp_dest" ] && [ -d "$ptovp_dest" ] || return 1
+    ptovp_bin="${ptovp_dest}/bin"
+    [ ! -L "$ptovp_bin" ] && [ -d "$ptovp_bin" ] || return 1
+    ptovp_bin_canon=$(readlink -f -- "$ptovp_bin" 2>/dev/null || true)
+    [ -n "$ptovp_bin_canon" ] && [ -d "$ptovp_bin_canon" ] || return 1
     for ptovp_name in solstone solstone-core-sol; do
-        ptovp_cur=$(pq_canonicalize_executable "${ptovp_prefix}/current/bin/${ptovp_name}" 2>/dev/null || true)
-        if [ -n "$ptovp_cur" ] && [ "$ptovp_canon" = "$ptovp_cur" ]; then
+        ptovp_cand="${ptovp_bin}/${ptovp_name}"
+        if [ -L "$ptovp_cand" ] || [ ! -f "$ptovp_cand" ] || [ ! -x "$ptovp_cand" ]; then
+            continue
+        fi
+        ptovp_cur=$(readlink -f -- "$ptovp_cand" 2>/dev/null || true)
+        [ "$ptovp_cur" = "${ptovp_bin_canon}/${ptovp_name}" ] || continue
+        if [ "$ptovp_canon" = "$ptovp_cur" ]; then
+            if [ "$ptovp_name" = "solstone" ]; then
+                ptovp_sib="${ptovp_bin}/solstone-core-sol"
+                ptovp_sib_ok=0
+                if [ -e "$ptovp_sib" ] || [ -L "$ptovp_sib" ]; then
+                    [ ! -L "$ptovp_sib" ] && [ -f "$ptovp_sib" ] && [ -x "$ptovp_sib" ] || return 1
+                    ptovp_sib_canon=$(readlink -f -- "$ptovp_sib" 2>/dev/null || true)
+                    [ "$ptovp_sib_canon" = "${ptovp_bin_canon}/solstone-core-sol" ] || return 1
+                    pq_check_root_provenance "$ptovp_sib_canon" || return 1
+                    ptovp_sib_ok=1
+                fi
+                ptovp_hdr=$(LC_ALL=C dd if="$ptovp_cand" bs=2 count=1 2>/dev/null | tr -d '\0' || true)
+                if [ "$ptovp_hdr" = "#!" ] && grep -Fq 'solstone-core-sol' "$ptovp_cand" 2>/dev/null; then
+                    [ "$ptovp_sib_ok" -eq 1 ] || return 1
+                fi
+            fi
             return 0
         fi
     done
-    [ ! -L "${ptovp_prefix}/versions" ] && [ -d "${ptovp_prefix}/versions" ] || return 1
-    ptovp_vroot=$(readlink -f -- "${ptovp_prefix}/versions" 2>/dev/null || true)
-    [ -n "$ptovp_vroot" ] || return 1
-    case "$ptovp_canon" in
-        "${ptovp_vroot}"/*/bin/solstone)
-            ptovp_tail="${ptovp_canon#"${ptovp_vroot}/"}"
-            ptovp_seg="${ptovp_tail%/bin/solstone}"
-            ;;
-        "${ptovp_vroot}"/*/bin/solstone-core-sol)
-            ptovp_tail="${ptovp_canon#"${ptovp_vroot}/"}"
-            ptovp_seg="${ptovp_tail%/bin/solstone-core-sol}"
-            ;;
+    return 1
+}
+
+pq_positive_standalone_prefix() {
+    PPSP_LANE=""
+    case "${HOME:-}" in
+        /*) ;;
         *) return 1 ;;
     esac
-    case "$ptovp_seg" in
+    ! pq_path_has_dot_segments "$HOME" || return 1
+    ppsp_pfx=$(pq_strip_trailing_slashes "$STANDALONE_PREFIX")
+    [ -n "$ppsp_pfx" ] && [ ! -L "$ppsp_pfx" ] && [ -d "$ppsp_pfx" ] || return 1
+    ppsp_rcpt="${ppsp_pfx}/install-receipt"
+    [ ! -L "$ppsp_rcpt" ] && [ -f "$ppsp_rcpt" ] && [ -r "$ppsp_rcpt" ] || return 1
+    ppsp_sz=$(wc -c < "$ppsp_rcpt" 2>/dev/null | tr -d '[:space:]') || return 1
+    case "$ppsp_sz" in
+        ""|*[!0123456789]*) return 1 ;;
+    esac
+    [ "$ppsp_sz" -le 4096 ] || return 1
+    for ppsp_key in schema_version journal_version lane origin route signature_verification role service_policy setup_status; do
+        plain_receipt_value "$ppsp_rcpt" "$ppsp_key" >/dev/null 2>&1 || return 1
+    done
+    [ "$(plain_receipt_value "$ppsp_rcpt" schema_version 2>/dev/null || true)" = "1" ] || return 1
+    [ "$(plain_receipt_value "$ppsp_rcpt" route 2>/dev/null || true)" = "tree" ] || return 1
+    [ "$(plain_receipt_value "$ppsp_rcpt" signature_verification 2>/dev/null || true)" = "verified" ] || return 1
+    [ "$(plain_receipt_value "$ppsp_rcpt" origin 2>/dev/null || true)" = "$OPT_ORIGIN" ] || return 1
+    ppsp_ver=$(plain_receipt_value "$ppsp_rcpt" journal_version 2>/dev/null || true)
+    ppsp_lane=$(plain_receipt_value "$ppsp_rcpt" lane 2>/dev/null || true)
+    ppsp_role=$(plain_receipt_value "$ppsp_rcpt" role 2>/dev/null || true)
+    ppsp_policy=$(plain_receipt_value "$ppsp_rcpt" service_policy 2>/dev/null || true)
+    ppsp_setup=$(plain_receipt_value "$ppsp_rcpt" setup_status 2>/dev/null || true)
+    case "${ppsp_role}:${ppsp_setup}:${ppsp_policy}" in
+        journal:complete:start|journal:complete:no-start|journal:pending:start|journal:pending:no-start|journal:pending:none|cli:not-applicable:none) ;;
+        *) return 1 ;;
+    esac
+    is_canonical_version "$ppsp_ver" || return 1
+    case "$(installed_journal_command "$ppsp_ver")" in
+        journal) return 1 ;;
+    esac
+    case "$ppsp_lane" in
+        release|staging|dev) ;;
+        *) return 1 ;;
+    esac
+    [ ! -L "${ppsp_pfx}/versions" ] && [ -d "${ppsp_pfx}/versions" ] && [ -L "${ppsp_pfx}/current" ] || return 1
+    ppsp_link=$(readlink "${ppsp_pfx}/current" 2>/dev/null || true)
+    case "$ppsp_link" in
+        versions/*) ppsp_entry="${ppsp_link#versions/}" ;;
+        *) return 1 ;;
+    esac
+    case "$ppsp_entry" in
         ""|.|..|*/*) return 1 ;;
     esac
-    return 0
+    ppsp_dest="${ppsp_pfx}/versions/${ppsp_entry}"
+    [ ! -L "$ppsp_dest" ] && [ -d "$ppsp_dest" ] && [ ! -L "${ppsp_dest}/bin" ] && [ -d "${ppsp_dest}/bin" ] || return 1
+    for ppsp_f in .release .archive-sha256; do
+        [ ! -L "${ppsp_dest}/${ppsp_f}" ] && [ -f "${ppsp_dest}/${ppsp_f}" ] && [ -r "${ppsp_dest}/${ppsp_f}" ] || return 1
+        ppsp_fsz=$(wc -c < "${ppsp_dest}/${ppsp_f}" 2>/dev/null | tr -d '[:space:]') || return 1
+        case "$ppsp_fsz" in
+            ""|*[!0123456789]*) return 1 ;;
+        esac
+        [ "$ppsp_fsz" -le 4096 ] || return 1
+    done
+    ppsp_digest=$(cat "${ppsp_dest}/.archive-sha256" 2>/dev/null || true)
+    case "$ppsp_digest" in
+        ""|*[!0123456789abcdef]*) return 1 ;;
+    esac
+    [ "${#ppsp_digest}" -eq 64 ] || return 1
+    [ "$ppsp_entry" = "${ppsp_ver}-$(printf '%s' "$ppsp_digest" | cut -c1-12)" ] || return 1
+    [ "$(plain_receipt_value "${ppsp_dest}/.release" version 2>/dev/null || true)" = "$ppsp_ver" ] || return 1
+    if { [ ! -L "${ppsp_dest}/bin/solstone" ] && [ -f "${ppsp_dest}/bin/solstone" ] && [ -x "${ppsp_dest}/bin/solstone" ]; } \
+        || { [ ! -L "${ppsp_dest}/bin/solstone-core-sol" ] && [ -f "${ppsp_dest}/bin/solstone-core-sol" ] && [ -x "${ppsp_dest}/bin/solstone-core-sol" ]; }; then
+        PPSP_LANE="$ppsp_lane"
+        return 0
+    fi
+    return 1
 }
 
 pq_canonical_dir_target() {
-    pcdt_cur="$1"
+    pcdt_cur=$(pq_strip_trailing_slashes "$1")
     [ -n "$pcdt_cur" ] || return 1
     case "$pcdt_cur" in
         /*) ;;
         *) return 1 ;;
     esac
+    ! pq_path_has_dot_segments "$pcdt_cur" || return 1
     pcdt_suffix=""
     pcdt_hops=0
     while [ "$pcdt_hops" -lt 64 ]; do
@@ -2280,50 +2500,86 @@ init_pq_mode() {
     ipm_soft_detected=0
     ipm_requires_prod_origin=0
     ipm_recorded_jprefix=""
+    ipm_recorded_jlane=""
+    ipm_tree_records_journal=0
+    ipm_recorded_jprefix_conflict=0
+    ipm_tree_rcpt_unusable=0
     ipm_pkg_rcpt_present=0
+    ipm_pkg_records_journal=0
+    ipm_pkg_rcpt_unusable=0
+    ipm_standalone_jprefix=""
+    ipm_standalone_lane=""
 
     ipm_tree_rcpt=$(tree_receipt_path)
-    if [ -f "$ipm_tree_rcpt" ] && [ ! -L "$ipm_tree_rcpt" ] && [ -r "$ipm_tree_rcpt" ]; then
-        ipm_tree_hard=0
-        ipm_tree_soft=0
-        if [ "$(receipt_value "$ipm_tree_rcpt" solstone verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
-            ipm_tree_hard=1
-        fi
-        for ipm_comp in journal cli desktop tmux; do
-            if [ "$(receipt_value "$ipm_tree_rcpt" "component:${ipm_comp}" verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
+    if [ -e "$ipm_tree_rcpt" ] || [ -L "$ipm_tree_rcpt" ]; then
+        if [ -L "$ipm_tree_rcpt" ] || [ ! -f "$ipm_tree_rcpt" ] || [ ! -r "$ipm_tree_rcpt" ]; then
+            ipm_tree_rcpt_unusable=1
+        else
+            ipm_tree_hard=0
+            ipm_tree_soft=0
+            if [ "$(receipt_value "$ipm_tree_rcpt" solstone verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
                 ipm_tree_hard=1
             fi
-        done
-        for ipm_comp in journal cli; do
-            ipm_jp=$(receipt_value "$ipm_tree_rcpt" "component:${ipm_comp}" prefix 2>/dev/null || true)
-            if [ -n "$ipm_jp" ]; then
-                ipm_recorded_jprefix="$ipm_jp"
-                if [ -f "${ipm_jp}/install-receipt" ] && [ ! -L "${ipm_jp}/install-receipt" ] && [ -r "${ipm_jp}/install-receipt" ]; then
-                    if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" pq_verification 2>/dev/null || true)" = "verified" ]; then
-                        ipm_tree_hard=1
-                        if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
-                            ipm_requires_prod_origin=1
-                        fi
-                    fi
-                    ipm_brev=$(plain_receipt_value "${ipm_jp}/install-receipt" bootstrap_revision 2>/dev/null || true)
-                    if pq_int_ge "$ipm_brev" 5; then
-                        ipm_tree_soft=1
-                        if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
-                            ipm_requires_prod_origin=1
-                        fi
-                    fi
+            for ipm_comp in journal cli desktop tmux; do
+                if [ "$(receipt_value "$ipm_tree_rcpt" "component:${ipm_comp}" verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
+                    ipm_tree_hard=1
                 fi
+            done
+            ipm_tree_has_j=0
+            ipm_tree_has_c=0
+            if pq_receipt_has_section "$ipm_tree_rcpt" "component:journal"; then
+                ipm_tree_has_j=1
+                ipm_tree_records_journal=1
             fi
-        done
-        if [ "$ipm_tree_hard" -eq 1 ]; then
-            ipm_hard_detected=1
-        fi
-        if [ "$ipm_tree_soft" -eq 1 ]; then
-            ipm_soft_detected=1
-        fi
-        if [ "$ipm_tree_hard" -eq 1 ] || [ "$ipm_tree_soft" -eq 1 ]; then
-            if [ "$(receipt_value "$ipm_tree_rcpt" solstone origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
-                ipm_requires_prod_origin=1
+            if pq_receipt_has_section "$ipm_tree_rcpt" "component:cli"; then
+                ipm_tree_has_c=1
+                ipm_tree_records_journal=1
+            fi
+            if [ "$ipm_tree_has_j" -eq 1 ] && [ "$ipm_tree_has_c" -eq 1 ]; then
+                ipm_recorded_jprefix_conflict=1
+            fi
+            for ipm_comp in journal cli; do
+                ipm_jp=$(receipt_value "$ipm_tree_rcpt" "component:${ipm_comp}" prefix 2>/dev/null || true)
+                if [ -n "$ipm_jp" ]; then
+                    ipm_recorded_jprefix="$ipm_jp"
+                    ipm_jl=$(receipt_value "$ipm_tree_rcpt" "component:${ipm_comp}" lane 2>/dev/null || true)
+                    if [ -f "${ipm_jp}/install-receipt" ] && [ ! -L "${ipm_jp}/install-receipt" ] && [ -r "${ipm_jp}/install-receipt" ]; then
+                        if [ -z "$ipm_jl" ]; then
+                            ipm_jl=$(plain_receipt_value "${ipm_jp}/install-receipt" lane 2>/dev/null || true)
+                        fi
+                        if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" pq_verification 2>/dev/null || true)" = "verified" ]; then
+                            ipm_tree_hard=1
+                            if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
+                                ipm_requires_prod_origin=1
+                            fi
+                        fi
+                        ipm_brev=$(plain_receipt_value "${ipm_jp}/install-receipt" bootstrap_revision 2>/dev/null || true)
+                        if pq_int_ge "$ipm_brev" 5; then
+                            ipm_tree_soft=1
+                            if [ "$(plain_receipt_value "${ipm_jp}/install-receipt" origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
+                                ipm_requires_prod_origin=1
+                            fi
+                        fi
+                    fi
+                    case "$ipm_jl" in
+                        release|staging|dev) ipm_recorded_jlane="$ipm_jl" ;;
+                    esac
+                fi
+            done
+            if [ "$ipm_recorded_jprefix_conflict" -eq 1 ]; then
+                ipm_recorded_jprefix=""
+                ipm_recorded_jlane=""
+            fi
+            if [ "$ipm_tree_hard" -eq 1 ]; then
+                ipm_hard_detected=1
+            fi
+            if [ "$ipm_tree_soft" -eq 1 ]; then
+                ipm_soft_detected=1
+            fi
+            if [ "$ipm_tree_hard" -eq 1 ] || [ "$ipm_tree_soft" -eq 1 ]; then
+                if [ "$(receipt_value "$ipm_tree_rcpt" solstone origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
+                    ipm_requires_prod_origin=1
+                fi
             fi
         fi
     fi
@@ -2349,42 +2605,50 @@ init_pq_mode() {
     done
 
     ipm_pkg_rcpt=$(package_receipt_path)
-    if [ -f "$ipm_pkg_rcpt" ] && [ ! -L "$ipm_pkg_rcpt" ] && [ -r "$ipm_pkg_rcpt" ] \
-        && ! package_receipt_records_nothing "$ipm_pkg_rcpt"; then
-        ipm_pkg_rcpt_present=1
-        ipm_pkg_hard=0
-        ipm_pkg_soft=0
-        if [ "$(receipt_value "$ipm_pkg_rcpt" solstone verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
-            ipm_pkg_hard=1
-        fi
-        for ipm_comp in journal cli desktop tmux; do
-            if [ "$(receipt_value "$ipm_pkg_rcpt" "component:${ipm_comp}" verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
+    if [ -e "$ipm_pkg_rcpt" ] || [ -L "$ipm_pkg_rcpt" ]; then
+        if [ -L "$ipm_pkg_rcpt" ] || [ ! -f "$ipm_pkg_rcpt" ] || [ ! -r "$ipm_pkg_rcpt" ]; then
+            ipm_pkg_rcpt_unusable=1
+            ipm_pkg_rcpt_present=1
+        elif ! package_receipt_records_nothing "$ipm_pkg_rcpt"; then
+            ipm_pkg_rcpt_present=1
+            if pq_receipt_has_section "$ipm_pkg_rcpt" "component:journal" \
+                || pq_receipt_has_section "$ipm_pkg_rcpt" "component:cli"; then
+                ipm_pkg_records_journal=1
+            fi
+            ipm_pkg_hard=0
+            ipm_pkg_soft=0
+            if [ "$(receipt_value "$ipm_pkg_rcpt" solstone verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
                 ipm_pkg_hard=1
             fi
-        done
-        ipm_prev=$(receipt_value "$ipm_pkg_rcpt" solstone installer_revision 2>/dev/null || true)
-        if pq_int_ge "$ipm_prev" 24; then
-            if receipt_value "$ipm_pkg_rcpt" component:journal role >/dev/null 2>&1 \
-                || receipt_value "$ipm_pkg_rcpt" component:cli role >/dev/null 2>&1; then
-                ipm_pkg_soft=1
+            for ipm_comp in journal cli desktop tmux; do
+                if [ "$(receipt_value "$ipm_pkg_rcpt" "component:${ipm_comp}" verification 2>/dev/null || true)" = "minisign+ml-dsa-65" ]; then
+                    ipm_pkg_hard=1
+                fi
+            done
+            ipm_prev=$(receipt_value "$ipm_pkg_rcpt" solstone installer_revision 2>/dev/null || true)
+            if pq_int_ge "$ipm_prev" 24; then
+                if [ "$ipm_pkg_records_journal" -eq 1 ]; then
+                    ipm_pkg_soft=1
+                fi
             fi
-        fi
-        if [ "$ipm_pkg_hard" -eq 1 ]; then
-            ipm_hard_detected=1
-        fi
-        if [ "$ipm_pkg_soft" -eq 1 ]; then
-            ipm_soft_detected=1
-        fi
-        if [ "$ipm_pkg_hard" -eq 1 ] || [ "$ipm_pkg_soft" -eq 1 ]; then
-            if [ "$(receipt_value "$ipm_pkg_rcpt" solstone origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
-                ipm_requires_prod_origin=1
+            if [ "$ipm_pkg_hard" -eq 1 ]; then
+                ipm_hard_detected=1
+            fi
+            if [ "$ipm_pkg_soft" -eq 1 ]; then
+                ipm_soft_detected=1
+            fi
+            if [ "$ipm_pkg_hard" -eq 1 ] || [ "$ipm_pkg_soft" -eq 1 ]; then
+                if [ "$(receipt_value "$ipm_pkg_rcpt" solstone origin 2>/dev/null || true)" = "https://updates.solstone.app" ]; then
+                    ipm_requires_prod_origin=1
+                fi
             fi
         fi
     fi
 
     ipm_data_dir=$(pq_owner_data_dir 2>/dev/null || true)
     if [ -n "$ipm_data_dir" ]; then
-        if [ -e "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ]; then
+        if [ -L "$ipm_data_dir" ] || [ -L "${ipm_data_dir}/update-auth" ] \
+            || [ -e "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ]; then
             ipm_hard_detected=1
         fi
     fi
@@ -2407,26 +2671,41 @@ init_pq_mode() {
         fi
     fi
 
+    if [ "$ipm_pv_rc" -eq 1 ] \
+        && [ "$ipm_pkg_rcpt_unusable" -eq 0 ] && [ "$ipm_pkg_records_journal" -eq 0 ] \
+        && [ "$ipm_tree_rcpt_unusable" -eq 0 ] && [ "$ipm_tree_records_journal" -eq 0 ] \
+        && pq_positive_standalone_prefix; then
+        ipm_standalone_jprefix="$STANDALONE_PREFIX"
+        ipm_standalone_lane="$PPSP_LANE"
+    fi
+
     if [ "$ipm_explicit" -eq 1 ]; then
         if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
             report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
         fi
         # Canonicalize before any component mutation so flipping current never swaps the verifier.
-        PQ_VERIFIER=$(pq_canonicalize_executable "$OPT_PQ_VERIFIER") \
+        ipm_raw_verifier=$(pq_strip_trailing_slashes "$OPT_PQ_VERIFIER")
+        if [ -z "$ipm_raw_verifier" ] || [ -L "$ipm_raw_verifier" ]; then
+            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        fi
+        PQ_VERIFIER=$(pq_canonicalize_executable "$ipm_raw_verifier") \
             || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
         pq_check_root_provenance "$PQ_VERIFIER" \
             || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
 
         ipm_exp_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
-        ipm_is_pkg_ctx=0
+        ipm_explicit_pkg_route=0
         case "${OPT_ROUTE:-}" in
-            package|deb|rpm) ipm_is_pkg_ctx=1 ;;
+            package|deb|rpm) ipm_explicit_pkg_route=1 ;;
         esac
+        ipm_is_pkg_ctx="$ipm_explicit_pkg_route"
         if [ "$ipm_pv_rc" -eq 0 ] || [ "$ipm_pkg_rcpt_present" -eq 1 ] || [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
             ipm_is_pkg_ctx=1
         fi
 
         # Bind explicit --pq-verifier to the verified installed verifier identity.
+        ipm_bound_tree_prefix=""
+        ipm_bound_tree_lane=""
         if [ "$ipm_pv_rc" -eq 0 ]; then
             pq_pkg_owns_verifier_path "$PQ_VERIFIER" "$IPMV_ROUTE" \
                 || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
@@ -2434,13 +2713,30 @@ init_pq_mode() {
             if [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
                 report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
             fi
+        elif [ "$ipm_pkg_rcpt_unusable" -eq 1 ] || [ "$ipm_pkg_records_journal" -eq 1 ]; then
+            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
         elif [ "$ipm_is_pkg_ctx" -eq 1 ]; then
-            if [ -n "$ipm_recorded_jprefix" ]; then
+            if [ "$ipm_tree_rcpt_unusable" -eq 1 ] || [ "$ipm_recorded_jprefix_conflict" -eq 1 ]; then
+                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            elif [ -n "$ipm_recorded_jprefix" ]; then
                 pq_tree_owns_verifier_path "$PQ_VERIFIER" "$ipm_recorded_jprefix" \
                     || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                ipm_bound_tree_prefix="$ipm_recorded_jprefix"
+                ipm_bound_tree_lane="$ipm_recorded_jlane"
+            elif [ "$ipm_tree_records_journal" -eq 1 ]; then
+                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            elif [ "$ipm_explicit_pkg_route" -eq 0 ] && [ -n "$ipm_standalone_jprefix" ]; then
+                pq_tree_owns_verifier_path "$PQ_VERIFIER" "$ipm_standalone_jprefix" \
+                    || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                ipm_bound_tree_prefix="$ipm_standalone_jprefix"
+                ipm_bound_tree_lane="$ipm_standalone_lane"
             elif [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
                 report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
             fi
+        fi
+
+        if [ -n "$ipm_bound_tree_lane" ] && [ "$ipm_bound_tree_lane" != "$OPT_LANE" ]; then
+            report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_bound_tree_prefix", "$ipm_bound_tree_lane", "--lane", "$ipm_bound_tree_lane"]}@"
         fi
 
         PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
@@ -2450,7 +2746,8 @@ init_pq_mode() {
         # update-auth state directory (including safe sudo -E privilege drop & trust commit)
         # before staging the offer so supplied trust/revocations persist even if offer staging fails.
         ipm_bind_state="$ipm_is_pkg_ctx"
-        if [ -n "$ipm_data_dir" ] && { [ -e "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ]; }; then
+        if [ -n "$ipm_data_dir" ] && { [ -L "$ipm_data_dir" ] || [ -L "${ipm_data_dir}/update-auth" ] \
+            || [ -e "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ]; }; then
             ipm_bind_state=1
         fi
         if [ "$ipm_bind_state" -eq 1 ]; then
@@ -2462,10 +2759,11 @@ init_pq_mode() {
                 report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["trust.cbor"]}@"
             fi
             if [ -n "$OPT_PQ_STATE_DIR" ]; then
-                if [ -L "$OPT_PQ_STATE_DIR" ] || [ ! -d "$OPT_PQ_STATE_DIR" ]; then
+                ipm_raw_sdir=$(pq_strip_trailing_slashes "$OPT_PQ_STATE_DIR")
+                if [ -z "$ipm_raw_sdir" ] || [ -L "$ipm_raw_sdir" ] || [ ! -d "$ipm_raw_sdir" ]; then
                     report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
                 fi
-                ipm_canon_opt=$(readlink -f -- "$OPT_PQ_STATE_DIR" 2>/dev/null || true)
+                ipm_canon_opt=$(readlink -f -- "$ipm_raw_sdir" 2>/dev/null || true)
                 if [ -z "$ipm_canon_opt" ] || [ "$ipm_canon_opt" != "$ipm_canon_owner" ]; then
                     report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
                 fi
@@ -2475,11 +2773,12 @@ init_pq_mode() {
             pq_commit_durable_trust "$PQ_TRUST"
         else
             if [ -n "$OPT_PQ_STATE_DIR" ]; then
-                if [ -L "$OPT_PQ_STATE_DIR" ] || [ ! -d "$OPT_PQ_STATE_DIR" ] \
-                    || ! pq_check_state_tree_no_symlinks "$OPT_PQ_STATE_DIR"; then
+                ipm_raw_sdir=$(pq_strip_trailing_slashes "$OPT_PQ_STATE_DIR")
+                if [ -z "$ipm_raw_sdir" ] || [ -L "$ipm_raw_sdir" ] || [ ! -d "$ipm_raw_sdir" ] \
+                    || ! pq_check_state_tree_no_symlinks "$ipm_raw_sdir"; then
                     report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
                 fi
-                PQ_STATE_DIR=$(readlink -f -- "$OPT_PQ_STATE_DIR" 2>/dev/null || true)
+                PQ_STATE_DIR=$(readlink -f -- "$ipm_raw_sdir" 2>/dev/null || true)
                 if [ -z "$PQ_STATE_DIR" ] || [ ! -d "$PQ_STATE_DIR" ]; then
                     report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
                 fi
@@ -2495,11 +2794,19 @@ init_pq_mode() {
         return 0
     fi
 
+    if [ "$TEST_SEAM" -eq 0 ] && [ -z "$ipm_locked_pkg_verifier" ]; then
+        if [ "$ipm_pkg_rcpt_unusable" -eq 1 ] || [ "$ipm_pkg_records_journal" -eq 1 ] \
+            || [ "$ipm_tree_rcpt_unusable" -eq 1 ] || [ "$ipm_recorded_jprefix_conflict" -eq 1 ] \
+            || { [ "$ipm_tree_records_journal" -eq 1 ] && [ -z "$ipm_recorded_jprefix" ]; }; then
+            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        fi
+    fi
+
     if [ "$ipm_hard_detected" -eq 0 ]; then
         if [ -n "$ipm_locked_pkg_verifier" ]; then
             PQ_VERIFIER="$ipm_locked_pkg_verifier"
         else
-            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
+            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix" "$ipm_standalone_jprefix") \
                 || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
         fi
         ipm_cap=0
@@ -2524,8 +2831,16 @@ init_pq_mode() {
         if [ -n "$ipm_locked_pkg_verifier" ]; then
             PQ_VERIFIER="$ipm_locked_pkg_verifier"
         else
-            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix") \
+            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix" "$ipm_standalone_jprefix") \
                 || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        fi
+    fi
+
+    if [ -z "$ipm_locked_pkg_verifier" ]; then
+        if [ -n "$ipm_recorded_jprefix" ] && [ -n "$ipm_recorded_jlane" ] && [ "$ipm_recorded_jlane" != "$OPT_LANE" ]; then
+            report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_recorded_jprefix", "$ipm_recorded_jlane", "--lane", "$ipm_recorded_jlane"]}@"
+        elif [ -z "$ipm_recorded_jprefix" ] && [ -n "$ipm_standalone_jprefix" ] && [ -n "$ipm_standalone_lane" ] && [ "$ipm_standalone_lane" != "$OPT_LANE" ]; then
+            report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_standalone_jprefix", "$ipm_standalone_lane", "--lane", "$ipm_standalone_lane"]}@"
         fi
     fi
 
