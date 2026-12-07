@@ -2802,13 +2802,22 @@ init_pq_mode() {
         fi
     fi
 
-    if [ "$ipm_hard_detected" -eq 0 ]; then
-        if [ -n "$ipm_locked_pkg_verifier" ]; then
-            PQ_VERIFIER="$ipm_locked_pkg_verifier"
-        else
-            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix" "$ipm_standalone_jprefix") \
-                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+    if [ "$ipm_hard_detected" -ne 0 ] && [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
+        report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
+    fi
+    if [ -n "$ipm_locked_pkg_verifier" ]; then
+        PQ_VERIFIER="$ipm_locked_pkg_verifier"
+    else
+        PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix" "$ipm_standalone_jprefix") \
+            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        if [ -n "$ipm_recorded_jprefix" ] && [ -n "$ipm_recorded_jlane" ] && [ "$ipm_recorded_jlane" != "$OPT_LANE" ]; then
+            report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_recorded_jprefix", "$ipm_recorded_jlane", "--lane", "$ipm_recorded_jlane"]}@"
+        elif [ -z "$ipm_recorded_jprefix" ] && [ -n "$ipm_standalone_jprefix" ] && [ -n "$ipm_standalone_lane" ] && [ "$ipm_standalone_lane" != "$OPT_LANE" ]; then
+            report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_standalone_jprefix", "$ipm_standalone_lane", "--lane", "$ipm_standalone_lane"]}@"
         fi
+    fi
+
+    if [ "$ipm_hard_detected" -eq 0 ]; then
         ipm_cap=0
         pq_probe_verifier_capability "$PQ_VERIFIER" "$ipm_pkg_ver" || ipm_cap=$?
         case "$ipm_cap" in
@@ -2823,24 +2832,6 @@ init_pq_mode() {
         esac
         if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
             report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
-        fi
-    else
-        if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
-            report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
-        fi
-        if [ -n "$ipm_locked_pkg_verifier" ]; then
-            PQ_VERIFIER="$ipm_locked_pkg_verifier"
-        else
-            PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix" "$ipm_standalone_jprefix") \
-                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
-        fi
-    fi
-
-    if [ -z "$ipm_locked_pkg_verifier" ]; then
-        if [ -n "$ipm_recorded_jprefix" ] && [ -n "$ipm_recorded_jlane" ] && [ "$ipm_recorded_jlane" != "$OPT_LANE" ]; then
-            report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_recorded_jprefix", "$ipm_recorded_jlane", "--lane", "$ipm_recorded_jlane"]}@"
-        elif [ -z "$ipm_recorded_jprefix" ] && [ -n "$ipm_standalone_jprefix" ] && [ -n "$ipm_standalone_lane" ] && [ "$ipm_standalone_lane" != "$OPT_LANE" ]; then
-            report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_standalone_jprefix", "$ipm_standalone_lane", "--lane", "$ipm_standalone_lane"]}@"
         fi
     fi
 

@@ -2510,6 +2510,164 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertEqual(json.loads(r_spr.stdout)["root_code"], "verifier-missing", r_spr.stdout)
             self.assertFalse(log_sa.exists(), "standalone verifier must never run when package authority exists")
 
+            # Implicit soft-only discovery with installed package alongside a soft-only staging
+            # standalone tree preserves package precedence: package verifier probes, standalone does not.
+            pkg_rcpt.unlink()
+            (self.fake_db / "deb" / "solstone-journal").write_text(
+                "INSTALLED solstone-journal 2.0.50 amd64\n", encoding="utf-8",
+            )
+            sa_rcpt = sa / "install-receipt"
+            sa_rcpt.write_text(
+                sa_rcpt.read_text(encoding="utf-8")
+                .replace("pq_verification=verified\n", "")
+                .replace("lane=release\n", "lane=staging\n"),
+                encoding="utf-8",
+            )
+            pkg_probe_log = self.work / "log-pkg-soft-probe.txt"
+            sa_probe_log = self.work / "log-sa-soft-probe.txt"
+            for dst_p, plog, tag in (
+                (fake_root / "usr" / "bin" / "solstone", pkg_probe_log, "pkg"),
+                (sa / "current" / "bin" / "solstone-core-sol", sa_probe_log, "sa"),
+            ):
+                dst_p.write_text(
+                    f"#!/bin/sh\nprintf '%s %s\\n' '{tag}' \"$*\" >> '{plog}'\n"
+                    "printf 'unrecognized flag: --verify-target\\n' >&2\nexit 64\n",
+                    encoding="utf-8",
+                )
+                dst_p.chmod(0o755)
+            r_pkg_soft = subprocess.run(
+                [str(installer), "--upgrade", "--route", "deb", "--components", "journal", "--no-start", "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            pkg_soft_payload = json.loads(r_pkg_soft.stdout)
+            # init_pq_mode probed the package verifier (not blocked by standalone's staging lane)
+            # and advanced past manifest fetch (platform_version populated); standalone never ran.
+            self.assertEqual(pkg_soft_payload.get("platform_version"), "2.0.50", r_pkg_soft.stdout)
+            self.assertTrue(pkg_probe_log.exists(), "package verifier should be probed under package precedence")
+            self.assertIn("pkg update --verify-target", pkg_probe_log.read_text(encoding="utf-8"))
+            self.assertFalse(sa_probe_log.exists(), "standalone verifier must never run when package exists")
+
+    def test_production_mode_implicit_soft_only_lane_refused_before_probe(self):
+        """Soft-only (bootstrap_revision=5, no pq_verification, no state.json) cross-lane
+        trees must refuse lane-mismatch BEFORE probing the verifier, including for legacy
+        (exit 64) binaries, while same-lane legacy trees still probe and return cleanly."""
+        prod_installer = self.work / "prod-soft-lane-install.sh"
+        build_installer(REPO_ROOT, prod_installer, is_production=True)
+        prod_installer.chmod(0o755)
+
+        stub_bin = self.work / "soft-stub-bin"
+        stub_bin.mkdir()
+        curl_log = self.work / "soft-curl.log"
+        for tool in ("curl", "wget"):
+            tp = stub_bin / tool
+            tp.write_text(
+                f"#!/bin/sh\nprintf '%s %s\\n' '{tool}' \"$*\" >> '{curl_log}'\nexit 22\n",
+                encoding="utf-8",
+            )
+            tp.chmod(0o755)
+        path_env = f"{stub_bin}:{os.environ['PATH']}"
+
+        def write_all_call_verifier(vdir: Path, vlog: Path, *, legacy: bool):
+            body = (
+                "printf 'unrecognized flag: --verify-target\\n' >&2\nexit 64\n"
+                if legacy
+                else "printf 'usage: solstone update --verify-target --trust FILE --offer FILE\\n' >&2\nexit 2\n"
+            )
+            core = vdir / "bin" / "solstone-core-sol"
+            core.write_text(
+                f"#!/bin/sh\nprintf 'core:%s\\n' \"$*\" >> '{vlog}'\n{body}",
+                encoding="utf-8",
+            )
+            core.chmod(0o755)
+            wrap = vdir / "bin" / "solstone"
+            wrap.write_text(
+                f"#!/bin/sh\nprintf 'wrap:%s\\n' \"$*\" >> '{vlog}'\n"
+                "d=$(CDPATH= cd -P -- \"$(dirname -- \"$0\")\" && pwd)\n"
+                "exec \"$d/solstone-core-sol\" \"$@\"\n",
+                encoding="utf-8",
+            )
+            wrap.chmod(0o755)
+
+        def make_soft_standalone(sa: Path, vlog: Path, *, lane: str, legacy: bool):
+            vdir, _, _ = self._make_standalone_tree(sa, lane=lane, log_file=self.work / "unused.jsonl")
+            rcpt = sa / "install-receipt"
+            txt = rcpt.read_text(encoding="utf-8").replace("pq_verification=verified\n", "")
+            self.assertNotIn("pq_verification=", txt)
+            self.assertIn("bootstrap_revision=5\n", txt)
+            rcpt.write_text(txt, encoding="utf-8")
+            write_all_call_verifier(vdir, vlog, legacy=legacy)
+            return vdir
+
+        def run_soft(home_dir: Path, xdg_dir: Path, extra_args: list[str]):
+            self.assertFalse((xdg_dir / "solstone" / "update-auth" / "state.json").exists())
+            env = {"HOME": str(home_dir), "XDG_DATA_HOME": str(xdg_dir), "PATH": path_env}
+            return subprocess.run(
+                [str(prod_installer), "--upgrade", "--json", "--no-path", "--confirm-package-command", *extra_args],
+                env=env, capture_output=True, text=True,
+            )
+
+        def read_calls(p: Path) -> list[str]:
+            return p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+
+        # 1. Cross-lane soft-only standalone (both legacy exit-64 and capable exit-2):
+        #    refuses lane-mismatch with ZERO verifier invocations and ZERO network fetches.
+        for label, is_legacy in (("standalone-legacy", True), ("standalone-capable", False)):
+            h = self.work / f"h-soft-{label}"
+            x = self.work / f"x-soft-{label}"
+            vlog = self.work / f"vlog-{label}.txt"
+            make_soft_standalone(h / ".local" / "solstone-journal", vlog, lane="staging", legacy=is_legacy)
+            if curl_log.exists():
+                curl_log.unlink()
+            r = run_soft(h, x, ["--lane", "release", "--components", "journal", "--no-start"])
+            self.assertNotEqual(r.returncode, 0, (label, r.stdout, r.stderr))
+            self.assertEqual(json.loads(r.stdout)["root_code"], "lane-mismatch", (label, r.stdout))
+            self.assertEqual(read_calls(vlog), [], f"{label} invoked verifier before lane check")
+            self.assertEqual(read_calls(curl_log), [], f"{label} hit fetcher before lane check")
+
+        # 2. Cross-lane soft-only recorded tree (install.conf without verification=minisign+ml-dsa-65):
+        #    refuses lane-mismatch with ZERO verifier invocations even for a legacy exit-64 binary.
+        h_rec = self.work / "h-soft-rec-legacy"
+        x_rec = self.work / "x-soft-rec-legacy"
+        vlog_rec = self.work / "vlog-rec-legacy.txt"
+        sa_rec = h_rec / "custom-journal"
+        make_soft_standalone(sa_rec, vlog_rec, lane="staging", legacy=True)
+        (x_rec / "solstone").mkdir(parents=True, exist_ok=True)
+        (x_rec / "solstone" / "install.conf").write_text(
+            f"[solstone]\nroute=tree\nphase=complete\nprefix={h_rec / '.local'}\n"
+            "origin=https://updates.solstone.app\nlane=staging\n"
+            "[component:journal]\nrole=journal\nroute=tree\nstatus=installed\nlane=staging\n"
+            f"prefix={sa_rec}\nversion=2.0.102\n",
+            encoding="utf-8",
+        )
+        if curl_log.exists():
+            curl_log.unlink()
+        r_rec = run_soft(h_rec, x_rec, ["--lane", "release", "--components", "journal", "--no-start"])
+        self.assertNotEqual(r_rec.returncode, 0, r_rec.stdout + r_rec.stderr)
+        self.assertEqual(json.loads(r_rec.stdout)["root_code"], "lane-mismatch", r_rec.stdout)
+        self.assertEqual(read_calls(vlog_rec), [], "recorded soft-only tree invoked verifier before lane check")
+        self.assertEqual(read_calls(curl_log), [], "recorded soft-only tree hit fetcher before lane check")
+
+        # 3. Same-lane soft-only standalone with legacy (exit-64) binary:
+        #    probes verifier once, degrades cleanly out of PQ (returns 0 from init_pq_mode),
+        #    and proceeds to native catalogue fetch (never refusing lane-mismatch or trust.cbor).
+        h_same = self.work / "h-soft-same-legacy"
+        x_same = self.work / "x-soft-same-legacy"
+        vlog_same = self.work / "vlog-same-legacy.txt"
+        make_soft_standalone(h_same / ".local" / "solstone-journal", vlog_same, lane="release", legacy=True)
+        if curl_log.exists():
+            curl_log.unlink()
+        r_same = run_soft(h_same, x_same, ["--lane", "release", "--components", "journal", "--no-start"])
+        same_code = json.loads(r_same.stdout)["root_code"]
+        self.assertNotEqual(same_code, "lane-mismatch", r_same.stdout)
+        self.assertEqual(
+            read_calls(vlog_same),
+            ["wrap:update --verify-target", "core:update --verify-target"],
+            "same-lane soft-only legacy binary should be probed exactly once",
+        )
+        fetches = read_calls(curl_log)
+        self.assertTrue(fetches, "same-lane soft-only legacy install should proceed past init_pq_mode to fetch")
+        self.assertFalse(any("trust.cbor" in f for f in fetches), f"legacy probe should not fetch PQ trust.cbor: {fetches}")
+
 
 if __name__ == "__main__":
     unittest.main()
