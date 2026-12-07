@@ -298,6 +298,8 @@ installer-desktop-source-dirty-must-be-boolean = la valeur { $arg1 } de l’app 
 
 installer-disk-image = image disque de { $arg1 }
 
+installer-downgrade-refused = solstone ne se met à jour que vers une version plus récente ({ $arg1 } est antérieure à { $arg2 }). rien n’a été modifié. si tu as indiqué { $arg3 }, relance l’installateur sans cette option pour installer la dernière version.
+
 installer-download = télécharger
 
 installer-download-origin-default = origine du téléchargement (par défaut : { $arg1 })
