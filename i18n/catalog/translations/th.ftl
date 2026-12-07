@@ -148,6 +148,7 @@ installer-desktop-solstone-desktop-role-desktop-version = { "  - desktop: solsto
 installer-desktop-source-commit-is-invalid = คอมมิตต้นทางของ desktop ไม่ถูกต้อง
 installer-desktop-source-dirty-must-be-boolean = { $arg1 } ของ desktop ต้องเป็นบูลีน
 installer-disk-image = ดิสก์อิมเมจ { $arg1 }
+installer-downgrade-refused = solstone อัปเดตไปข้างหน้าเท่านั้น ({ $arg1 } เก่ากว่า { $arg2 }) ไม่มีการเปลี่ยนแปลงใด ๆ หากคุณส่ง { $arg3 } ให้รันตัวติดตั้งอีกครั้งโดยไม่ใส่แฟล็กนั้นเพื่อติดตั้งรุ่นที่เผยแพร่ล่าสุด
 installer-download = การดาวน์โหลด
 installer-download-origin-default = ต้นทางดาวน์โหลด (ค่าเริ่มต้น: { $arg1 })
 installer-downloading = กำลังดาวน์โหลด { $arg1 }
