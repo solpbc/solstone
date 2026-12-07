@@ -961,11 +961,11 @@ handle_plan_pkg() {
     printf 'PLAN %s %s %s %s\n' "$hpp_type" "$STAGED_ACTION" "$STAGED_PATH" "$plan_display"
 }
 
-# The profile uses AppArmor 4 syntax. Keep older parsers outside this path.
-activate_journal_profile() {
-    [ "$1:$2" = deb:solstone-linux ] || return 0
-    profile=/usr/share/solstone-linux/apparmor/solstone-linux-journal
-    active=/etc/apparmor.d/solstone-linux-journal
+# The profiles use AppArmor 4 syntax. Keep older parsers outside this path.
+# Prints nothing and returns 0 when this profile isn't ours to load here.
+activate_app_profile() {
+    profile=/usr/share/solstone-linux/apparmor/$1
+    active=/etc/apparmor.d/$1
     [ -f "$profile" ] && [ -x /usr/sbin/apparmor_parser ] &&
         [ -f /etc/apparmor.d/abi/4.0 ] &&
         [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] || return 0
@@ -978,7 +978,17 @@ activate_journal_profile() {
     else
         ln -s "$profile" "$active" || return 1
     fi
-    /usr/sbin/apparmor_parser -r "$active" >&2 || { echo "ERROR:journal-profile-load-failed"; return 1; }
+    /usr/sbin/apparmor_parser -r "$active" >&2
+}
+
+activate_journal_profile() {
+    [ "$1:$2" = deb:solstone-linux ] || return 0
+    activate_app_profile solstone-linux-journal || { echo "ERROR:journal-profile-load-failed"; return 1; }
+    # The tile window's profile never fails the install: without it, tiles
+    # say they can't open on this computer and everything else works.
+    activate_app_profile solstone-linux-tile ||
+        echo "solstone-pkg-helper: the tile window profile did not load" >&2
+    return 0
 }
 
 verify_and_apply_staged_slot() {
@@ -1189,18 +1199,17 @@ handle_remove_pkg() {
 
     if [ "$pkg_type" = "deb" ]; then
         if ! dpkg -r "$pkg_name" >&2; then echo "ERROR:remove-failed"; return 1; fi
-        profile=/usr/share/solstone-linux/apparmor/solstone-linux-journal
-        active=/etc/apparmor.d/solstone-linux-journal
-        if [ "$pkg_name" = solstone-linux ] && [ "$(readlink "$active" 2>/dev/null)" = "$profile" ]; then
+        for name in solstone-linux-journal solstone-linux-tile; do
+            profile=/usr/share/solstone-linux/apparmor/$name
+            active=/etc/apparmor.d/$name
+            [ "$pkg_name" = solstone-linux ] && [ "$(readlink "$active" 2>/dev/null)" = "$profile" ] || continue
             # Delete only the registration made for our own package.
             if [ -x /usr/sbin/apparmor_parser ] &&
-                grep -qF "solstone-linux-journal (" /sys/kernel/security/apparmor/profiles 2>/dev/null; then
-                /usr/sbin/apparmor_parser -R >&2 <<'PROFILE' || return 1
-profile solstone-linux-journal {}
-PROFILE
+                grep -qF "$name (" /sys/kernel/security/apparmor/profiles 2>/dev/null; then
+                printf 'profile %s {}\n' "$name" | /usr/sbin/apparmor_parser -R >&2 || return 1
             fi
             rm -- "$active" || return 1
-        fi
+        done
         echo "OK"
     elif [ "$pkg_type" = "rpm" ]; then
         if ! rpm -e "$pkg_name" >&2; then echo "ERROR:remove-failed"; return 1; fi
