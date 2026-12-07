@@ -298,6 +298,8 @@ installer-desktop-source-dirty-must-be-boolean = { $arg1 } de escritorio debe se
 
 installer-disk-image = imagen de disco { $arg1 }
 
+installer-downgrade-refused = solstone solo se actualiza hacia adelante ({ $arg1 } es anterior a { $arg2 }). no se cambió nada. si pasaste { $arg3 }, vuelve a ejecutar el instalador sin esa opción para instalar la última versión.
+
 installer-download = descargar
 
 installer-download-origin-default = origen de descarga (por defecto: { $arg1 })
