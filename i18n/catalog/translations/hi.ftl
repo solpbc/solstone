@@ -298,6 +298,8 @@ installer-desktop-source-dirty-must-be-boolean = डेस्कटॉप का
 
 installer-disk-image = { $arg1 } डिस्क इमेज
 
+installer-downgrade-refused = solstone सिर्फ़ आगे की ओर अपडेट करता है ({ $arg1 }, { $arg2 } से पुराना है)। कुछ नहीं बदला गया। अगर आपने { $arg3 } दिया था, तो सबसे नई रिलीज़ इंस्टॉल करने के लिए उसके बिना इंस्टॉलर दोबारा चलाएँ।
+
 installer-download = डाउनलोड करें
 
 installer-download-origin-default = डाउनलोड ऑरिजिन (डिफ़ॉल्ट: { $arg1 })
