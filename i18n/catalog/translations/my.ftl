@@ -302,6 +302,8 @@ installer-download = ဒေါင်းလုဒ်လုပ်
 
 installer-download-origin-default = ဒေါင်းလုဒ် ရင်းမြစ် (မူလတန်ဖိုး — { $arg1 })
 
+installer-downgrade-refused = solstone သည် ရှေ့သို့သာ အပ်ဒိတ်လုပ်သည် ({ $arg1 } သည် { $arg2 } ထက် ဟောင်းနေသည်)။ ဘာကိုမျှ မပြောင်းထားပါ။ { $arg3 } ကို ထည့်ပေးထားပါက နောက်ဆုံးထုတ်ဝေမှုကို ထည့်သွင်းရန် ယင်းမပါဘဲ ထည့်သွင်းရေးပရိုဂရမ်ကို ထပ်သုံးပါ။
+
 installer-downloading = { $arg1 } ကို ဒေါင်းလုဒ်လုပ်နေသည်
 
 installer-dpkg-is-required-to-compare-debian-package = Debian ပက်ကေ့ချ် ဗားရှင်းများကို နှိုင်းယှဉ်ရန် { $arg1 } လိုသည်။

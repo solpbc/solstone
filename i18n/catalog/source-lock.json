@@ -2104,7 +2104,9 @@
     },
     "installer-downgrade-refused": {
       "source": "8bada43b51c6158ef079eb313146a708acd9ae033bd8c25dc46c0eb1ec8771f9",
-      "translations": {}
+      "translations": {
+        "my": "8bada43b51c6158ef079eb313146a708acd9ae033bd8c25dc46c0eb1ec8771f9"
+      }
     },
     "installer-download": {
       "source": "68ff63fb82e0e5dfec2a8496bf9afef608ad639ed552e740268eb537fa52067f",
