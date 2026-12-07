@@ -1199,17 +1199,22 @@ handle_remove_pkg() {
 
     if [ "$pkg_type" = "deb" ]; then
         if ! dpkg -r "$pkg_name" >&2; then echo "ERROR:remove-failed"; return 1; fi
+        # Each profile is removed on its own: one failing doesn't leave the other.
+        unload_failed=0
         for name in solstone-linux-journal solstone-linux-tile; do
             profile=/usr/share/solstone-linux/apparmor/$name
             active=/etc/apparmor.d/$name
-            [ "$pkg_name" = solstone-linux ] && [ "$(readlink "$active" 2>/dev/null)" = "$profile" ] || continue
+            [ "$pkg_name" = solstone-linux ] || continue
+            [ "$(readlink "$active" 2>/dev/null)" = "$profile" ] || continue
             # Delete only the registration made for our own package.
             if [ -x /usr/sbin/apparmor_parser ] &&
                 grep -qF "$name (" /sys/kernel/security/apparmor/profiles 2>/dev/null; then
-                printf 'profile %s {}\n' "$name" | /usr/sbin/apparmor_parser -R >&2 || return 1
+                printf 'profile %s {}\n' "$name" | /usr/sbin/apparmor_parser -R >&2 || unload_failed=1
             fi
-            rm -- "$active" || return 1
+            # The link goes either way: its target left with the package.
+            rm -- "$active" || unload_failed=1
         done
+        [ "$unload_failed" = 0 ] || return 1
         echo "OK"
     elif [ "$pkg_type" = "rpm" ]; then
         if ! rpm -e "$pkg_name" >&2; then echo "ERROR:remove-failed"; return 1; fi
