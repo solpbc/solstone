@@ -1816,15 +1816,18 @@ class TestPQInstaller(HermeticInstallerTestCase):
             trust_g1_obj["policy_generation"] = 1
             trust_g1_b = json.dumps(trust_g1_obj).encode("utf-8")
             trust_g2_b = json.dumps({**trust_g1_obj, "policy_generation": 2}).encode("utf-8")
+            trust_g3_b = json.dumps({**trust_g1_obj, "policy_generation": 3}).encode("utf-8")
             bad_offer_b = _build_offer_for_server_root(
                 www, lane="release", coordinate="2.0.50",
                 corrupt_path="solstone/release/2.0.50/solstone-linux_2.0.37-1_amd64.deb",
             )[1]
             t1, o1 = self.work / "bind-t1.cbor", self.work / "bind-o1.cose"
-            t2, o_bad = self.work / "bind-t2.cbor", self.work / "bind-obad.cose"
+            t2, t3, o_bad = self.work / "bind-t2.cbor", self.work / "bind-t3.cbor", self.work / "bind-obad.cose"
+            missing_offer = self.work / "bind-missing-offer.cose"
             t1.write_bytes(trust_g1_b)
             o1.write_bytes(offer_g1_b)
             t2.write_bytes(trust_g2_b)
+            t3.write_bytes(trust_g3_b)
             o_bad.write_bytes(bad_offer_b)
 
             env = {
@@ -1844,7 +1847,7 @@ class TestPQInstaller(HermeticInstallerTestCase):
                 self.assertNotEqual(r_bad.returncode, 0, bad_v)
                 self.assertEqual(json.loads(r_bad.stdout)["root_code"], "verifier-missing", (bad_v, r_bad.stdout))
 
-            # 2. Alternate --pq-state-dir diverging from owner data dir is refused.
+            # 2. Alternate --pq-state-dir diverging from owner data dir is refused (before trust commit).
             r_alt = subprocess.run(
                 [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
                  "--pq-verifier", str(core_sol), "--pq-trust", str(t1), "--pq-offer", str(o1),
@@ -1853,35 +1856,61 @@ class TestPQInstaller(HermeticInstallerTestCase):
             )
             self.assertNotEqual(r_alt.returncode, 0)
             self.assertEqual(json.loads(r_alt.stdout)["root_code"], "signature-invalid", r_alt.stdout)
+            self.assertFalse((owner_state / "update-auth" / "state.json").exists())
 
-            # 3. Omitting --pq-state-dir still binds owner's durable state and commits trust gen 2 before bad offer refusal.
-            r_g2 = subprocess.run(
+            # 3a. Missing --pq-offer on explicit path (omitting --pq-state-dir) STILL commits supplied trust gen 2
+            # durably BEFORE offer staging refuses, with zero package mutation.
+            self.assertFalse(missing_offer.exists())
+            r_miss = subprocess.run(
                 [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
-                 "--pq-verifier", str(core_sol), "--pq-trust", str(t2), "--pq-offer", str(o_bad), "--json"],
+                 "--pq-verifier", str(core_sol), "--pq-trust", str(t2), "--pq-offer", str(missing_offer), "--json"],
                 env=env, capture_output=True, text=True,
             )
-            self.assertNotEqual(r_g2.returncode, 0)
-            self.assertEqual(json.loads(r_g2.stdout)["root_code"], "signature-invalid", r_g2.stdout)
-            persisted = json.loads((owner_state / "update-auth" / "state.json").read_text(encoding="utf-8"))
-            self.assertEqual(persisted["policy_generation"], 2)
+            self.assertNotEqual(r_miss.returncode, 0)
+            self.assertEqual(json.loads(r_miss.stdout)["root_code"], "signature-invalid", r_miss.stdout)
+            self.assertFalse((self.fake_db / "deb" / "solstone-linux").exists())
+            persisted_g2 = json.loads((owner_state / "update-auth" / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(persisted_g2["policy_generation"], 2)
 
-            # 4. Replay of older gen-1 trust is refused both with and without --pq-state-dir.
+            # 3b. Replay of older gen-1 trust is refused after the missing-offer trust commit.
+            for extra in ([], ["--pq-state-dir", str(owner_state)]):
+                r_old1 = subprocess.run(
+                    [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                     "--pq-verifier", str(core_sol), "--pq-trust", str(t1), "--pq-offer", str(o1), *extra, "--json"],
+                    env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(r_old1.returncode, 0)
+                self.assertEqual(json.loads(r_old1.stdout)["root_code"], "signature-invalid", r_old1.stdout)
+
+            # 3c. Corrupt offer with explicit --pq-state-dir commits trust gen 3 durably before bad offer refusal.
+            r_g3 = subprocess.run(
+                [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
+                 "--pq-verifier", str(core_sol), "--pq-trust", str(t3), "--pq-offer", str(o_bad),
+                 "--pq-state-dir", str(owner_state), "--json"],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(r_g3.returncode, 0)
+            self.assertEqual(json.loads(r_g3.stdout)["root_code"], "signature-invalid", r_g3.stdout)
+            persisted_g3 = json.loads((owner_state / "update-auth" / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(persisted_g3["policy_generation"], 3)
+
+            # 4. Replay of older gen-2 trust is refused both with and without --pq-state-dir.
             for extra in ([], ["--pq-state-dir", str(owner_state)]):
                 r_old = subprocess.run(
                     [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
-                     "--pq-verifier", str(core_sol), "--pq-trust", str(t1), "--pq-offer", str(o1), *extra, "--json"],
+                     "--pq-verifier", str(core_sol), "--pq-trust", str(t2), "--pq-offer", str(o1), *extra, "--json"],
                     env=env, capture_output=True, text=True,
                 )
                 self.assertNotEqual(r_old.returncode, 0)
                 self.assertEqual(json.loads(r_old.stdout)["root_code"], "signature-invalid", r_old.stdout)
 
-            # 5. Valid canonical package-owned solstone-core-sol + matching owner state + gen-2 trust succeeds.
+            # 5. Valid canonical package-owned solstone-core-sol + matching owner state + gen-3 trust succeeds.
             _, o2_b = _build_offer_for_server_root(www, lane="release", coordinate="2.0.50")
             o2 = self.work / "bind-o2.cose"
             o2.write_bytes(o2_b)
             r_ok = subprocess.run(
                 [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
-                 "--pq-verifier", str(core_sol), "--pq-trust", str(t2), "--pq-offer", str(o2),
+                 "--pq-verifier", str(core_sol), "--pq-trust", str(t3), "--pq-offer", str(o2),
                  "--pq-state-dir", str(owner_state), "--json"],
                 env=env, capture_output=True, text=True,
             )
@@ -1903,7 +1932,7 @@ class TestPQInstaller(HermeticInstallerTestCase):
             )
             r_mix_bad = subprocess.run(
                 [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
-                 "--pq-verifier", str(spoof), "--pq-trust", str(t2), "--pq-offer", str(o2),
+                 "--pq-verifier", str(spoof), "--pq-trust", str(t3), "--pq-offer", str(o2),
                  "--pq-state-dir", str(owner_state), "--json"],
                 env=env, capture_output=True, text=True,
             )
@@ -1911,7 +1940,7 @@ class TestPQInstaller(HermeticInstallerTestCase):
             self.assertEqual(json.loads(r_mix_bad.stdout)["root_code"], "verifier-missing", r_mix_bad.stdout)
             r_mix_ok = subprocess.run(
                 [str(installer), "--route", "deb", "--components", "desktop", "--no-start",
-                 "--pq-verifier", str(tree_core), "--pq-trust", str(t2), "--pq-offer", str(o2),
+                 "--pq-verifier", str(tree_core), "--pq-trust", str(t3), "--pq-offer", str(o2),
                  "--pq-state-dir", str(owner_state), "--json"],
                 env=env, capture_output=True, text=True,
             )

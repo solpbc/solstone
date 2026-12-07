@@ -61,6 +61,35 @@ IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 POINTER_CACHE_CONTROL = "no-store, max-age=0"
 _ADVISORY_REL_RE = re.compile(r"^security/advisories/([0-9a-f]{64})\.json(\.minisig)?$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_SHARED_KEYRING_KEYS = frozenset(
+    {
+        "linux/keys/solstone-archive-keyring.gpg",
+        "linux/keys/solstone-archive-keyring.asc",
+        "linux/keys/solstone-archive-keyring.asc.minisig",
+    }
+)
+
+
+def _classify_linux_repo_key(key: str, lane: str) -> str:
+    """Classify a destination key restricted to generated Linux repo namespaces for `lane` plus shared keyring."""
+    if lane not in ("release", "staging", "dev"):
+        raise Refusal(SCHEMA_INVALID, f"invalid repository lane '{lane}'")
+    kind = classify_destination_key(key)
+    if key in _SHARED_KEYRING_KEYS:
+        if kind != "pointer":
+            raise Refusal(UNSAFE_FILENAME, f"keyring key '{key}' is not a pointer key")
+        return kind
+    allowed_prefixes = (
+        f"linux/apt/pool/{lane}/",
+        f"linux/apt/dists/{lane}/",
+        f"linux/rpm/{lane}/",
+    )
+    if not key.startswith(allowed_prefixes):
+        raise Refusal(
+            UNSAFE_FILENAME,
+            f"key '{key}' is outside generated Linux repository scope for lane '{lane}'",
+        )
+    return kind
 
 
 @dataclass(frozen=True)
@@ -960,8 +989,8 @@ def build_repos(
                 if key in seen_keys:
                     raise Refusal(RELEASE_COHERENCE, f"duplicate repository object key: {key}")
                 seen_keys.add(key)
-                if classify_destination_key(key) != "immutable":
-                    raise Refusal(UNSAFE_FILENAME, f"expected immutable key classification for {key}")
+                if _classify_linux_repo_key(key, lane) != "immutable":
+                    raise Refusal(UNSAFE_FILENAME, f"expected immutable Linux repo key classification for {key}")
                 fpath = stage_dir / key
                 fsha, flen = pq_auth.stream_sha256_and_length(fpath)
                 immutable_map[key] = (fsha, flen)
@@ -977,8 +1006,8 @@ def build_repos(
                 if key in seen_keys:
                     raise Refusal(RELEASE_COHERENCE, f"duplicate repository object key: {key}")
                 seen_keys.add(key)
-                if classify_destination_key(key) != "pointer":
-                    raise Refusal(UNSAFE_FILENAME, f"expected pointer key classification for {key}")
+                if _classify_linux_repo_key(key, lane) != "pointer":
+                    raise Refusal(UNSAFE_FILENAME, f"expected pointer Linux repo key classification for {key}")
                 fpath = stage_dir / key
                 fsha, flen = pq_auth.stream_sha256_and_length(fpath)
                 pointer_entries.append({
@@ -1150,8 +1179,11 @@ def _validate_and_verify_staged_repos(
             if not isinstance(entry, dict):
                 raise Refusal(SCHEMA_INVALID, f"invalid entry in {label_kind}_objects")
             key = str(entry.get("key", ""))
-            if classify_destination_key(key) != expected_kind:
-                raise Refusal(UNSAFE_FILENAME, f"key '{key}' in {label_kind}_objects is not a {expected_kind} key")
+            if _classify_linux_repo_key(key, lane) != expected_kind:
+                raise Refusal(
+                    UNSAFE_FILENAME,
+                    f"key '{key}' in {label_kind}_objects is not a {expected_kind} Linux repository key for lane '{lane}'",
+                )
             if key in expected_keys:
                 raise Refusal(RELEASE_COHERENCE, f"duplicate key '{key}' in repo-manifest.json")
             expected_keys.add(key)
@@ -1186,7 +1218,12 @@ def _validate_and_verify_staged_repos(
         for entry in sorted_ptr_entries:
             captured_ptr.append(_capture_staged_object(entry, "pointer", POINTER_CACHE_CONTROL, "pointer"))
 
-        # Ensure no symlinks or uninventoried files exist under repo_dir/linux (last touch of repo_dir).
+        # Ensure no symlinks or uninventoried files exist in staged repo_dir (last touch of repo_dir).
+        for top_entry in sorted(repo_dir.iterdir(), key=lambda p: p.name):
+            if top_entry.is_symlink():
+                raise Refusal(CAPTURE_SYMLINK_TRAVERSAL, f"symlink refused in staged repo_dir: {top_entry}")
+            if top_entry.name not in ("repo-manifest.json", "linux"):
+                raise Refusal(RELEASE_COHERENCE, f"unexpected top-level entry in staged repo_dir: {top_entry.name}")
         linux_root = repo_dir / "linux"
         if linux_root.is_symlink() or not linux_root.is_dir():
             raise Refusal(RELEASE_COHERENCE, "staged repo_dir is missing linux/ directory")
@@ -1248,7 +1285,10 @@ def _validate_and_verify_staged_repos(
 
         # Verify RPM repomd.xml.asc and every RPM signature on private capture
         for key, dst_path, _, _, _, _ in captured_ptr:
-            if key.endswith("/repomd.xml.asc"):
+            if key.endswith("/repomd.xml"):
+                if f"{key}.asc" not in expected_keys:
+                    raise Refusal(RELEASE_COHERENCE, f"staged RPM metadata missing signature: {key}.asc")
+            elif key.endswith("/repomd.xml.asc"):
                 xml_key = key.removesuffix(".asc")
                 repomd_xml = captured_repo_dir / xml_key
                 if xml_key not in expected_keys or not repomd_xml.is_file():
@@ -1521,7 +1561,13 @@ def publish_repos(
             f"failed to read {inrelease_key}: {remote_inrelease.status}",
         )
 
-    # 3. Phase 1: Claim all immutable objects (pool .debs, by-hash indices, RPM Packages, RPM hashed repodata)
+    # 3. Phase 1: Re-assert lane-scoped Linux repository claim confinement, then claim immutable objects
+    for key, _, _, _ in immutable_claims:
+        if _classify_linux_repo_key(key, lane) != "immutable":
+            raise Refusal(UNSAFE_FILENAME, f"immutable claim '{key}' outside Linux repository scope for lane '{lane}'")
+    for key, _, _, _ in pointer_claims:
+        if _classify_linux_repo_key(key, lane) != "pointer":
+            raise Refusal(UNSAFE_FILENAME, f"pointer claim '{key}' outside Linux repository scope for lane '{lane}'")
     for key, body, ct, cc in immutable_claims:
         _claim_immutable_object(dest, key, body, ct, cc)
 

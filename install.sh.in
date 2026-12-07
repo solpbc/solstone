@@ -2445,11 +2445,10 @@ init_pq_mode() {
 
         PQ_TRUST="${SCRATCH_DIR}/pq-trust.cbor"
         PQ_OFFER="${SCRATCH_DIR}/pq-offer.cose"
-        pq_stage_input_file "$OPT_PQ_TRUST" "$PQ_TRUST" 1048576 "trust.cbor"
-        pq_stage_input_file "$OPT_PQ_OFFER" "$PQ_OFFER" 131072 "offer.cose"
 
         # Bind delegated package/elevated/production/stateful checks to the owner's durable
-        # update-auth state directory (including safe sudo -E privilege drop & trust commit).
+        # update-auth state directory (including safe sudo -E privilege drop & trust commit)
+        # before staging the offer so supplied trust/revocations persist even if offer staging fails.
         ipm_bind_state="$ipm_is_pkg_ctx"
         if [ -n "$ipm_data_dir" ] && { [ -e "${ipm_data_dir}/update-auth/state.json" ] || [ -L "${ipm_data_dir}/update-auth/state.json" ]; }; then
             ipm_bind_state=1
@@ -2472,17 +2471,22 @@ init_pq_mode() {
                 fi
             fi
             pq_prepare_durable_state "$ipm_data_dir"
+            pq_stage_input_file "$OPT_PQ_TRUST" "$PQ_TRUST" 1048576 "trust.cbor"
             pq_commit_durable_trust "$PQ_TRUST"
-        elif [ -n "$OPT_PQ_STATE_DIR" ]; then
-            if [ -L "$OPT_PQ_STATE_DIR" ] || [ ! -d "$OPT_PQ_STATE_DIR" ] \
-                || ! pq_check_state_tree_no_symlinks "$OPT_PQ_STATE_DIR"; then
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
+        else
+            if [ -n "$OPT_PQ_STATE_DIR" ]; then
+                if [ -L "$OPT_PQ_STATE_DIR" ] || [ ! -d "$OPT_PQ_STATE_DIR" ] \
+                    || ! pq_check_state_tree_no_symlinks "$OPT_PQ_STATE_DIR"; then
+                    report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
+                fi
+                PQ_STATE_DIR=$(readlink -f -- "$OPT_PQ_STATE_DIR" 2>/dev/null || true)
+                if [ -z "$PQ_STATE_DIR" ] || [ ! -d "$PQ_STATE_DIR" ]; then
+                    report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
+                fi
             fi
-            PQ_STATE_DIR=$(readlink -f -- "$OPT_PQ_STATE_DIR" 2>/dev/null || true)
-            if [ -z "$PQ_STATE_DIR" ] || [ ! -d "$PQ_STATE_DIR" ]; then
-                report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$OPT_PQ_STATE_DIR"]}@"
-            fi
+            pq_stage_input_file "$OPT_PQ_TRUST" "$PQ_TRUST" 1048576 "trust.cbor"
         fi
+        pq_stage_input_file "$OPT_PQ_OFFER" "$PQ_OFFER" 131072 "offer.cose"
         PQ_ACTIVE=1
         return 0
     fi

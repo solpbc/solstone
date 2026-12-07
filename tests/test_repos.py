@@ -1273,6 +1273,87 @@ class TestRepos(unittest.TestCase):
         uploaded_rpm = dest_race.objects[rpm_entry["final_repo_key"]].body
         self.assertEqual(hashlib.sha256(uploaded_rpm).hexdigest(), rpm_entry["final_sha256"])
 
+        # Scope confinement: refuse non-Linux bucket claims and cross-lane Linux claims with ZERO writes
+        # both on initial publish and on retry after publication.
+        scope_cases = [
+            ("pointer_objects", "solstone/update-auth/v1/trust.cbor", b"forged-trust", "application/cbor", "no-store, max-age=0"),
+            ("pointer_objects", "solstone/update-auth/v1/solstone-linux-tree/release/offer.cose", b"forged-offer", "application/cose", "no-store, max-age=0"),
+            ("immutable_objects", f"solstone/update-auth/v1/policies/{'a' * 64}.cose", b"forged-pol", "application/cose", "public, max-age=31536000, immutable"),
+            ("pointer_objects", "solstone/release/latest", f"{coord}\n".encode("utf-8"), "text/plain; charset=utf-8", "no-store, max-age=0"),
+            ("immutable_objects", f"solstone/release/{coord}/extra-payload.bin", b"forged-bin", "application/octet-stream", "public, max-age=31536000, immutable"),
+            ("immutable_objects", f"solstone-journal/release/{coord}/solstone-journal-{coord}-install.sh", b"#!/bin/sh\n", "text/x-shellscript", "public, max-age=31536000, immutable"),
+            ("pointer_objects", "security/advisory.json", b"{}", "application/json", "no-store, max-age=0"),
+            ("pointer_objects", "linux/apt/dists/staging/InRelease", b"cross-lane-ptr", "text/plain; charset=utf-8", "no-store, max-age=0"),
+            ("immutable_objects", "linux/apt/pool/staging/main/s/solstone-journal/solstone-journal_2.0.76_amd64.deb", b"cross-lane-deb", "application/octet-stream", "public, max-age=31536000, immutable"),
+            ("pointer_objects", "linux/rpm/staging/x86_64/repodata/repomd.xml", b"<repomd/>", "application/xml", "no-store, max-age=0"),
+            ("immutable_objects", "linux/rpm/dev/x86_64/Packages/0123456789abcdef/solstone-journal-2.0.76-1.x86_64.rpm", b"cross-lane-rpm", "application/octet-stream", "public, max-age=31536000, immutable"),
+        ]
+
+        def _assert_scope_refusals(tag: str) -> None:
+            snap = {k: (v.body, v.etag) for k, v in dest.objects.items()}
+            for idx, (bucket_field, bad_key, payload, ct, cc) in enumerate(scope_cases):
+                sdir = work / f"scope-{tag}-{idx}"
+                shutil.copytree(repo_out, sdir)
+                target = sdir / bad_key
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(payload)
+                mobj = parse_json_strict((sdir / "repo-manifest.json").read_bytes())
+                mobj[bucket_field].append({
+                    "key": bad_key,
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                    "bytes": len(payload),
+                    "content_type": ct,
+                    "cache_control": cc,
+                })
+                (sdir / "repo-manifest.json").write_bytes(canonical_json_bytes(mobj))
+                with (
+                    mock.patch.object(dest, "put_if_absent", wraps=dest.put_if_absent) as m_put,
+                    mock.patch.object(dest, "compare_and_swap", wraps=dest.compare_and_swap) as m_cas,
+                ):
+                    with self.assertRaises(Refusal) as ctx:
+                        publish_repos(repo_dir=sdir, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+                    self.assertEqual(ctx.exception.name, UNSAFE_FILENAME, (tag, bad_key, ctx.exception))
+                    self.assertEqual(m_put.call_count, 0, (tag, bad_key))
+                    self.assertEqual(m_cas.call_count, 0, (tag, bad_key))
+                self.assertEqual({k: (v.body, v.etag) for k, v in dest.objects.items()}, snap, (tag, bad_key))
+
+            # Uninventoried top-level entry outside linux/ refused with zero writes
+            extra_dir = work / f"scope-{tag}-toplevel"
+            shutil.copytree(repo_out, extra_dir)
+            (extra_dir / "solstone").mkdir()
+            (extra_dir / "solstone" / "stray.txt").write_bytes(b"stray")
+            with (
+                mock.patch.object(dest, "put_if_absent", wraps=dest.put_if_absent) as m_put,
+                mock.patch.object(dest, "compare_and_swap", wraps=dest.compare_and_swap) as m_cas,
+            ):
+                with self.assertRaises(Refusal) as ctx:
+                    publish_repos(repo_dir=extra_dir, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+                self.assertEqual(ctx.exception.name, RELEASE_COHERENCE)
+                self.assertEqual(m_put.call_count, 0)
+                self.assertEqual(m_cas.call_count, 0)
+            self.assertEqual({k: (v.body, v.etag) for k, v in dest.objects.items()}, snap)
+
+            # Unsigned RPM repomd.xml (missing paired .asc) refused with zero writes
+            nosig_dir = work / f"scope-{tag}-nosig-repomd"
+            shutil.copytree(repo_out, nosig_dir)
+            nm_obj = parse_json_strict((nosig_dir / "repo-manifest.json").read_bytes())
+            asc_key = next(e["key"] for e in nm_obj["pointer_objects"] if e["key"].endswith("/repomd.xml.asc"))
+            (nosig_dir / asc_key).unlink()
+            nm_obj["pointer_objects"] = [e for e in nm_obj["pointer_objects"] if e["key"] != asc_key]
+            (nosig_dir / "repo-manifest.json").write_bytes(canonical_json_bytes(nm_obj))
+            with (
+                mock.patch.object(dest, "put_if_absent", wraps=dest.put_if_absent) as m_put,
+                mock.patch.object(dest, "compare_and_swap", wraps=dest.compare_and_swap) as m_cas,
+            ):
+                with self.assertRaises(Refusal) as ctx:
+                    publish_repos(repo_dir=nosig_dir, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
+                self.assertEqual(ctx.exception.name, RELEASE_COHERENCE)
+                self.assertEqual(m_put.call_count, 0)
+                self.assertEqual(m_cas.call_count, 0)
+            self.assertEqual({k: (v.body, v.etag) for k, v in dest.objects.items()}, snap)
+
+        _assert_scope_refusals("fresh")
+
         # Valid publish_repos succeeds against FixtureDestination without remote offer.cose
         rep1 = publish_repos(repo_dir=repo_out, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
         self.assertEqual(rep1.version, coord)
@@ -1281,6 +1362,9 @@ class TestRepos(unittest.TestCase):
         # Idempotent retry WITH matching PQ args succeeds with 0 pointers promoted
         rep2 = publish_repos(repo_dir=repo_out, dest=dest, repo_root=self.repo_root, **pub_pins, **pq_kwargs)
         self.assertEqual(rep2.pointers_promoted, 0)
+
+        # Scope confinement ALSO enforced on retry after publication (zero writes, exact snapshot preserved)
+        _assert_scope_refusals("retry")
 
         # Retry WITHOUT PQ args refuses SCHEMA_INVALID
         with self.assertRaises(Refusal) as ctx:
