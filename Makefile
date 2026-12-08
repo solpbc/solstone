@@ -23,7 +23,7 @@ build-installer-dev:
 check-installer-catalog: build-installer
 	sh -n dist/install.sh
 
-test:
+test: build-installer
 	PYTHONPATH=src:tools python3 -m unittest discover -s tests -p "test_*.py" -v
 
 qualify:
