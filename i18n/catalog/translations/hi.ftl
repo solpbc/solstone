@@ -86,7 +86,7 @@ installer-component-is-tree-owned = घटक { $arg1 } ट्री के प�
 
 installer-contains-unsupported-shell-or-path-syntax = { $arg1 } में असमर्थित शेल या पाथ सिंटैक्स है
 
-installer-could-not-atomically-publish-current-pointer-for = { $arg1 } का मौजूदा वर्शन बताने वाला पॉइंटर एक ही चरण में प्रकाशित नहीं हो सका
+installer-could-not-atomically-publish-current-pointer-for = { $arg1 } का current पॉइंटर एक ही चरण में प्रकाशित नहीं हो सका
 
 installer-could-not-atomically-publish-public-pointer-for = { $arg1 } का सार्वजनिक पॉइंटर एक ही चरण में प्रकाशित नहीं हो सका
 
@@ -184,7 +184,7 @@ installer-could-not-remove-journal-payload-versions = जर्नल पेल�
 
 installer-could-not-remove-package = पैकेज { $arg1 } हटाया नहीं जा सका
 
-installer-could-not-remove-the-current-pointer = { $arg1 } का मौजूदा वर्शन बताने वाला पॉइंटर हटाया नहीं जा सका
+installer-could-not-remove-the-current-pointer = { $arg1 } का current पॉइंटर हटाया नहीं जा सका
 
 installer-could-not-remove-the-journal-s-path = आपकी शेल स्टार्टअप फ़ाइलों से जर्नल की { $arg1 } पंक्तियाँ हटाई नहीं जा सकीं
 
@@ -196,7 +196,7 @@ installer-could-not-retain-package-receipt-state = पैकेज रिकॉ�
 
 installer-could-not-retain-package-receipt-state-2 = पैकेज रिकॉर्ड की स्थिति रखी नहीं जा सकी
 
-installer-could-not-stage-current-pointer-for = { $arg1 } का मौजूदा वर्शन बताने वाला पॉइंटर स्टेज नहीं हो सका
+installer-could-not-stage-current-pointer-for = { $arg1 } का current पॉइंटर स्टेज नहीं हो सका
 
 installer-could-not-stage-handler-rollback-state = हैंडलर को पिछली स्थिति में लौटाने की जानकारी स्टेज नहीं हो सकी
 
@@ -208,7 +208,7 @@ installer-could-not-stage-package-component-receipt = पैकेज घटक 
 
 installer-could-not-stage-package-receipt = पैकेज रिकॉर्ड स्टेज नहीं हो सका
 
-installer-could-not-stage-package-receipt-read = पैकेज रिकॉर्ड पढ़ने की तैयारी नहीं हो सकी
+installer-could-not-stage-package-receipt-read = पैकेज रिकॉर्ड का पठन स्टेज नहीं हो सका
 
 installer-could-not-stage-pointer-rollback-state = पॉइंटर रोलबैक की स्थिति स्टेज नहीं हो सकी
 
@@ -242,7 +242,7 @@ installer-curl-is-required-to-install-the-mac = Mac ऐप इंस्टॉल
 
 installer-current-path-for-exists-but-is-not = { $arg1 } का मौजूदा पाथ है, लेकिन वह प्लेटफ़ॉर्म से प्रबंधित सिमलिंक नहीं है
 
-installer-current-pointer-for-does-not-match-its = { $arg1 } का मौजूदा वर्शन बताने वाला पॉइंटर उसके रिकॉर्ड से मेल नहीं खाता
+installer-current-pointer-for-does-not-match-its = { $arg1 } का current पॉइंटर उसके रिकॉर्ड से मेल नहीं खाता
 
 installer-default-or = { $arg1 } (डिफ़ॉल्ट), { $arg2 } या { $arg3 }
 
@@ -254,13 +254,13 @@ installer-desktop-artifact-digest-is-invalid = डेस्कटॉप की �
 
 installer-desktop-artifact-field-must-be-a-string = { "डेस्कटॉप की तैयार फ़ाइल का फ़ील्ड स्ट्रिंग होना चाहिए: " }
 
-installer-desktop-artifact-member-is-missing = डेस्कटॉप की तैयार फ़ाइल की प्रविष्टि में { $arg1 } सदस्य नहीं है
+installer-desktop-artifact-member-is-missing = डेस्कटॉप की तैयार फ़ाइल की प्रविष्टि में { $arg1 } नहीं है
 
 installer-desktop-artifact-member-must-be-an-object = डेस्कटॉप की तैयार फ़ाइल की प्रविष्टि ऑब्जेक्ट होनी चाहिए
 
 installer-desktop-artifacts-array-is-invalid = डेस्कटॉप की तैयार फ़ाइलों का ऐरे अमान्य है
 
-installer-desktop-artifacts-must-be-an-array = डेस्कटॉप की तैयार फ़ाइलों की प्रविष्टियाँ ऐरे में होनी चाहिए
+installer-desktop-artifacts-must-be-an-array = डेस्कटॉप की तैयार फ़ाइलें ऐरे होनी चाहिए
 
 installer-desktop-cargo-lock-digest-is-invalid = डेस्कटॉप के Cargo.lock का डाइजेस्ट अमान्य है
 
@@ -352,7 +352,7 @@ installer-fake-package-root-is-required-for-journal = जर्नल सेट�
 
 installer-file-digest-must-be-a-string = फ़ाइल का डाइजेस्ट स्ट्रिंग होना चाहिए
 
-installer-files-must-be-an-object = फ़ाइलों की सूची ऑब्जेक्ट होनी चाहिए
+installer-files-must-be-an-object = फ़ाइलें ऑब्जेक्ट होनी चाहिए
 
 installer-finish-setup = सेटअप पूरा करें: { $arg1 } { $arg2 }
 
@@ -374,9 +374,9 @@ installer-http-status-while-downloading = { $arg3 } डाउनलोड कर
 
 installer-https-host-not-approved = { $arg1 } होस्ट मंज़ूर नहीं है: { $arg2 }
 
-installer-injected-failure-before-current-pointer-publication = मौजूदा वर्शन का पॉइंटर प्रकाशित करने से पहले परीक्षण के लिए विफलता डाली गई
+installer-injected-failure-before-current-pointer-publication = current पॉइंटर प्रकाशित करने से पहले विफलता डाली गई
 
-installer-injected-tree-uninstall-interruption = परीक्षण के लिए ट्री अनइंस्टॉलेशन रोका गया
+installer-injected-tree-uninstall-interruption = ट्री अनइंस्टॉलेशन में व्यवधान डाला गया
 
 installer-install-directory = इंस्टॉलेशन डायरेक्टरी: { $arg1 }
 
@@ -462,9 +462,9 @@ installer-it-is-needed-to-unpack-each-download = हर डाउनलोड �
 
 installer-it-was-not-installed-from = यह { $arg1 } से इंस्टॉल नहीं हुआ था
 
-installer-its-current-pointer-is-unreadable = इसका मौजूदा वर्शन बताने वाला पॉइंटर पढ़ा नहीं जा सकता
+installer-its-current-pointer-is-unreadable = इसका current पॉइंटर पढ़ा नहीं जा सकता
 
-installer-its-current-pointer-leaves-its-own-tree = इसका मौजूदा वर्शन बताने वाला पॉइंटर अपने ट्री से बाहर जाता है
+installer-its-current-pointer-leaves-its-own-tree = इसका current पॉइंटर अपने ट्री से बाहर जाता है
 
 installer-its-install-receipt-does-not-record-signature = इसके इंस्टॉलेशन रिकॉर्ड में हस्ताक्षर का सत्यापन दर्ज नहीं है
 
@@ -488,7 +488,7 @@ installer-its-journal-command-does-not-report-the = इसका जर्नल
 
 installer-its-journal-command-is-missing = इसका जर्नल कमांड मौजूद नहीं है
 
-installer-its-version-directory-or-current-pointer-is = इसकी वर्शन डायरेक्टरी या मौजूदा वर्शन का पॉइंटर मौजूद नहीं है
+installer-its-version-directory-or-current-pointer-is = इसकी वर्शन डायरेक्टरी या current पॉइंटर मौजूद नहीं है
 
 installer-journal-checksum-sidecar = जर्नल की चेकसम साइडकार
 
@@ -502,11 +502,11 @@ installer-journal-clean-uninstall-failed = जर्नल पूरी तर�
 
 installer-journal-command-does-not-match-its-owned = जर्नल कमांड अपने प्रबंधित ट्री से मेल नहीं खाता
 
-installer-journal-current-pointer-is-not-owned = जर्नल का मौजूदा वर्शन बताने वाला पॉइंटर प्रबंधन में नहीं है
+installer-journal-current-pointer-is-not-owned = जर्नल का current पॉइंटर प्रबंधन में नहीं है
 
-installer-journal-current-pointer-is-unreadable = जर्नल का मौजूदा वर्शन बताने वाला पॉइंटर पढ़ा नहीं जा सकता
+installer-journal-current-pointer-is-unreadable = जर्नल का current पॉइंटर पढ़ा नहीं जा सकता
 
-installer-journal-current-pointer-leaves-its-owned-tree = जर्नल का मौजूदा वर्शन बताने वाला पॉइंटर अपने प्रबंधित ट्री से बाहर जाता है
+installer-journal-current-pointer-leaves-its-owned-tree = जर्नल का current पॉइंटर अपने प्रबंधित ट्री से बाहर जाता है
 
 installer-journal-current-target-is-missing = जर्नल का मौजूदा लक्ष्य मौजूद नहीं है
 
@@ -682,7 +682,7 @@ installer-package-command-plan-was-not-usable = पैकेज कमांड 
 
 installer-package-command-was-not-approved = पैकेज कमांड को मंज़ूरी नहीं मिली
 
-installer-package-database-does-not-confirm-payload-receipt = पैकेज डेटाबेस { $arg1 } के पेलोड की पुष्टि नहीं करता
+installer-package-database-does-not-confirm-payload-receipt = पैकेज डेटाबेस { $arg1 } के पेलोड के रिकॉर्ड की पुष्टि नहीं करता
 
 installer-package-database-identity-for-does-not-match = पैकेज डेटाबेस में { $arg1 } की पहचान उसके रिकॉर्ड से मेल नहीं खाती
 
@@ -859,7 +859,7 @@ installer-the-has-the-wrong-bundle-identifier = { $arg1 } { $arg2 } का ब�
 installer-the-has-the-wrong-signing-team = { $arg1 } { $arg2 } की हस्ताक्षर करने वाली टीम गलत है
 
 
-installer-the-installer-uses-from-or-downloads-a = इंस्टॉलर { $arg2 } से { $arg1 } इस्तेमाल करता है या उसका तय वर्शन डाउनलोड करता है।
+installer-the-installer-uses-from-or-downloads-a = इंस्टॉलर { $arg2 } से { $arg1 } इस्तेमाल करता है या उसकी पिन की हुई कॉपी डाउनलोड करता है।
 
 installer-the-journal-in-could-not-be-identified = { $arg1 } में जर्नल की पहचान नहीं हो सकी, इसलिए इस इंस्टॉलर ने उसका प्रबंधन नहीं लिया: { $arg2 }। कुछ नहीं बदला गया। मदद के लिए { $arg3 } देखें।
 
@@ -947,13 +947,13 @@ installer-tmux-artifact-digest-is-invalid = tmux की तैयार फ़�
 
 installer-tmux-artifact-field-must-be-a-string = { "tmux की तैयार फ़ाइल का फ़ील्ड स्ट्रिंग होना चाहिए: " }
 
-installer-tmux-artifact-member-is-missing = tmux की तैयार फ़ाइल की प्रविष्टि में { $arg1 } सदस्य नहीं है
+installer-tmux-artifact-member-is-missing = tmux की तैयार फ़ाइल की प्रविष्टि में { $arg1 } नहीं है
 
 installer-tmux-artifact-member-must-be-an-object = tmux की तैयार फ़ाइल की प्रविष्टि ऑब्जेक्ट होनी चाहिए
 
 installer-tmux-artifacts-array-is-invalid = tmux की तैयार फ़ाइलों का ऐरे अमान्य है
 
-installer-tmux-artifacts-must-be-an-array = tmux की तैयार फ़ाइलों की प्रविष्टियाँ ऐरे में होनी चाहिए
+installer-tmux-artifacts-must-be-an-array = tmux की तैयार फ़ाइलें ऐरे होनी चाहिए
 
 installer-tmux-checksum-manifest = tmux का चेकसम मैनिफ़ेस्ट
 
@@ -1075,7 +1075,7 @@ installer-update-only-components-already-owned-by-this = सिर्फ़ व�
 
 installer-url-contains-forbidden-fragment = URL में ऐसा फ़्रैगमेंट है जिसकी अनुमति नहीं है: { $arg1 }
 
-installer-url-contains-forbidden-userinfo = URL में ऐसी उपयोगकर्ता जानकारी है जिसकी अनुमति नहीं है: { $arg1 }
+installer-url-contains-forbidden-userinfo = URL में userinfo है, जिसकी अनुमति नहीं है: { $arg1 }
 
 installer-usage = इस्तेमाल: { $arg1 }
 
