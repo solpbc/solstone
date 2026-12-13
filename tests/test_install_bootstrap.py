@@ -6,9 +6,12 @@
 import json
 import os
 from pathlib import Path
+import pty
+import select
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 from tests.install_test_helpers import HermeticInstallerTestCase
@@ -88,6 +91,93 @@ class TestInstallBootstrap(HermeticInstallerTestCase):
                 invalid = subprocess.run(args, env={**env, "SOLSTONE_FIXTURE_PORT": port}, capture_output=True, text=True)
                 self.assertEqual(invalid.returncode, 0, invalid.stdout + invalid.stderr)
                 self.assertFalse(opened.exists())
+
+    def _bootstrap_env(self, env, log, args_log, lang):
+        return {
+            **env,
+            "SOLSTONE_BOOTSTRAP_ENV_LOG": str(log),
+            "SOLSTONE_BOOTSTRAP_ARGS_LOG": str(args_log),
+            "SOLSTONE_INSTALL_LANG": lang,
+            "DISPLAY": "",
+            "WAYLAND_DISPLAY": "",
+        }
+
+    def _assert_bootstrap_record(self, log, args_log, *, lang, handoff, no_start, prefix):
+        rows = log.read_text(encoding="utf-8").splitlines()
+        langs = [row for row in rows if row.startswith("lang=")]
+        handoffs = [row for row in rows if row.startswith("handoff=")]
+        self.assertTrue(langs, rows)
+        self.assertTrue(all(row == f"lang={lang}" for row in langs), rows)
+        self.assertTrue(all(row == f"handoff={handoff}" for row in handoffs), rows)
+        flags = args_log.read_text(encoding="utf-8").splitlines()
+        self.assertIn("--role", flags)
+        self.assertIn("journal", flags)
+        self.assertIn("--prefix", flags)
+        self.assertIn(str(prefix), flags)
+        self.assertEqual(("--no-start" in flags), no_start)
+
+    def test_journal_bootstrap_receives_the_language_just_spoken(self):
+        installer, _, env = self._release("bootstrap language")
+        prefix = self.work_dir / "prefix"
+        prefix.mkdir()
+        quiet = {"DISPLAY": "", "WAYLAND_DISPLAY": ""}
+        log = self.work_dir / "env-log"
+        args_log = self.work_dir / "args-log"
+        headless = subprocess.run(
+            ["setsid", str(installer), "--components", "journal", "--prefix", str(prefix), "--no-start", "--no-path"],
+            env=self._bootstrap_env({**env, "LC_ALL": "C.UTF-8"}, log, args_log, "te"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(headless.returncode, 0, headless.stdout + headless.stderr)
+        self._assert_bootstrap_record(log, args_log, lang="en-US", handoff="", no_start=True, prefix=prefix)
+        self.assertIn("solstone-bootstrap-stdout-marker", headless.stderr)
+        self.assertNotIn("solstone-bootstrap-stdout-marker", headless.stdout)
+        self.assertIn("service setup/start was skipped", headless.stderr)
+        self.assertIn("complete.", headless.stderr)
+        self.assertNotIn("పూర్తయింది", headless.stderr)
+
+        shutil.rmtree(prefix)
+        shutil.rmtree(self.work_dir / "data", ignore_errors=True)
+        shutil.rmtree(self.work_dir / "home", ignore_errors=True)
+        prefix.mkdir()
+        log.unlink()
+        args_log.unlink()
+        stdout_path = self.work_dir / "handoff-stdout"
+        argv = [str(installer), "--components", "journal", "--prefix", str(prefix), "--no-path"]
+        child_env = self._bootstrap_env({**env, "LC_ALL": "C.UTF-8", **quiet}, log, args_log, "te")
+        pid, master = pty.fork()
+        if pid == 0:
+            out_fd = os.open(stdout_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            os.dup2(out_fd, 1)
+            os.execvpe(argv[0], argv, child_env)
+        chunks = bytearray()
+        status = None
+        deadline = time.monotonic() + 90
+        try:
+            while time.monotonic() < deadline:
+                ready, _, _ = select.select([master], [], [], 0.2)
+                if ready:
+                    try:
+                        chunks.extend(os.read(master, 4096))
+                    except OSError:
+                        pass
+                waited, status = os.waitpid(pid, os.WNOHANG)
+                if waited == pid:
+                    break
+            else:
+                os.kill(pid, 9)
+                os.waitpid(pid, 0)
+                self.fail("bootstrap language run timed out\n" + chunks.decode(errors="replace"))
+        finally:
+            os.close(master)
+        code = os.waitstatus_to_exitcode(status)
+        spoken = chunks.decode(errors="replace")
+        self.assertEqual(code, 0, spoken + stdout_path.read_text(errors="replace"))
+        self._assert_bootstrap_record(log, args_log, lang="te", handoff="1", no_start=False, prefix=prefix)
+        self.assertIn("solstone-bootstrap-stdout-marker", spoken)
+        self.assertNotIn("solstone-bootstrap-stdout-marker", stdout_path.read_text(errors="replace"))
+        self.assertIn("పూర్తయింది", spoken)
 
     def test_a_failed_journal_install_resumes_with_the_same_command(self):
         installer, _, env = self._release("resume")

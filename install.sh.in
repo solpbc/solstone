@@ -339,7 +339,7 @@ print_tmux_remedy() {
 
 # A desktop or tmux install stopped mid-way is not rolled back, so it still
 # warns; the journal resumes from its pending record. Called from the trap.
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 interrupted_message() {
     if [ "$NATIVE_ATTEMPTED" -eq 1 ]; then
         printf '%s' "@{installer-installation-was-interrupted:d}@"
@@ -802,10 +802,14 @@ os_release_path() {
 # names the command that installs it on this distribution.
 refuse_missing_prerequisite() {
     rmp_code="$1"
-    rmp_missing="$2"
-    rmp_package="$3"
-    rmp_purpose="$4"
-    case "$rmp_missing" in Neither*) rmp_found="@{installer-was-found:d}@" ;; *) rmp_found="@{installer-was-not-found:d}@" ;; esac
+    rmp_grammar="$2"
+    rmp_missing="$3"
+    rmp_package="$4"
+    rmp_purpose="$5"
+    case "$rmp_grammar" in
+        neither) rmp_found="@{installer-was-found:d}@" ;;
+        *) rmp_found="@{installer-was-not-found:d}@" ;;
+    esac
     report_exit "refusal" "$rmp_code" "@{installer-and-nothing-was-changed-to-fix-then:d ["$rmp_missing", "$rmp_found", "$rmp_purpose", "$(install_hint \"$rmp_package\" \"$(os_release_path)\")"]}@"
 }
 
@@ -815,7 +819,7 @@ detect_fetch_tool() {
     elif command -v wget >/dev/null 2>&1; then
         FETCH_TOOL="wget"
     else
-        refuse_missing_prerequisite "missing-fetch-tool" "@{installer-nor:g ["Neither", "curl", "wget"]}@" curl "@{installer-one-of-them-is-needed-to-download:d}@"
+        refuse_missing_prerequisite "missing-fetch-tool" neither "@{installer-nor:g ["Neither", "curl", "wget"]}@" curl "@{installer-one-of-them-is-needed-to-download:d}@"
     fi
 }
 
@@ -838,10 +842,10 @@ preflight_linux_prerequisites() {
             sha256sum) plp_package=coreutils; plp_purpose="@{installer-it-is-needed-to-check-each-download:d}@" ;;
             *) plp_package="$plp_tool"; plp_purpose="@{installer-it-is-needed-to-unpack-each-download:d}@" ;;
         esac
-        refuse_missing_prerequisite "missing-tool" "$plp_tool" "$plp_package" "$plp_purpose"
+        refuse_missing_prerequisite "missing-tool" one "$plp_tool" "$plp_package" "$plp_purpose"
     done
     if [ "$OPT_DRY_RUN" -eq 0 ] && [ "$OPT_LIST" -eq 0 ] && ! command -v flock >/dev/null 2>&1; then
-        refuse_missing_prerequisite "lock-tool-missing" flock util-linux "@{installer-it-is-needed-so-that-two-installs:d}@"
+        refuse_missing_prerequisite "lock-tool-missing" one flock util-linux "@{installer-it-is-needed-so-that-two-installs:d}@"
     fi
 }
 
@@ -1058,7 +1062,7 @@ macos_install_component() {
 }
 
 # Invoked indirectly by trap.
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 macos_cleanup() {
     if [ -n "${MACOS_MOUNT_POINT:-}" ]; then
         "$MACOS_HDIUTIL" detach "$MACOS_MOUNT_POINT" -quiet >/dev/null 2>&1 || true
@@ -1086,7 +1090,8 @@ macos_selection_menu() {
     mac_tries=0
     while :; do
         printf "@{installer-select-1-3-or-press-for-the:p ["Enter"]}@" > /dev/tty
-        read -r mac_choice < /dev/tty || macos_refuse invalid-selection "@{installer-no-component-selection-was-made:d}@"
+        read -r mac_choice < /dev/tty \
+            || macos_refuse invalid-selection "@{installer-no-component-selection-was-made:d}@"
         case "$mac_choice" in
             1) OPT_COMPONENTS="all"; return 0 ;;
             ""|2) OPT_COMPONENTS="journal"; return 0 ;;
@@ -3742,7 +3747,7 @@ acquire_installer_locks() {
     fi
 
     if ! command -v flock >/dev/null 2>&1; then
-        refuse_missing_prerequisite "lock-tool-missing" flock util-linux "@{installer-it-is-needed-so-that-two-installs:d}@"
+        refuse_missing_prerequisite "lock-tool-missing" one flock util-linux "@{installer-it-is-needed-so-that-two-installs:d}@"
     fi
 
     # Tree lock if tree route requested, or if a recorded tmux on a catalogue
@@ -4610,10 +4615,8 @@ package_fetch_install() {
                 printf '%s\n' "@{installer-run-this-package-command-answer-or:d ["yes", "no"]}@" >&2
             fi
             if read -r consent_reply < /dev/tty; then
-                case "$consent_reply" in
-                    yes) ;; # approve
-                    *) package_command_declined consent-declined "@{installer-package-command-was-not-approved:d}@" ;;
-                esac
+                package_reply_is_yes "$consent_reply" \
+                    || package_command_declined consent-declined "@{installer-package-command-was-not-approved:d}@"
             else
                 package_command_declined consent-required "@{installer-package-command-needs-approval-before-it-can:d}@"
             fi
@@ -6697,9 +6700,9 @@ run_tree_component() {
             NATIVE_ATTEMPTED=1
             b_status=0
             if installer_owns_journal_handoff; then
-                SOLSTONE_INSTALLER_NO_HANDOFF=1 "$b_script" "$@" >&2 || b_status=$?
+                SOLSTONE_INSTALL_LANG="$SOLSTONE_HUMAN_LANG" SOLSTONE_INSTALLER_NO_HANDOFF=1 "$b_script" "$@" >&2 || b_status=$?
             else
-                "$b_script" "$@" >&2 || b_status=$?
+                SOLSTONE_INSTALL_LANG="$SOLSTONE_HUMAN_LANG" "$b_script" "$@" >&2 || b_status=$?
             fi
             if [ "$b_status" -eq "$JOURNAL_SETUP_MODELS_UNFINISHED" ]; then
                 rm -f "${b_pq_rcpt_snap:-}" 2>/dev/null || true
@@ -7750,6 +7753,8 @@ handle_tmux_move() {
     if [ "$OPT_YES" -eq 1 ]; then
         htm_consent=1
     elif [ "$OPT_NON_INTERACTIVE" -eq 0 ] && { sh -c 'test -t 0' </dev/tty; } >/dev/null 2>&1; then
+        _sol_saved_lang=$SOLSTONE_LANG
+        SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG
         {
             if [ "$MOVE_DESKTOP_FRESH" -eq 1 ]; then
                 printf '\n%s\n' "@{installer-this-installs-the-solstone-app-moves-solstone:d}@"
@@ -7763,6 +7768,7 @@ handle_tmux_move() {
             fi
             printf '%s' "@{installer-move-solstone-for-tmux-into-the-solstone:d ["yes", "no"]}@"
         } > /dev/tty
+        SOLSTONE_LANG=$_sol_saved_lang
         if read -r htm_reply < /dev/tty && [ "$htm_reply" = "yes" ]; then
             htm_consent=1
         fi
@@ -8029,7 +8035,251 @@ run_uninstall() {
     report_exit "success" "uninstalled" "@{installer-selected-components-uninstalled-successfully:d}@"
 }
 
+# Answer tokens stay the English words. A translated word does not approve.
+package_reply_is_yes() {
+    case "$1" in
+        yes) return 0 ;;
+    esac
+    return 1
+}
+
+# UTF-8 is usable when the charmap says so. A missing charmap falls back to the
+# locale name, so C.UTF-8 still counts and plain C does not.
+solstone_utf8_usable() {
+    if command -v locale >/dev/null 2>&1; then
+        _sol_charmap=$(locale charmap 2>/dev/null) || _sol_charmap=
+        case "$_sol_charmap" in
+            UTF-8) return 0 ;;
+        esac
+        if [ -n "$_sol_charmap" ]; then
+            return 1
+        fi
+    fi
+    case ${LC_ALL-} in *UTF-8*|*utf8*) return 0 ;; esac
+    case ${LC_CTYPE-} in *UTF-8*|*utf8*) return 0 ;; esac
+    case ${LANG-} in *UTF-8*|*utf8*) return 0 ;; esac
+    return 1
+}
+
+# The pipe is stdin. The person is looking at stderr or /dev/tty.
+solstone_have_terminal() {
+    [ -t 2 ] && return 0
+    # Open the tty inside the child so a missing tty stays silent.
+    sh -c 'test -t 0 </dev/tty' >/dev/null 2>&1
+}
+
+# One tag, after the encoding and modifier are stripped. Same packaged rules
+# as the website matcher. Anything else is English.
+solstone_match_tag() {
+    _sol_tag=$1
+    while :; do
+        case $_sol_tag in
+            " "*) _sol_tag=${_sol_tag# } ;;
+            "	"*) _sol_tag=${_sol_tag#	} ;;
+            *) break ;;
+        esac
+    done
+    while :; do
+        case $_sol_tag in
+            *" ") _sol_tag=${_sol_tag% } ;;
+            *"	") _sol_tag=${_sol_tag%	} ;;
+            *) break ;;
+        esac
+    done
+    case $_sol_tag in
+        ""|*[![:alnum:]_.@-]*) printf '%s\n' en-US; return ;;
+    esac
+    _sol_tag=${_sol_tag%%@*}
+    _sol_tag=${_sol_tag%%.*}
+    if [ -z "$_sol_tag" ]; then
+        printf '%s\n' en-US
+        return
+    fi
+    _sol_tag=$(printf '%s' "$_sol_tag" | tr '[:upper:]_' '[:lower:]-')
+    case $_sol_tag in
+        *[!a-z0-9-]*) printf '%s\n' en-US; return ;;
+        en-us) printf '%s\n' en-US; return ;;
+        es-419) printf '%s\n' es-419; return ;;
+        zh-hans) printf '%s\n' zh-Hans; return ;;
+        de|it|te|th|hi|my|fr) printf '%s\n' "$_sol_tag"; return ;;
+    esac
+    _sol_lang=${_sol_tag%%-*}
+    case $_sol_lang in
+        [a-z][a-z]|[a-z][a-z][a-z]) ;;
+        *) printf '%s\n' en-US; return ;;
+    esac
+    if [ "$_sol_lang" = und ]; then
+        printf '%s\n' en-US
+        return
+    fi
+    _sol_rest=${_sol_tag#*-}
+    if [ "$_sol_rest" = "$_sol_tag" ]; then
+        _sol_rest=
+    fi
+    _sol_script=
+    _sol_region=
+    _sol_bad=0
+    # Peel subtags without putting "-" in IFS. macOS sh is bash 3.2, and a
+    # hyphen in IFS makes a case range such as [a-z] fail to match.
+    while [ -n "$_sol_rest" ]; do
+        case $_sol_rest in
+            *-*)
+                _sol_sub=${_sol_rest%%-*}
+                _sol_rest=${_sol_rest#*-}
+                ;;
+            *)
+                _sol_sub=$_sol_rest
+                _sol_rest=
+                ;;
+        esac
+        case $_sol_sub in
+            [a-z][a-z][a-z][a-z])
+                if [ -n "$_sol_script" ]; then _sol_bad=1; else _sol_script=$_sol_sub; fi
+                ;;
+            [a-z][a-z])
+                if [ -n "$_sol_region" ]; then
+                    _sol_bad=1
+                else
+                    _sol_region=$(printf '%s' "$_sol_sub" | tr '[:lower:]' '[:upper:]')
+                fi
+                ;;
+            [0-9][0-9][0-9])
+                if [ -n "$_sol_region" ]; then _sol_bad=1; else _sol_region=$_sol_sub; fi
+                ;;
+            *) _sol_bad=1 ;;
+        esac
+    done
+    if [ "$_sol_bad" -ne 0 ]; then
+        printf '%s\n' en-US
+        return
+    fi
+    if [ -n "$_sol_script" ]; then
+        _sol_max=$_sol_script
+    elif [ "$_sol_lang" = zh ]; then
+        case $_sol_region in
+            TW|HK|MO) _sol_max=hant ;;
+            *) _sol_max=hans ;;
+        esac
+    else
+        case $_sol_lang in
+            de|fr|es|it|en) _sol_max=latn ;;
+            hi) _sol_max=deva ;;
+            te) _sol_max=telu ;;
+            th) _sol_max=thai ;;
+            my) _sol_max=mymr ;;
+            *) printf '%s\n' en-US; return ;;
+        esac
+    fi
+    if [ "$_sol_lang" = zh ]; then
+        if [ "$_sol_max" = hans ]; then
+            printf '%s\n' zh-Hans
+        else
+            printf '%s\n' en-US
+        fi
+        return
+    fi
+    if [ "$_sol_lang" = es ] && [ "$_sol_max" = latn ] && [ -n "$_sol_region" ]; then
+        case $_sol_region in
+            AR|BO|BR|BZ|CL|CO|CR|CU|DO|EC|GT|HN|JP|MX|NI|PA|PE|PR|PY|SV|US|UY|VE)
+                printf '%s\n' es-419
+                return
+                ;;
+        esac
+    fi
+    case $_sol_lang in
+        de|it|fr)
+            if [ "$_sol_max" = latn ]; then
+                printf '%s\n' "$_sol_lang"
+                return
+            fi
+            ;;
+        te) if [ "$_sol_max" = telu ]; then printf '%s\n' te; return; fi ;;
+        th) if [ "$_sol_max" = thai ]; then printf '%s\n' th; return; fi ;;
+        hi) if [ "$_sol_max" = deva ]; then printf '%s\n' hi; return; fi ;;
+        my) if [ "$_sol_max" = mymr ]; then printf '%s\n' my; return; fi ;;
+    esac
+    case $_sol_tag in
+        es|es-es|es-latn|es-latn-es) printf '%s\n' es-419; return ;;
+    esac
+    if [ "$_sol_lang" = en ] && [ "$_sol_max" = latn ]; then
+        printf '%s\n' en-US
+        return
+    fi
+    printf '%s\n' en-US
+}
+
+# Pick the language. Stderr uses it only when stderr is a terminal. A prompt
+# on /dev/tty and help on a terminal use the human language either way. The
+# value is not exported, and the caller's SOLSTONE_INSTALL_LANG is cleared
+# so only the journal bootstrap is given one.
+solstone_prepare_lang() {
+    SOLSTONE_LANG=en-US
+    SOLSTONE_HUMAN_LANG=en-US
+    SOLSTONE_EXPLICIT_LANG=${SOLSTONE_INSTALL_LANG:-}
+    unset SOLSTONE_INSTALL_LANG
+    for _sol_arg in "$@"; do
+        case $_sol_arg in
+            --json|--non-interactive) return 0 ;;
+        esac
+    done
+    solstone_utf8_usable || return 0
+    solstone_have_terminal || return 0
+    if [ -n "$SOLSTONE_EXPLICIT_LANG" ]; then
+        _sol_pick=$SOLSTONE_EXPLICIT_LANG
+    elif [ -n "${LC_ALL:-}" ]; then
+        _sol_pick=$LC_ALL
+    elif [ -n "${LC_MESSAGES:-}" ]; then
+        _sol_pick=$LC_MESSAGES
+    else
+        _sol_pick=${LANG:-}
+    fi
+    SOLSTONE_HUMAN_LANG=$(solstone_match_tag "$_sol_pick")
+    if [ -t 2 ]; then
+        SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG
+    fi
+}
+
 main() {
+    if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_MATCH+x}" = x ]; then
+        solstone_match_tag "$SOLSTONE_TEST_MATCH"
+        exit 0
+    fi
+    solstone_prepare_lang "$@"
+    if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_TEST_LANG_PROBE:-}" ]; then
+        printf '%s\n' "tag=$SOLSTONE_HUMAN_LANG"
+        if env | grep '^SOLSTONE_LANG=' >/dev/null 2>&1; then
+            printf '%s\n' exported=yes
+        else
+            printf '%s\n' exported=no
+        fi
+        if env | grep '^SOLSTONE_INSTALL_LANG=' >/dev/null 2>&1; then
+            printf '%s\n' child_install_lang=yes
+        else
+            printf '%s\n' child_install_lang=no
+        fi
+        printf '%s\n' "lc_all=${LC_ALL-}"
+        printf '%s\n' "lang=${LANG-}"
+        printf '%s\n' "lc_messages=${LC_MESSAGES-}"
+        exit 0
+    fi
+    if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_TEST_SHOW:-}" ]; then
+        if [ -n "$SOLSTONE_EXPLICIT_LANG" ]; then
+            SOLSTONE_LANG=$(solstone_match_tag "$SOLSTONE_EXPLICIT_LANG")
+        fi
+        solstone_msg "$SOLSTONE_TEST_SHOW" "$@"
+        exit 0
+    fi
+    if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_TEST_CONSENT:-}" ]; then
+        if package_reply_is_yes "$SOLSTONE_TEST_CONSENT"; then
+            printf '%s\n' yes
+            exit 0
+        fi
+        printf '%s\n' no
+        exit 1
+    fi
+    if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_TEST_GRAMMAR:-}" ]; then
+        refuse_missing_prerequisite "$1" "$SOLSTONE_TEST_GRAMMAR" "$2" "$3" "$4"
+    fi
     parse_args "$@"
     JOURNAL_PREFIX="$OPT_PREFIX"
     detect_host

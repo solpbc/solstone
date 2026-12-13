@@ -18,7 +18,12 @@ import unittest
 
 from tests.install_test_helpers import HermeticInstallerTestCase
 
-from solstone_platform.installer_strings import ENGLISH_CATALOG, read_catalog, render_installer_strings
+from solstone_platform.installer_strings import (
+    ENGLISH_CATALOG,
+    read_catalog,
+    read_locale_catalog,
+    render_installer_strings,
+)
 from solstone_platform.sign import ephemeral_keypair
 from tests.install_test_helpers import setup_test_release_server
 from tools.build_installer import build_installer, install_hint_block
@@ -326,11 +331,13 @@ class TestLinuxComponentMenu(HermeticInstallerTestCase):
         cls.keys.__exit__(None, None, None)
         cls.tmp.cleanup()
 
-    def run_menu(self, answers: list[bytes]):
+    def run_menu(self, answers: list[bytes], extra_env=None, prompt=b"Select components"):
         case_dir = Path(tempfile.mkdtemp(dir=self.work_dir))
         env = os.environ.copy()
         env["XDG_DATA_HOME"] = str(case_dir / "data")
         env["XDG_CONFIG_HOME"] = str(case_dir / "config")
+        if extra_env:
+            env.update(extra_env)
         stdout_path = case_dir / "stdout"
         stderr_path = case_dir / "stderr"
         command = (
@@ -356,7 +363,7 @@ class TestLinuxComponentMenu(HermeticInstallerTestCase):
                         tty_output.extend(os.read(master, 4096))
                     except OSError:
                         pass
-                    while prompts_answered < len(answers) and tty_output.count(b"Select components") > prompts_answered:
+                    while prompts_answered < len(answers) and tty_output.count(prompt) > prompts_answered:
                         os.write(master, answers[prompts_answered])
                         prompts_answered += 1
                 waited, status = os.waitpid(pid, os.WNOHANG)
@@ -387,6 +394,60 @@ class TestLinuxComponentMenu(HermeticInstallerTestCase):
         code, tty_output, stderr = self.run_menu([b"x\n", b"9\n", b"all\n"])
         self.assertEqual(code, 1, stderr + tty_output.decode(errors="replace"))
         self.assertIn("invalid-selection: Invalid component selection 'all'", stderr)
+
+    def _menu_lines(self, locale, choice):
+        catalog = read_locale_catalog(REPO_ROOT, locale)
+        def speak(key, *args):
+            return "".join(args[piece - 1] if isinstance(piece, int) else piece for piece in catalog[key])
+        keys = (
+            "installer-solstone-for-linux",
+            "installer-1-everything-available-journal-desktop-tmux",
+            "installer-2-journal-only",
+            "installer-3-desktop-only",
+            "installer-4-tmux-only",
+        )
+        lines = [speak(key) for key in keys]
+        lines.append(speak("installer-select-components-by-number-1-4-or", "Enter"))
+        lines.append(speak("installer-is-not-one-of-the-choices", choice))
+        return lines
+
+    def test_english_menu_matches_the_catalog_including_newlines(self):
+        code, tty_output, stderr = self.run_menu(
+            [b"x\n", b"\n"],
+            extra_env={"LC_ALL": "C.UTF-8", "SOLSTONE_INSTALL_LANG": "en-US"},
+        )
+        self.assertEqual(code, 0, stderr + tty_output.decode(errors="replace"))
+        shown = tty_output.replace(b"\r", b"")
+        for line in self._menu_lines("en-US", "x"):
+            self.assertIn(line.encode(), shown)
+        self.assertIn("preview complete; no changes made.", stderr)
+
+    def test_telugu_menu_matches_the_catalog_when_stdin_is_a_pipe(self):
+        prompt = self._menu_lines("te", "x")[-2].encode()
+        code, tty_output, stderr = self.run_menu(
+            [b"x\n", b"2\n"],
+            extra_env={"LC_ALL": "C.UTF-8", "SOLSTONE_INSTALL_LANG": "te"},
+            prompt=prompt,
+        )
+        shown = tty_output.replace(b"\r", b"").decode(errors="replace")
+        self.assertEqual(code, 0, stderr + shown)
+        for line in self._menu_lines("te", "x"):
+            self.assertIn(line, shown)
+        self.assertNotIn("Select components", shown)
+        self.assertIn("preview complete; no changes made.", stderr)
+        catalog = read_locale_catalog(REPO_ROOT, "te")
+        preview = "".join(catalog["installer-preview-complete-no-changes-made"])
+        self.assertNotIn(preview, stderr)
+
+    def test_posix_c_locale_keeps_the_menu_in_english_with_an_explicit_language(self):
+        code, tty_output, stderr = self.run_menu(
+            [b"\n"],
+            extra_env={"LC_ALL": "C", "SOLSTONE_INSTALL_LANG": "te"},
+        )
+        shown = tty_output.replace(b"\r", b"").decode(errors="replace")
+        self.assertEqual(code, 0, stderr + shown)
+        self.assertIn(self._menu_lines("en-US", "x")[0], shown)
+        self.assertNotIn(self._menu_lines("te", "x")[0], shown)
 
 
 if __name__ == "__main__":

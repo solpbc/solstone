@@ -10,7 +10,11 @@ from pathlib import Path
 import re
 import sys
 
-from solstone_platform.installer_strings import read_locale_catalog, render_installer_strings
+from solstone_platform.installer_strings import (
+    apply_runtime_catalog,
+    read_locale_catalog,
+    render_installer_strings,
+)
 from solstone_platform.pins import (
     DESKTOP_KEY_ID,
     DESKTOP_PUBKEY,
@@ -251,10 +255,23 @@ def build_installer(
             raise Refusal("placeholder-missing", f"template missing expected placeholder '{placeholder}'")
         result = result.replace(placeholder, val)
 
-    result = render_installer_strings(
-        result, read_locale_catalog(repo_root, locale=locale),
-        pseudo_locale=pseudo_locale, require_all=template_path == repo_root / "install.sh.in",
+    # A locale or pseudo-locale flag is a one-catalog preview. Every other build
+    # of the shipping template embeds the fresh languages and picks one at runtime.
+    # Older qualification templates stay on the single English render.
+    runtime = (
+        template_path == repo_root / "install.sh.in"
+        and not pseudo_locale
+        and (locale is None or locale == "en-US")
     )
+    if runtime:
+        result = apply_runtime_catalog(
+            result, repo_root, raw_hint=install_hint_block(repo_root), require_all=True,
+        )
+    else:
+        result = render_installer_strings(
+            result, read_locale_catalog(repo_root, locale=locale),
+            pseudo_locale=pseudo_locale, require_all=template_path == repo_root / "install.sh.in",
+        )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(result, encoding="utf-8")

@@ -4,7 +4,7 @@
     "note": "Keep the literal answer tokens. This prompt authorizes a local operation."
   },
   "installer-nor": {
-    "note": "Keep `{ $arg1 }` first so the message starts with `Neither`."
+    "note": "The caller chooses was-found or was-not-found. The subject may put its arguments in any order."
   },
   "installer-on-this-computer-the-solstone-app-won": {
     "kind": "operational-confirmation",

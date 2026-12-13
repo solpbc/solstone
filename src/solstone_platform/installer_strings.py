@@ -163,8 +163,6 @@ def render_installer_strings(
         )
         if context == "h" and rendered == "SOLSTONE_HELP":
             raise invalid(f"{key}: help text matches the heredoc delimiter")
-        if context == "g" and not rendered.startswith("Neither"):
-            raise invalid(f"{key}: missing the shell's Neither prefix")
         return rendered
 
     result = REFERENCE.sub(replace, source)
@@ -320,6 +318,268 @@ def locale_status(repo_root: Path, locale: str, ids: set[str] | None = None) -> 
         "stale": stale,
         "missing": missing,
     }
+
+
+# Packaged languages the installer can speak. en-US is the source catalog.
+QUALIFIED_LOCALES = ("es-419", "de", "it", "te", "th", "hi", "my", "zh-Hans", "fr")
+HELP_BLOCK = re.compile(
+    r"print_help\(\) \{\n(?P<indent> *)cat <<'SOLSTONE_HELP'\n(?P<body>.*)\nSOLSTONE_HELP\n\}",
+    re.DOTALL,
+)
+PRINTF_LINE = re.compile(
+    rf"""^(?P<indent>[ \t]*)printf (?P<quote>['"])@\{{(?P<key>{ID}):[pq](?P<raw> \[.*?\])?\}}@(?P=quote)(?P<rest>.*)$""",
+    re.MULTILINE,
+)
+RUNTIME_CONTEXTS = frozenset({"d", "b", "g", "t", "p", "q", "h"})
+
+
+def shell_single(text: str) -> str:
+    return "'" + text.replace("'", """'"'"'""") + "'"
+
+
+def quote_shell_arg(text: str) -> str:
+    # A source argument is a shell expression. `$` and `"` stay so a
+    # binding and a nested command substitution keep their own syntax.
+    # A backslash or backtick is data; no current argument uses either
+    # as syntax. Message bodies are quoted separately.
+    escaped = text.replace("\\", "\\\\").replace("`", "\\`")
+    return f'"{escaped}"'
+
+
+def message_command(pieces: list[str | int]) -> str:
+    if not pieces:
+        return "printf '%s' ''"
+    arguments = [
+        f'"${piece}"' if isinstance(piece, int) else shell_single(piece)
+        for piece in pieces
+    ]
+    return "printf '" + ("%s" * len(pieces)) + "' " + " ".join(arguments)
+
+
+def _index_set(pieces: list[str | int]) -> list[int]:
+    return sorted(piece for piece in pieces if isinstance(piece, int))
+
+
+def fresh_locale_messages(
+    repo_root: Path, locale: str, english: dict[str, list[str | int]],
+) -> dict[str, list[str | int]]:
+    """English sentences, overlaid with fresh translations in catalog order."""
+    path = repo_root / TRANSLATIONS_DIR / f"{locale}.ftl"
+    if not path.is_file():
+        return dict(english)
+    translated = read_catalog(path)
+    unknown = sorted(translated.keys() - english.keys())
+    if unknown:
+        raise invalid(f"{path}: unknown message IDs: {', '.join(unknown)}")
+    fresh = set(locale_status(repo_root, locale)["fresh"])
+    merged = dict(english)
+    for key, pieces in translated.items():
+        if key in fresh and _index_set(pieces) == _index_set(english[key]):
+            merged[key] = pieces
+    return merged
+
+
+def rewrite_printf_calls(source: str) -> str:
+    """Turn printf message refs into direct writes so a trailing newline survives."""
+
+    def replace(match: re.Match) -> str:
+        key = match.group("key")
+        raw = match.group("raw")
+        if raw:
+            try:
+                args = json.loads(raw)
+            except ValueError as err:
+                raise invalid(f"{key}: invalid source arguments") from err
+            if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+                raise invalid(f"{key}: source arguments must be strings")
+            if args == ["%s"]:
+                # The next shell word is the value that used to fill %s.
+                rendered = ""
+            elif any(arg == "%s" for arg in args):
+                raise invalid(f"{key}: mixed printf arguments")
+            else:
+                rendered = " " + " ".join(quote_shell_arg(arg) for arg in args)
+        else:
+            rendered = ""
+        indent = match.group("indent")
+        call = f"solstone_msg {key}{rendered}{match.group('rest')}"
+        if "/dev/tty" in match.group("rest"):
+            # macOS sh is bash 3.2. An assignment before a function survives
+            # the call there, so a later stderr sentence would follow the tty
+            # language. The subshell ends the assignment with the write.
+            return f"{indent}(SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG {call})"
+        return f"{indent}{call}"
+
+    return PRINTF_LINE.sub(replace, source)
+
+
+def rewrite_runtime_calls(source: str) -> str:
+    def replace(match: re.Match) -> str:
+        key, context, raw_args = match.groups()
+        if context not in {"d", "b", "g", "t"}:
+            return match.group(0)
+        try:
+            args = json.loads(raw_args) if raw_args else []
+        except ValueError as err:
+            raise invalid(f"{key}: invalid source arguments") from err
+        if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+            raise invalid(f"{key}: source arguments must be strings")
+        if context in {"b", "t"} and args:
+            raise invalid(f"{key}: this context does not take arguments")
+        quoted = " ".join(quote_shell_arg(arg) for arg in args)
+        return f"$(solstone_msg {key}" + (f" {quoted}" if quoted else "") + ")"
+
+    return REFERENCE.sub(replace, source)
+
+
+def bind_tty_messages(source: str) -> str:
+    """A prompt written to /dev/tty speaks the human language even when stderr is a file."""
+    lines = []
+    for line in source.split("\n"):
+        if "/dev/tty" in line and "$(solstone_msg " in line:
+            line = line.replace(
+                "$(solstone_msg ",
+                "$(SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG solstone_msg ",
+            )
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def keep_unknown_argument_newline(source: str) -> str:
+    """Keep a trailing newline in this one argument. Every other sentence stays lazy."""
+    needle = (
+        'report_exit "refusal" "unknown-argument" '
+        '"$(solstone_msg installer-unknown-argument "$1")"'
+    )
+    found = 0
+    lines = []
+    for line in source.split("\n"):
+        if needle not in line:
+            lines.append(line)
+            continue
+        found += 1
+        indent = line[:len(line) - len(line.lstrip(" \t"))]
+        lines.append(
+            indent + "_sol_unknown=$(solstone_msg installer-unknown-argument \"$1\"; printf '%s' x)"
+        )
+        lines.append(indent + 'report_exit "refusal" "unknown-argument" "${_sol_unknown%x}"')
+    if found != 1:
+        raise invalid("unknown-argument refusal was not the one written call")
+    return "\n".join(lines)
+
+
+def _heredoc_lines(delimiter: str, body: str, opening: str) -> list[str]:
+    if any(line == delimiter for line in body.split("\n")):
+        raise invalid(f"help text contains the heredoc delimiter {delimiter}")
+    return [opening, body, delimiter]
+
+
+def replace_help(source: str, repo_root: Path, english: dict[str, list[str | int]]) -> str:
+    found = HELP_BLOCK.search(source)
+    if found is None:
+        raise invalid("print_help heredoc not found")
+    body = found.group("body")
+    for ref in REFERENCE.finditer(body):
+        if ref.group(2) != "h":
+            raise invalid(f"{ref.group(1)}: help contains a non-help message")
+    english_body = render_installer_strings(body, english, pseudo_locale=False, require_all=False)
+    arms = [
+        "print_help() {",
+        "    if [ -t 1 ]; then",
+        "        _sol_help=$SOLSTONE_HUMAN_LANG",
+        "    else",
+        "        _sol_help=en-US",
+        "    fi",
+        '    case "$_sol_help" in',
+    ]
+    for locale in QUALIFIED_LOCALES:
+        catalog = fresh_locale_messages(repo_root, locale, english)
+        rendered = render_installer_strings(body, catalog, pseudo_locale=False, require_all=False)
+        if rendered == english_body:
+            continue
+        delimiter = "SOLSTONE_HELP_" + locale.replace("-", "_")
+        arms.append(f"        {locale})")
+        arms.extend(_heredoc_lines(delimiter, rendered, f"            cat <<'{delimiter}'"))
+        arms.append("            return")
+        arms.append("            ;;")
+    arms.append("    esac")
+    arms.extend(_heredoc_lines("SOLSTONE_HELP", english_body, "    cat <<'SOLSTONE_HELP'"))
+    arms.append("}")
+    return source[:found.start()] + "\n".join(arms) + source[found.end():]
+
+
+def reject_embedded_newlines(catalog: dict[str, list[str | int]], keys: set[str]) -> None:
+    """A runtime body keeps the one-line rule of every context that calls it."""
+    for key in keys:
+        pieces = catalog.get(key)
+        if pieces and any(isinstance(piece, str) and "\n" in piece for piece in pieces):
+            raise invalid(f"{key}: a message in this context must fit on one line")
+
+
+def emit_runtime_messages(
+    english: dict[str, list[str | int]],
+    locales: dict[str, dict[str, list[str | int]]],
+) -> str:
+    """One shell function. Translated arms differ from English and keep catalog order."""
+    lines = [
+        "# Translated sentences keep their apostrophes. Those characters are text.",
+        "# shellcheck disable=SC1112",
+        "solstone_msg() {",
+        "    SOLSTONE_MSG_ID=$1",
+        "    shift",
+        '    case "${SOLSTONE_LANG:-en-US}:$SOLSTONE_MSG_ID" in',
+    ]
+    for locale in QUALIFIED_LOCALES:
+        catalog = locales.get(locale)
+        if catalog is None:
+            continue
+        for key in sorted(english):
+            pieces = catalog.get(key, english[key])
+            if pieces == english[key]:
+                continue
+            lines.append(f"    {locale}:{key})")
+            lines.append("        " + message_command(pieces))
+            lines.append("        return ;;")
+    for key in sorted(english):
+        lines.append(f"    *:{key})")
+        lines.append("        " + message_command(english[key]))
+        lines.append("        return ;;")
+    lines.append("    esac")
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def apply_runtime_catalog(source: str, repo_root: Path, *, raw_hint: str, require_all: bool) -> str:
+    """Embed every fresh translation and leave parser, JSON, and the shared hint in English."""
+    english = read_catalog(repo_root / ENGLISH_CATALOG)
+    one_line = {
+        match.group(1)
+        for match in REFERENCE.finditer(source)
+        if match.group(2) in {"d", "b", "g", "t"}
+    }
+    render_installer_strings(source, english, pseudo_locale=False, require_all=require_all)
+    if raw_hint not in source:
+        raise invalid("shared install hint was not substituted")
+    rendered_hint = render_installer_strings(raw_hint, english, pseudo_locale=False, require_all=False)
+    source = source.replace(raw_hint, rendered_hint, 1)
+    source = replace_help(source, repo_root, english)
+    source = rewrite_printf_calls(source)
+    source = rewrite_runtime_calls(source)
+    source = keep_unknown_argument_newline(source)
+    source = bind_tty_messages(source)
+    leftover = [match.group(0) for match in REFERENCE.finditer(source) if match.group(2) in RUNTIME_CONTEXTS]
+    if leftover:
+        raise invalid("runtime rewrite left " + leftover[0])
+    source = render_installer_strings(source, english, pseudo_locale=False, require_all=False)
+    locales = {locale: fresh_locale_messages(repo_root, locale, english) for locale in QUALIFIED_LOCALES}
+    reject_embedded_newlines(english, one_line)
+    for catalog in locales.values():
+        reject_embedded_newlines(catalog, one_line)
+    function = emit_runtime_messages(english, locales)
+    needle = "\nmain() {\n"
+    if source.count(needle) != 1:
+        raise invalid("expected one main function")
+    return source.replace(needle, "\n" + function + "\nmain() {\n", 1)
 
 
 def _main(argv: list[str] | None = None) -> int:
