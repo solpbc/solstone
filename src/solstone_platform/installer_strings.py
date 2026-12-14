@@ -516,37 +516,204 @@ def reject_embedded_newlines(catalog: dict[str, list[str | int]], keys: set[str]
             raise invalid(f"{key}: a message in this context must fit on one line")
 
 
+# Separators catalog text cannot contain. Newlines and tabs can, and stay in the sentence.
+PACK_FS = "\x1c"
+PACK_US = "\x1f"
+PACK_RS = "\x1e"
+
+
+def pack_record(pieces: list[str | int], key: str) -> str:
+    parts: list[str] = []
+    for piece in pieces:
+        if isinstance(piece, int):
+            if piece < 1:
+                raise invalid(f"{key}: argument index must be positive")
+            parts.append(f"{PACK_RS}{piece}")
+            continue
+        if PACK_FS in piece or PACK_US in piece or PACK_RS in piece:
+            raise invalid(f"{key}: unsupported control character")
+        parts.append(piece)
+    return PACK_US.join(parts)
+
+
+def pack_language(
+    keys: list[str],
+    catalog: dict[str, list[str | int]],
+    english: dict[str, list[str | int]],
+) -> str:
+    return PACK_FS.join(pack_record(catalog.get(key, english[key]), key) for key in keys)
+
+
+def _pack_token(locale: str) -> str:
+    return "SOLSTONE_PACK_" + locale.replace("-", "_")
+
+
+def _load_name(locale: str) -> str:
+    return "_sol_load_" + locale.replace("-", "_")
+
+
+def _quoted_heredoc(command: str, delimiter: str, body: str) -> str:
+    if any(line == delimiter for line in body.split("\n")):
+        raise invalid(f"packed text contains the heredoc delimiter {delimiter}")
+    return f"{command} <<'{delimiter}'\n{body}\n{delimiter}\n"
+
+
+def number_runtime_calls(source: str, ids: list[str]) -> str:
+    """Replace literal message ids. The test seam's variable call stays an id."""
+    index = {key: str(number) for number, key in enumerate(ids, start=1)}
+    pattern = re.compile(rf"solstone_msg ({ID})")
+
+    def replace(match: re.Match) -> str:
+        key = match.group(1)
+        number = index.get(key)
+        if number is None:
+            raise invalid(f"{key}: not a runtime message")
+        return f"solstone_msg {number}"
+
+    return pattern.sub(replace, source)
+
+
 def emit_runtime_messages(
     english: dict[str, list[str | int]],
     locales: dict[str, dict[str, list[str | int]]],
 ) -> str:
-    """One shell function. Translated arms differ from English and keep catalog order."""
-    lines = [
-        "# Translated sentences keep their apostrophes. Those characters are text.",
-        "# shellcheck disable=SC1112",
-        "solstone_msg() {",
-        "    SOLSTONE_MSG_ID=$1",
-        "    shift",
-        '    case "${SOLSTONE_LANG:-en-US}:$SOLSTONE_MSG_ID" in',
+    """One shell function. Every language uses the same record numbers."""
+    keys = sorted(english)
+    languages = ("en-US", *QUALIFIED_LOCALES)
+    names = "\n".join(keys)
+    if any(line == "SOLSTONE_PACK_IDS" for line in names.split("\n")):
+        raise invalid("packed text contains the heredoc delimiter SOLSTONE_PACK_IDS")
+    parts = [
+        "# Packed sentences are data. This reader prints them and does not run them.",
+        "# packed-reader-start",
+        f"_sol_pack_fs='{PACK_FS}'",
+        f"_sol_pack_us='{PACK_US}'",
+        f"_sol_pack_rs='{PACK_RS}'",
+        "_sol_pack_nl='\n'",
+        "_sol_pack_load() {",
+        "    _sol_pack_blob=",
+        "    _sol_pack_sep=",
+        '    while IFS= read -r _sol_pack_line || [ -n "$_sol_pack_line" ]; do',
+        '        _sol_pack_blob="${_sol_pack_blob}${_sol_pack_sep}${_sol_pack_line}"',
+        '        _sol_pack_sep=$_sol_pack_nl',
+        "    done",
+        "}",
+        "_sol_pack_resolve() {",
+        "    _sol_pack_n=0",
+        "    _sol_pack_found=",
+        '    while IFS= read -r _sol_pack_name || [ -n "$_sol_pack_name" ]; do',
+        "        _sol_pack_n=$((_sol_pack_n + 1))",
+        '        if [ "$_sol_pack_name" = "$_sol_pack_id" ]; then',
+        '            _sol_pack_found=$_sol_pack_n',
+        "            break",
+        "        fi",
+        "    done <<'SOLSTONE_PACK_IDS'",
+        names,
+        "SOLSTONE_PACK_IDS",
+        '    if [ -n "$_sol_pack_found" ]; then',
+        '        _sol_pack_id=$_sol_pack_found',
+        "    else",
+        "        _sol_pack_id=",
+        "    fi",
+        "}",
+        "_sol_pack_select() {",
+        "    _sol_pack_left=$((_sol_pack_id - 1))",
+        '    _sol_pack_tail=$_sol_pack_blob',
+        '    while [ "$_sol_pack_left" -gt 0 ]; do',
+        '        case "$_sol_pack_tail" in',
+        '            *"$_sol_pack_fs"*)',
+        '                _sol_pack_tail=${_sol_pack_tail#*"$_sol_pack_fs"}',
+        "                ;;",
+        "            *)",
+        "                _sol_pack_tail=",
+        "                break",
+        "                ;;",
+        "        esac",
+        "        _sol_pack_left=$((_sol_pack_left - 1))",
+        "    done",
+        '    case "$_sol_pack_tail" in',
+        '        *"$_sol_pack_fs"*)',
+        '            _sol_pack_rec=${_sol_pack_tail%%"$_sol_pack_fs"*}',
+        "            ;;",
+        "        *)",
+        '            _sol_pack_rec=$_sol_pack_tail',
+        "            ;;",
+        "    esac",
+        "}",
     ]
-    for locale in QUALIFIED_LOCALES:
-        catalog = locales.get(locale)
-        if catalog is None:
-            continue
-        for key in sorted(english):
-            pieces = catalog.get(key, english[key])
-            if pieces == english[key]:
-                continue
-            lines.append(f"    {locale}:{key})")
-            lines.append("        " + message_command(pieces))
-            lines.append("        return ;;")
-    for key in sorted(english):
-        lines.append(f"    *:{key})")
-        lines.append("        " + message_command(english[key]))
-        lines.append("        return ;;")
-    lines.append("    esac")
-    lines.append("}")
-    return "\n".join(lines)
+    for locale in languages:
+        catalog = english if locale == "en-US" else locales.get(locale, english)
+        body = pack_language(keys, catalog, english)
+        parts.append(f"{_load_name(locale)}() {{")
+        parts.append(_quoted_heredoc("    _sol_pack_load", _pack_token(locale), body).rstrip("\n"))
+        parts.append("}")
+    select_arms = "\n".join(f"        {locale}) {_load_name(locale)} ;;" for locale in languages)
+    known = "|".join(languages)
+    parts.extend([
+        "solstone_msg() {",
+        "    _sol_pack_id=$1",
+        '    case "$_sol_pack_id" in',
+        '        ""|*[!0-9]*)',
+        "            _sol_pack_resolve",
+        "            ;;",
+        "    esac",
+        '    case "$_sol_pack_id" in',
+        '        ""|*[!0-9]*)',
+        "            return",
+        "            ;;",
+        "    esac",
+        "    shift",
+        '    _sol_pack_want=${SOLSTONE_LANG:-en-US}',
+        '    case "$_sol_pack_want" in',
+        f"        {known}) ;;",
+        "        *) _sol_pack_want=en-US ;;",
+        "    esac",
+        '    if [ "${_sol_pack_loaded:-}" != "$_sol_pack_want" ]; then',
+        '        case "$_sol_pack_want" in',
+        select_arms,
+        "        esac",
+        '        _sol_pack_loaded=$_sol_pack_want',
+        "    fi",
+        "    _sol_pack_select",
+        '    _sol_pack_tail=$_sol_pack_rec',
+        "    while :; do",
+        '        case "$_sol_pack_tail" in',
+        '            *"$_sol_pack_us"*)',
+        '                _sol_pack_piece=${_sol_pack_tail%%"$_sol_pack_us"*}',
+        '                _sol_pack_tail=${_sol_pack_tail#*"$_sol_pack_us"}',
+        "                _sol_pack_done=0",
+        "                ;;",
+        "            *)",
+        '                _sol_pack_piece=$_sol_pack_tail',
+        "                _sol_pack_done=1",
+        "                ;;",
+        "        esac",
+        '        case "$_sol_pack_piece" in',
+        '            "$_sol_pack_rs"*)',
+        '                _sol_pack_n=${_sol_pack_piece#"$_sol_pack_rs"}',
+        "                _sol_pack_k=0",
+        "                _sol_pack_val=",
+        '                for _sol_pack_arg in "$@"; do',
+        "                    _sol_pack_k=$((_sol_pack_k + 1))",
+        '                    if [ "$_sol_pack_k" -eq "$_sol_pack_n" ]; then',
+        '                        _sol_pack_val=$_sol_pack_arg',
+        "                        break",
+        "                    fi",
+        "                done",
+        "                printf '%s' \"$_sol_pack_val\"",
+        "                ;;",
+        "            *)",
+        "                printf '%s' \"$_sol_pack_piece\"",
+        "                ;;",
+        "        esac",
+        '        if [ "$_sol_pack_done" -eq 1 ]; then',
+        "            break",
+        "        fi",
+        "    done",
+        "}",
+        "# packed-reader-end",
+    ])
+    return "\n".join(parts) + "\n"
 
 
 def apply_runtime_catalog(source: str, repo_root: Path, *, raw_hint: str, require_all: bool) -> str:
@@ -571,11 +738,19 @@ def apply_runtime_catalog(source: str, repo_root: Path, *, raw_hint: str, requir
     if leftover:
         raise invalid("runtime rewrite left " + leftover[0])
     source = render_installer_strings(source, english, pseudo_locale=False, require_all=False)
+    # Ids come from the calls that remain after the hint and help are rendered.
+    message_ids = sorted(set(re.findall(rf"solstone_msg ({ID})", source)))
+    source = number_runtime_calls(source, message_ids)
     locales = {locale: fresh_locale_messages(repo_root, locale, english) for locale in QUALIFIED_LOCALES}
     reject_embedded_newlines(english, one_line)
     for catalog in locales.values():
         reject_embedded_newlines(catalog, one_line)
-    function = emit_runtime_messages(english, locales)
+    runtime_english = {key: english[key] for key in message_ids}
+    runtime_locales = {
+        locale: {key: catalog.get(key, english[key]) for key in message_ids}
+        for locale, catalog in locales.items()
+    }
+    function = emit_runtime_messages(runtime_english, runtime_locales)
     needle = "\nmain() {\n"
     if source.count(needle) != 1:
         raise invalid("expected one main function")

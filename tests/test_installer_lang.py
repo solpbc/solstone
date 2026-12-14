@@ -24,6 +24,7 @@ from solstone_platform.installer_strings import (
     REFERENCE,
     emit_runtime_messages,
     fresh_locale_messages,
+    number_runtime_calls,
     message_command,
     parse_pattern,
     quote_shell_arg,
@@ -178,6 +179,30 @@ def capture(argv, env, *, terminal, detach_stderr=False, devnull_stdin=False, ti
     finally:
         os.close(master)
     return os.waitstatus_to_exitcode(status), chunks.decode(errors="replace").replace("\r", ""), ""
+
+
+def _message_lines(script: str) -> dict[str, int]:
+    marker = "<<'SOLSTONE_PACK_IDS'\n"
+    start = script.index(marker) + len(marker)
+    end = script.index("\nSOLSTONE_PACK_IDS\n", start)
+    return {key: number for number, key in enumerate(script[start:end].split("\n"), start=1)}
+
+
+def _reader_without_payloads(script: str) -> str:
+    start = script.index("# packed-reader-start\n")
+    end = script.index("# packed-reader-end\n")
+    kept = []
+    skipping = None
+    for line in script[start:end].split("\n"):
+        if skipping is not None:
+            if line == skipping:
+                skipping = None
+            continue
+        if "<<'" in line:
+            skipping = line.split("<<'", 1)[1].split("'", 1)[0]
+            continue
+        kept.append(line)
+    return "\n".join(kept)
 
 
 def locale_path(directory, charmap):
@@ -366,8 +391,81 @@ class TestMessageData(unittest.TestCase):
             {"installer-example": ["found ", 1]},
             {"te": {"installer-example": ["కనబడింది ", 1]}},
         )
-        self.assertIn("te:installer-example", embedded)
         self.assertIn("కనబడింది ", embedded)
+        self.assertNotIn("te:installer-example", embedded)
+        proc = subprocess.run(
+            ["sh", "-c", embedded + "\nSOLSTONE_LANG=te\nsolstone_msg installer-example curl\n"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout, "కనబడింది curl")
+
+    def test_a_newline_stays_inside_its_sentence_and_arguments_follow_the_translation(self):
+        english = {
+            "installer-first": ["\nsolstone for linux:\n"],
+            "installer-second": ["plain"],
+            "installer-third": [1, " then ", 2],
+        }
+        telugu = {
+            "installer-first": ["\nlinux కోసం solstone:\n"],
+            "installer-second": ["తెలుగు"],
+            "installer-third": [2, " then ", 1],
+        }
+        script = emit_runtime_messages(english, {"te": telugu})
+        script += (
+            "SOLSTONE_LANG=te\n"
+            "solstone_msg installer-first\n"
+            "printf '%s' '---'\n"
+            "solstone_msg installer-second\n"
+            "printf '%s' '---'\n"
+            "solstone_msg installer-third AAA BBB\n"
+            "printf '%s' '---'\n"
+            "SOLSTONE_LANG=nope\n"
+            "solstone_msg installer-second\n"
+            "printf '%s' '---'\n"
+            "unset SOLSTONE_LANG\n"
+            "solstone_msg installer-third AAA BBB\n"
+        )
+        proc = subprocess.run(["sh", "-c", script], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(
+            proc.stdout,
+            "\nlinux కోసం solstone:\n---తెలుగు---BBB then AAA---plain---AAA then BBB",
+        )
+
+    def test_packed_text_is_printed_and_not_executed(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+            marker = str(Path(tmp) / "pwned")
+            literal = f"it's 100% `touch {marker}` $(touch {marker}) "
+            script = emit_runtime_messages(
+                {"installer-danger": [literal, 1]},
+                {},
+            )
+            script += "solstone_msg installer-danger MID\n"
+            proc = subprocess.run(["sh", "-c", script], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout, literal + "MID")
+            self.assertFalse((Path(tmp) / "pwned").exists())
+
+    def test_a_packed_line_cannot_close_the_heredoc(self):
+        with self.assertRaisesRegex(Refusal, "heredoc delimiter"):
+            emit_runtime_messages({"installer-example": ["SOLSTONE_PACK_en_US"]}, {})
+        with self.assertRaisesRegex(Refusal, "heredoc delimiter"):
+            emit_runtime_messages({"installer-example": ["before\nSOLSTONE_PACK_en_US\nafter"]}, {})
+
+    def test_a_shorter_message_id_is_not_a_prefix_of_a_longer_one(self):
+        numbered = number_runtime_calls(
+            "solstone_msg installer-a\nsolstone_msg installer-a-long\n"
+            'solstone_msg "$SOLSTONE_TEST_SHOW" "$@"',
+            ["installer-a", "installer-a-long"],
+        )
+        self.assertEqual(
+            numbered,
+            "solstone_msg 1\nsolstone_msg 2\n" 'solstone_msg "$SOLSTONE_TEST_SHOW" "$@"',
+        )
+        with self.assertRaisesRegex(Refusal, "not a runtime message"):
+            number_runtime_calls("solstone_msg installer-usage", ["installer-a"])
 
     def test_a_parameter_default_still_escapes_a_brace_on_the_preview_path(self):
         rendered = render_installer_strings(
@@ -388,6 +486,7 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
         cls.production = cls.work / "install.sh"
         build_installer(REPO_ROOT, cls.dev)
         build_installer(REPO_ROOT, cls.production, is_production=True)
+        cls.lines = _message_lines(cls.production.read_text(encoding="utf-8"))
         for path in (cls.dev, cls.production):
             proc = subprocess.run(["sh", "-n", str(path)], capture_output=True, text=True)
             if proc.returncode != 0:
@@ -531,6 +630,18 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
                 if catalog[key] != self.english[key]:
                     self.assertNotEqual(self.show(key, args, locale), english_order)
 
+    def test_menu_headers_and_the_receipt_line_keep_their_newlines(self):
+        self.assertEqual(self.show("installer-solstone-for-linux", (), "en-US"), "\nsolstone for linux:\n")
+        self.assertEqual(
+            self.show("installer-an-empty-package-receipt-was-left-at", ("/var/empty",), "en-US"),
+            "an empty package receipt was left at /var/empty\n",
+        )
+        self.assertEqual(self.show("installer-solstone-for-linux", (), "te"), "\nlinux కోసం solstone:\n")
+        self.assertEqual(
+            self.show("installer-an-empty-package-receipt-was-left-at", ("/var/empty",), "te"),
+            "ఖాళీ ప్యాకేజీ రిసీప్ట్ ఇక్కడ వదిలివేయబడింది: /var/empty\n",
+        )
+
     def test_yes_approves_and_the_telugu_word_does_not(self):
         def consent(answer):
             env = os.environ.copy()
@@ -547,16 +658,18 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
         catalog = read_locale_catalog(REPO_ROOT, "te")
         self.assertEqual(prompt, speak(catalog["installer-run-this-package-command-answer-or"], "yes", "no"))
         text = self.dev.read_text(encoding="utf-8")
+        prompt = self.lines["installer-run-this-package-command-answer-or"]
         self.assertEqual(
             text.count(
                 'printf \'%s\\n\' "$(SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG '
-                'solstone_msg installer-run-this-package-command-answer-or "yes" "no")" > /dev/tty'
+                f'solstone_msg {prompt} "yes" "no")" > /dev/tty'
             ),
             2,
         )
         self.assertEqual(
             text.count(
-                'printf \'%s\\n\' "$(solstone_msg installer-run-this-package-command-answer-or "yes" "no")" >&2'
+                'printf \'%s\\n\' "$(solstone_msg '
+                f'{prompt} "yes" "no")" >&2'
             ),
             2,
         )
@@ -724,11 +837,12 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
 
     def test_menus_are_direct_writes_and_the_hint_calls_are_shell(self):
         text = self.dev.read_text(encoding="utf-8")
-        wrapped = "(SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG solstone_msg installer-solstone-for-linux > /dev/tty)\n"
+        line = self.lines["installer-solstone-for-linux"]
+        wrapped = f"(SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG solstone_msg {line} > /dev/tty)\n"
         self.assertIn(wrapped, text)
         self.assertIn(wrapped, self.production.read_text(encoding="utf-8"))
         self.assertNotIn(" SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG solstone_msg", text)
-        self.assertNotIn("$(solstone_msg installer-solstone-for-linux)", text)
+        self.assertNotIn(f"$(solstone_msg {line})", text)
         self.assertIn('$(install_hint "$rmp_package" "$(os_release_path)")', text)
         self.assertIn('$(native_recovery "$rcr_component")', text)
         self.assertNotIn('install_hint \\"', text)
@@ -739,14 +853,16 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
 
     def test_a_failure_sentence_is_not_prepared_before_its_command(self):
         text = self.production.read_text(encoding="utf-8")
+        mount = self.lines["installer-could-not-prepare-a-mount-point-for"]
+        unknown = self.lines["installer-unknown-argument"]
         self.assertIn(
             'mkdir "$mic_mount" || macos_refuse mount-failed '
-            '"$(solstone_msg installer-could-not-prepare-a-mount-point-for "$MAC_COMPONENT_NAME")"',
+            f'"$(solstone_msg {mount} "$MAC_COMPONENT_NAME")"',
             text,
         )
         self.assertNotRegex(text, r"_sol_m[0-9]")
         self.assertIn(
-            "_sol_unknown=$(solstone_msg installer-unknown-argument \"$1\"; printf '%s' x)",
+            f"_sol_unknown=$(solstone_msg {unknown} \"$1\"; printf '%s' x)",
             text,
         )
         self.assertIn('report_exit "refusal" "unknown-argument" "${_sol_unknown%x}"', text)
@@ -780,6 +896,45 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
             rendered_token = render_installer_strings(token, self.english, pseudo_locale=False, require_all=False)
             self.assertIn(rendered_token, text)
         self.assertIn("duplicate-key", text)
+        self.assertIn("<<'SOLSTONE_HELP'", text)
+        for locale in QUALIFIED_LOCALES:
+            self.assertIn("SOLSTONE_HELP_" + locale.replace("-", "_"), text)
+        calls = re.findall(r"solstone_msg ([^ \n);]+)", text)
+        non_decimal = [call for call in calls if not call.isdigit()]
+        self.assertEqual(non_decimal, ['"$SOLSTONE_TEST_SHOW"'])
+        reader = _reader_without_payloads(text)
+        for word in ("eval", "source", "gzip", "base64", "python3", "python", "sed", "awk"):
+            self.assertNotIn(word, reader, word)
+        self.assertNotRegex(reader, r"(?m)^[ \t]*\.[ \t]")
+        self.assertIn("printf '%s'", reader)
+
+    def test_the_production_installer_fits_the_released_updater_and_repeats(self):
+        first = self.production.read_bytes()
+        self.assertLessEqual(len(first), 1048576, len(first))
+        other = self.work / "install-again.sh"
+        build_installer(REPO_ROOT, other, is_production=True)
+        second = other.read_bytes()
+        self.assertEqual(first, second)
+
+    def test_an_oversized_production_build_leaves_the_output_alone(self):
+        import tools.build_installer as builder
+        marker = self.work / "marker.sh"
+        marker.write_text("marker-bytes\n", encoding="utf-8")
+        fresh = self.work / "absent.sh"
+        original = builder.INSTALLER_SIZE_LIMIT
+        builder.INSTALLER_SIZE_LIMIT = 1
+        try:
+            with self.assertRaisesRegex(Refusal, "installer-too-large"):
+                build_installer(REPO_ROOT, marker, is_production=True)
+            self.assertEqual(marker.read_text(encoding="utf-8"), "marker-bytes\n")
+            with self.assertRaisesRegex(Refusal, "installer-too-large"):
+                build_installer(REPO_ROOT, fresh, is_production=True)
+            self.assertFalse(fresh.exists())
+            dev = self.work / "dev-under-a-forced-ceiling.sh"
+            build_installer(REPO_ROOT, dev, is_production=False)
+            self.assertGreater(dev.stat().st_size, 1)
+        finally:
+            builder.INSTALLER_SIZE_LIMIT = original
 
     def test_production_refuses_a_pseudo_locale_and_a_single_locale(self):
         path = self.work / "refused.sh"
@@ -838,10 +993,9 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
                 if locale == "te":
                     self.assertNotIn("solstone for mac:", out)
         text = self.dev.read_text(encoding="utf-8")
-        self.assertNotIn(
-            "SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG solstone_msg installer-no-component-selection-was-made",
-            text,
-        )
+        made = self.lines["installer-no-component-selection-was-made"]
+        self.assertNotIn(f"SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG solstone_msg {made}", text)
+        self.assertIn(f"$(solstone_msg {made})", text)
 
     def test_a_mac_refusal_after_the_menu_keeps_stderr_english(self):
         """A tty menu must not leave its language on the refusal that follows."""

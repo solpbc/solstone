@@ -20,7 +20,7 @@ from solstone_platform.installer_strings import (
     update_source_lock,
 )
 from solstone_platform.refusals import Refusal
-from tools.build_installer import build_installer
+from tools.build_installer import build_installer, refuse_oversized_installer
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,6 +50,14 @@ class TestInstallerStrings(unittest.TestCase):
     def test_direct_json_notice_refuses_characters_that_require_runtime_escaping(self):
         with self.assertRaisesRegex(Refusal, "unsupported character in a JSON notice"):
             self.render('@{installer-example:n}@', 'a "quoted" notice')
+
+    def test_the_size_limit_counts_utf8_bytes(self):
+        refuse_oversized_installer("x" * 1048576, limit=1048576)
+        refuse_oversized_installer("é" * 524288, limit=1048576)
+        with self.assertRaisesRegex(Refusal, "installer-too-large"):
+            refuse_oversized_installer("x" * 1048577, limit=1048576)
+        with self.assertRaisesRegex(Refusal, "installer-too-large"):
+            refuse_oversized_installer("é" * 1048576, limit=1048576)
 
     def test_production_refuses_the_scratch_locale(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:

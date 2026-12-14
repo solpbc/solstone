@@ -133,6 +133,16 @@ def install_hint_block(repo_root: Path) -> str:
     return content[:-1]
 
 
+# Released Linux updaters reject a script above this many UTF-8 bytes.
+INSTALLER_SIZE_LIMIT = 1048576
+
+
+def refuse_oversized_installer(script: str, *, limit: int) -> None:
+    size = len(script.encode("utf-8"))
+    if size > limit:
+        raise Refusal("installer-too-large", f"installer is {size} bytes; the limit is {limit}")
+
+
 def build_installer(
     repo_root: Path,
     output_path: Path,
@@ -272,6 +282,9 @@ def build_installer(
             result, read_locale_catalog(repo_root, locale=locale),
             pseudo_locale=pseudo_locale, require_all=template_path == repo_root / "install.sh.in",
         )
+
+    if is_production:
+        refuse_oversized_installer(result, limit=INSTALLER_SIZE_LIMIT)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(result, encoding="utf-8")
