@@ -80,6 +80,25 @@ def locale_stub(directory, body):
     return str(directory)
 
 
+def pack_ids(script):
+    marker = "<<'SOLSTONE_PACK_IDS'\n"
+    start = script.index(marker) + len(marker)
+    end = script.index("\nSOLSTONE_PACK_IDS\n", start)
+    return script[start:end].split("\n")
+
+
+def message_number(script, key):
+    return str(pack_ids(script).index(key) + 1)
+
+
+def packed_record(script, locale, key):
+    token = "SOLSTONE_PACK_" + locale.replace("-", "_")
+    marker = f"<<'{token}'\n"
+    start = script.index(marker) + len(marker)
+    end = script.index(f"\n{token}\n", start)
+    return script[start:end].split("\x1c")[pack_ids(script).index(key)]
+
+
 def absent_tools(directory):
     directory.mkdir(parents=True)
     for name in ("sh", "tr", "env", "grep"):
@@ -302,14 +321,17 @@ class TestLocalePrecedence(HermeticInstallerTestCase):
 
     def test_mac_list_still_reports_on_stderr(self):
         self.assertIn('printf "%s\\n" "$1" >&2', self.script)
+        listed = message_number(self.script, "installer-available-mac-components-journal-app-solstone-app")
         self.assertIn(
-            'macos_report_exit success list "$(solstone_msg installer-available-mac-components-journal-app-solstone-app)"',
+            f'macos_report_exit success list "$(solstone_msg {listed})"',
             self.script,
         )
 
     def test_neither_is_a_fresh_embedded_word(self):
-        self.assertIn('_sol_neither="$(solstone_msg installer-neither)"', self.script)
-        self.assertIn('$(solstone_msg installer-nor "$_sol_neither" "curl" "wget")', self.script)
+        neither = message_number(self.script, "installer-neither")
+        nor = message_number(self.script, "installer-nor")
+        self.assertIn(f'_sol_neither="$(solstone_msg {neither})"', self.script)
+        self.assertIn(f'$(solstone_msg {nor} "$_sol_neither" "curl" "wget")', self.script)
         self.assertNotIn('"Neither"', self.script)
         for locale, (word, found) in REVIEWED.items():
             catalog = read_locale_catalog(REPO_ROOT, locale)
@@ -317,7 +339,7 @@ class TestLocalePrecedence(HermeticInstallerTestCase):
             self.assertEqual(speak(catalog["installer-was-found"]), found)
             indexes = sorted(piece for piece in catalog["installer-nor"] if isinstance(piece, int))
             self.assertEqual(indexes, [1, 2, 3])
-            self.assertIn(f"{locale}:installer-neither)", self.script)
+            self.assertIn(word, packed_record(self.script, locale, "installer-neither"))
             self.assertNotIn("Neither", word)
 
     def refusal(self, locale, *, terminal):
