@@ -634,6 +634,7 @@ installer-needs-an-absolute-directory = { $arg1 } के लिए डायर�
 
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } के लिए { $arg3 } चाहिए, जो नहीं मिला। कुछ नहीं बदला गया। ठीक करने के लिए { $arg4 } छोड़ दें। इंस्टॉलर अपना डिफ़ॉल्ट ट्री रूट इस्तेमाल करेगा।
 
+installer-neither = न तो
 installer-never-open-the-component-menu-select-components = घटकों का मेनू कभी न खोलें। सीधे घटक चुनें।
 
 installer-next-open-solstone-from-your-app-menu = अब ऐप मेनू से solstone खोलें। उसका "जर्नल" टैब इस कंप्यूटर पर जर्नल ढूँढ़ता है या दूसरे कंप्यूटर के जर्नल का जोड़ी बनाने वाला लिंक लेता है।

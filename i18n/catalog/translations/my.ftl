@@ -634,6 +634,7 @@ installer-needs-an-absolute-directory = { $arg1 } အတွက် ဖိုင�
 
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } အတွက် လိုအပ်သည့် { $arg3 } ကို ရှာမတွေ့ပါ။ ဘာကိုမျှ မပြောင်းထားပါ။ ပြင်ရန် { $arg4 } ကို ချန်ခဲ့ပါ။ ထည့်သွင်းရေးပရိုဂရမ်က မူလ ဖိုင်အဆင့်ဆင့် လမ်းကြောင်းကို သုံးမည်။
 
+installer-neither = တို့ကို
 installer-never-open-the-component-menu-select-components = အစိတ်အပိုင်း မီနူးကို မဖွင့်ပါ။ အစိတ်အပိုင်းများကို အတိအကျ ရွေးပါ။
 
 installer-next-open-solstone-from-your-app-menu = နောက်တစ်ဆင့် — အက်ပ်မီနူးမှ solstone ကို ဖွင့်ပါ။ ၎င်း၏ ဂျာနယ်တဘ်က ဤကွန်ပျူတာရှိ ဂျာနယ်ကို ရှာပေးသည် သို့မဟုတ် အခြားကွန်ပျူတာရှိ ဂျာနယ်မှ တွဲချိတ်လင့်ခ်ကို လက်ခံသည်။
@@ -648,7 +649,7 @@ installer-noncanonical-checksum-line = စံပုံစံမလိုက်�
 
 installer-noncanonical-release-line = စံပုံစံမလိုက်သော ဖြန့်ချိမှု စာကြောင်း
 
-installer-nor = { $arg1 } { $arg2 }၊ { $arg3 }
+installer-nor = { $arg2 } နှင့် { $arg3 } { $arg1 }
 
 installer-notarized-app-bundles-in-app-updates-remain = { $arg1 } ရှိ notarization အတည်ပြုထားသည့် အက်ပ်စုစည်းဖိုင်များ ဖြစ်သည်။ အပ်ဒိတ်များကို အက်ပ်တစ်ခုချင်း၏ အတွင်း၌သာ လုပ်ဆောင်သည်။
 
@@ -1085,7 +1086,7 @@ installer-verify-and-preview-without-changing-the-installation = ထည့်သ
 
 installer-verify-the-journal-installation-before-removing-it = Journal ထည့်သွင်းမှုကို မဖယ်ရှားမီ စစ်ဆေးအတည်ပြုပါ။
 
-installer-was-found = တို့ နှစ်ခုလုံး မတွေ့ပါ
+installer-was-found = မတွေ့ပါ
 
 installer-was-not-found = ကို မတွေ့ပါ
 

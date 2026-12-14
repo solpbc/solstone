@@ -638,6 +638,7 @@ installer-needs-an-absolute-directory = { $arg1 } braucht einen absoluten Verzei
 
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } setzt { $arg3 } voraus. Das Programm fehlt. Es wurde nichts geändert. Lass { $arg4 } weg, damit das Installationsprogramm standardmäßig im Verzeichnisbaum installiert.
 
+installer-neither = Weder
 installer-never-open-the-component-menu-select-components = das Komponentenmenü nie öffnen; Komponenten ausdrücklich auswählen
 
 installer-next-open-solstone-from-your-app-menu = als Nächstes: öffne solstone über dein App-Menü. ihr Journal-Tab findet ein Journal auf diesem Computer oder nimmt einen Kopplungslink von einem auf einem anderen Computer.

@@ -634,6 +634,7 @@ installer-needs-an-absolute-directory = { $arg1 } nécessite un répertoire abso
 
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } nécessite { $arg3 }, qui est introuvable. Rien n’a changé. Pour corriger, omets { $arg4 }, et l’installateur utilise son installation dans l’arborescence par défaut.
 
+installer-neither = Ni
 installer-never-open-the-component-menu-select-components = ne jamais ouvrir le menu des composants. sélectionner explicitement les composants
 
 installer-next-open-solstone-from-your-app-menu = ensuite, ouvre solstone depuis le menu de tes apps. son onglet journal trouve un journal sur cet ordinateur ou accepte le lien d’association d’un journal sur un autre ordinateur.

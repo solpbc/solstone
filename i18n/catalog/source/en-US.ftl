@@ -316,6 +316,7 @@ installer-needs-a-value = { $arg1 } needs a value
 installer-needs-a-value-see = { $arg1 } needs a value; see { $arg2 }
 installer-needs-an-absolute-directory = { $arg1 } needs an absolute directory
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } needs { $arg3 }, which was not found. Nothing was changed. To fix: leave out { $arg4 }, and the installer uses its default tree route.
+installer-neither = Neither
 installer-never-open-the-component-menu-select-components = never open the component menu; select components explicitly
 installer-next-open-solstone-from-your-app-menu = next: open solstone from your app menu. its journal tab finds a journal on this computer, or takes a pairing link from one on another computer.
 installer-no-component-selection-was-made = No component selection was made

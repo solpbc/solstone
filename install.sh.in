@@ -819,7 +819,8 @@ detect_fetch_tool() {
     elif command -v wget >/dev/null 2>&1; then
         FETCH_TOOL="wget"
     else
-        refuse_missing_prerequisite "missing-fetch-tool" neither "@{installer-nor:g ["Neither", "curl", "wget"]}@" curl "@{installer-one-of-them-is-needed-to-download:d}@"
+        _sol_neither="@{installer-neither:d}@"
+        refuse_missing_prerequisite "missing-fetch-tool" neither "@{installer-nor:g ["$_sol_neither", "curl", "wget"]}@" curl "@{installer-one-of-them-is-needed-to-download:d}@"
     fi
 }
 
@@ -8044,7 +8045,7 @@ package_reply_is_yes() {
 }
 
 # UTF-8 is usable when the charmap says so. A missing charmap falls back to the
-# locale name, so C.UTF-8 still counts and plain C does not.
+# first nonempty of LC_ALL, LC_CTYPE, and LANG. C beats a later UTF-8 name.
 solstone_utf8_usable() {
     if command -v locale >/dev/null 2>&1; then
         _sol_charmap=$(locale charmap 2>/dev/null) || _sol_charmap=
@@ -8055,9 +8056,18 @@ solstone_utf8_usable() {
             return 1
         fi
     fi
-    case ${LC_ALL-} in *UTF-8*|*utf8*) return 0 ;; esac
-    case ${LC_CTYPE-} in *UTF-8*|*utf8*) return 0 ;; esac
-    case ${LANG-} in *UTF-8*|*utf8*) return 0 ;; esac
+    if [ -n "${LC_ALL-}" ]; then
+        _sol_locale_name=$LC_ALL
+    elif [ -n "${LC_CTYPE-}" ]; then
+        _sol_locale_name=$LC_CTYPE
+    elif [ -n "${LANG-}" ]; then
+        _sol_locale_name=$LANG
+    else
+        _sol_locale_name=
+    fi
+    case $_sol_locale_name in
+        *UTF-8*|*utf8*) return 0 ;;
+    esac
     return 1
 }
 
@@ -8156,8 +8166,9 @@ solstone_match_tag() {
     if [ -n "$_sol_script" ]; then
         _sol_max=$_sol_script
     elif [ "$_sol_lang" = zh ]; then
+        # No script in the tag. These regions are Hant; the rest are Hans.
         case $_sol_region in
-            TW|HK|MO) _sol_max=hant ;;
+            AU|BN|GB|GF|HK|ID|MO|PA|PF|PH|PZ|SR|TH|TW|UK|US|VD|VN|036|096|158|254|258|344|360|446|591|608|704|740|764|826|840) _sol_max=hant ;;
             *) _sol_max=hans ;;
         esac
     else
@@ -8180,7 +8191,7 @@ solstone_match_tag() {
     fi
     if [ "$_sol_lang" = es ] && [ "$_sol_max" = latn ] && [ -n "$_sol_region" ]; then
         case $_sol_region in
-            AR|BO|BR|BZ|CL|CO|CR|CU|DO|EC|GT|HN|JP|MX|NI|PA|PE|PR|PY|SV|US|UY|VE)
+            419|AR|BO|BR|BZ|CL|CO|CR|CU|DO|EC|GT|HN|JP|MX|NI|PA|PE|PR|PY|SV|US|UY|VE)
                 printf '%s\n' es-419
                 return
                 ;;
@@ -8208,10 +8219,26 @@ solstone_match_tag() {
     printf '%s\n' en-US
 }
 
+# The tag the person asked for, before any decision about which stream may show it.
+solstone_human_tag() {
+    if [ -n "$SOLSTONE_EXPLICIT_LANG" ]; then
+        _sol_pick=$SOLSTONE_EXPLICIT_LANG
+    elif [ -n "${LC_ALL:-}" ]; then
+        _sol_pick=$LC_ALL
+    elif [ -n "${LC_MESSAGES:-}" ]; then
+        _sol_pick=$LC_MESSAGES
+    else
+        _sol_pick=${LANG:-}
+    fi
+    solstone_match_tag "$_sol_pick"
+}
+
 # Pick the language. Stderr uses it only when stderr is a terminal. A prompt
 # on /dev/tty and help on a terminal use the human language either way. The
 # value is not exported, and the caller's SOLSTONE_INSTALL_LANG is cleared
-# so only the journal bootstrap is given one.
+# so only the journal bootstrap is given one. With no controlling terminal the
+# human tag stays English; a caller that writes to a tty of its own resolves
+# the tag there.
 solstone_prepare_lang() {
     SOLSTONE_LANG=en-US
     SOLSTONE_HUMAN_LANG=en-US
@@ -8224,16 +8251,7 @@ solstone_prepare_lang() {
     done
     solstone_utf8_usable || return 0
     solstone_have_terminal || return 0
-    if [ -n "$SOLSTONE_EXPLICIT_LANG" ]; then
-        _sol_pick=$SOLSTONE_EXPLICIT_LANG
-    elif [ -n "${LC_ALL:-}" ]; then
-        _sol_pick=$LC_ALL
-    elif [ -n "${LC_MESSAGES:-}" ]; then
-        _sol_pick=$LC_MESSAGES
-    else
-        _sol_pick=${LANG:-}
-    fi
-    SOLSTONE_HUMAN_LANG=$(solstone_match_tag "$_sol_pick")
+    SOLSTONE_HUMAN_LANG=$(solstone_human_tag)
     if [ -t 2 ]; then
         SOLSTONE_LANG=$SOLSTONE_HUMAN_LANG
     fi
@@ -8403,12 +8421,21 @@ main() {
                     "$(cat "${manifest_dir}/components/desktop/version" 2>/dev/null || echo "")"
             fi
         else
+            # These lines go to stdout. prepare_lang leaves the human tag
+            # English when there is no controlling terminal, so a stdout tty
+            # resolves the tag for this write only.
+            _sol_list_saved=$SOLSTONE_LANG
+            SOLSTONE_LANG=en-US
+            if [ -t 1 ] && [ "$OPT_NON_INTERACTIVE" -eq 0 ] && solstone_utf8_usable; then
+                SOLSTONE_LANG=$(solstone_human_tag)
+            fi
             printf "@{installer-solstone-platform-catalogue:p}@"
             printf "@{installer-journal-solstone-journal-role-journal-cli-version:p ["%s"]}@" "$(cat "${manifest_dir}/components/journal/version" 2>/dev/null || echo "")"
             printf "@{installer-desktop-solstone-desktop-role-desktop-version:p ["%s"]}@" "$(cat "${manifest_dir}/components/desktop/version" 2>/dev/null || echo "")"
             if [ "$catalogue_has_tmux" -eq 1 ]; then
                 printf "@{installer-tmux-solstone-tmux-integration-role-tmux-version:p ["%s"]}@" "$(cat "${manifest_dir}/components/tmux/version" 2>/dev/null || echo "")"
             fi
+            SOLSTONE_LANG=$_sol_list_saved
         fi
         cleanup_scratch
         exit 0

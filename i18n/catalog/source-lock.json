@@ -4482,6 +4482,20 @@
         "zh-Hans": "3bd8c98577d4c8ea4ab9f3df1644b2c3c1f9f5edead3168f55a884455911ba2c"
       }
     },
+    "installer-neither": {
+      "source": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+      "translations": {
+        "de": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "es-419": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "fr": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "hi": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "it": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "my": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "te": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "th": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f",
+        "zh-Hans": "9957d09c21ebc6cad181d56bc43cbd9bde18999c98bd708a416c29fcd3705b7f"
+      }
+    },
     "installer-never-open-the-component-menu-select-components": {
       "source": "916f5887d402670549f8125263956de86960fbc703bff1029337e4073a485bff",
       "translations": {

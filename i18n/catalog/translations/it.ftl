@@ -318,6 +318,7 @@ installer-needs-a-value = { $arg1 } richiede un valore
 installer-needs-a-value-see = { $arg1 } richiede un valore; vedi { $arg2 }
 installer-needs-an-absolute-directory = { $arg1 } richiede il percorso assoluto di una directory
 installer-needs-which-was-not-found-nothing-was = Per { $arg1 } { $arg2 } serve { $arg3 }, che non è stato trovato. Non è stato modificato nulla. Ometti { $arg4 } per usare la modalità predefinita di installazione nell'albero delle directory.
+installer-neither = Né
 installer-never-open-the-component-menu-select-components = non aprire mai il menu dei componenti; seleziona i componenti in modo esplicito
 installer-next-open-solstone-from-your-app-menu = poi apri solstone dal menu delle app. la scheda del diario trova un diario su questo computer o accetta un link di abbinamento da un diario su un altro computer.
 installer-no-component-selection-was-made = Non hai selezionato alcun componente

@@ -634,6 +634,7 @@ installer-needs-an-absolute-directory = { $arg1 } requiere la ruta absoluta a un
 
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } requiere { $arg3 }, pero no se encontró. No se cambió nada. Omite { $arg4 } para que el instalador use su ruta de árbol predeterminada.
 
+installer-neither = Ni
 installer-never-open-the-component-menu-select-components = omite el menú de componentes y exige que indiques qué componentes instalar
 
 installer-next-open-solstone-from-your-app-menu = siguiente: abre solstone desde el menú de apps. la pestaña del diario encuentra un diario en esta computadora o acepta un enlace de vinculación de uno en otra computadora.
@@ -1085,7 +1086,7 @@ installer-verify-and-preview-without-changing-the-installation = verificar y pre
 
 installer-verify-the-journal-installation-before-removing-it = Verifica la instalación del diario antes de quitarla.
 
-installer-was-found = se encontró
+installer-was-found = se encontraron
 
 installer-was-not-found = no se encontró
 
