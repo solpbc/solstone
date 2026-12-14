@@ -45,7 +45,8 @@ def main() -> int:
     for path in sorted(repo_root.rglob("*")):
         if not path.is_file():
             continue
-        if any(part in (".git", "__pycache__", "testdata") for part in path.parts):
+        # dist/ is build output. A packed sentence may end with a space.
+        if any(part in (".git", "__pycache__", "testdata", "dist") for part in path.parts):
             continue
 
         if path.suffix in TEXT_EXTS or path.name in TEXT_EXTS:
