@@ -439,6 +439,9 @@ class TestListFollowsStdout(HermeticInstallerTestCase):
                             env.pop(key, None)
                         env.update(extra)
                         env["PATH"] = extra["PATH"]
+                        # macOS sh refuses an explicit prefix before --list.
+                        # The test seam keeps this invocation on the Linux catalogue path.
+                        env["SOLSTONE_TEST_HOST_OS"] = "Linux"
                         return run_setsid(
                             [str(installer), *args, "--prefix", str(prefix)],
                             env,
