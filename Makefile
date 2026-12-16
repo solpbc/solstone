@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 sol pbc
 
-.PHONY: all agent-setup build build-installer build-installer-dev check-installer-catalog test qualify lint format ci
+.PHONY: all agent-setup build build-installer build-installer-dev check-installer-catalog check-installer-revision test qualify lint format ci
 
 LOCALE ?= es-419
 
@@ -35,6 +35,9 @@ lint:
 format:
 	python3 tools/formatcheck.py
 
-ci: build lint format test qualify check-installer-catalog
+check-installer-revision:
+	python3 tools/check_installer_revision.py
+
+ci: check-installer-revision build lint format test qualify check-installer-catalog
 	python3 tools/secretscan.py
 	@echo "All CI gates passed successfully."
