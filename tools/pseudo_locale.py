@@ -54,9 +54,10 @@ from tools.build_installer import build_installer, install_hint_block
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OPEN_MARK = "\u27e6"
 CLOSE_MARK = "\u27e7"
-EXPECTED_SCENARIO_COUNT = 29
-# Non-catalog tokens permitted outside pseudo brackets in specific CLI positions.
-# Never add generic UI English prose words here.
+EXPECTED_SCENARIO_COUNT = 30
+# Non-catalog technical tokens permitted outside pseudo brackets in CLI positions.
+# Never add common UI English prose words (`install`, `upgrade`, `uninstall`, `yes`, `no`,
+# `open`, `update`, `options`, `all`, `on`, `off`, `list`, `package`, `tree`, etc.) here.
 URL_RE = re.compile(r"https?://[^\s'\",;()]+")
 FLAG_RE = re.compile(r"(?<![A-Za-z0-9])--?[A-Za-z][A-Za-z0-9-]*")
 PATH_RE = re.compile(r"(?:\$HOME|~)?(?:/[A-Za-z0-9._-]+)+/?")
@@ -79,9 +80,6 @@ EXACT_SHELL_TOKENS = frozenset({
     "pacman",
     "sudo",
     "ssh",
-    "open",
-    "update",
-    "options",
     "LIST",
     "DIR",
     "ROUTE",
@@ -94,25 +92,16 @@ EXACT_SHELL_TOKENS = frozenset({
     "HTTP",
     "SHA",
     "Finder",
-    "Enter",
-    "yes",
-    "no",
-    "all",
     "cli",
     "journal",
     "desktop",
     "tmux",
     "app",
-    "tree",
-    "package",
     "deb",
-    "rpm",
-    "release",
-    "staging",
     "dev",
-    "latest",
     "Linux",
     "macOS",
+    "Darwin",
     "YOUR_LOGIN",
     "JOURNAL_COMPUTER",
     "x",
@@ -132,44 +121,16 @@ EXACT_SHELL_TOKENS = frozenset({
     "solstone.me",
     "vit",
     "env",
-    "init",
-    "network",
     "x86_64",
     "aarch64",
     "amd64",
     "arm64",
-    "Darwin",
-    "Linux",
     "UNKNOWN_OS_FIXTURE",
     "UNKNOWN_ARCH_FIXTURE",
     "bogus_comp",
-    "nonexistent",
     "env_fix",
     "min_fix",
-    "install",
-    "upgrade",
-    "uninstall",
-    "list",
-    "automatic",
-    "off",
-    "on",
-    "auto",
-    "variant",
-    "install-models",
-    "print-url",
     "ERROR",
-    "fs",
-    "SL",
-    "opt",
-    "var",
-    "tmp",
-    "usr",
-    "bin",
-    "etc",
-    "local",
-    "config",
-    "share",
-    "Applications",
 })
 EXACT_CODE_PREFIX_RE = re.compile(r"^ERROR: [a-z0-9-]+:\s*")
 RELEASE_ARTIFACT_RE = re.compile(
@@ -178,7 +139,8 @@ RELEASE_ARTIFACT_RE = re.compile(
     r"\.(?:manifest\.json(?:\.minisig)?|rust-release-manifest\.json(?:\.minisig)?|target\.json|release|sha256)"
     r"|solstone-journal-[0-9.]+-install\.sh)\b"
 )
-EXACT_HELP_SUBSTRINGS = (
+# Scoped phrases allowed strictly on `--help` scenarios (never stripped globally).
+HELP_PHRASES = (
     "Linux: journal, cli, desktop",
     "macOS: journal, app",
     "sh install.sh [options]",
@@ -191,11 +153,13 @@ EXACT_HELP_SUBSTRINGS = (
     "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal",
     "curl -fsSL https://solstone.app/install.sh | sh -s -- --components desktop",
     "curl -fsSL https://solstone.app/install.sh | sh -s -- --components tmux",
-    "solstone journal open /init --print-url",
-    "solstone journal open /app/network/ --print-url",
-    "solstone journal open /init",
-    "solstone journal open /app/network/",
-    "solstone update --automatic off",
+    "all, journal, desktop, tmux",
+    "all, journal, desktop",
+    "tree, deb, rpm, or auto",
+    "release, staging, dev",
+)
+# Scoped phrases allowed strictly on prerequisite / install-hint scenarios (never stripped globally).
+PREREQ_PHRASES = (
     "sudo apt install curl",
     "sudo dnf install tar",
     "sudo dnf install util-linux",
@@ -204,13 +168,17 @@ EXACT_HELP_SUBSTRINGS = (
     "sudo apt install minisign",
     "sudo dpkg --audit",
     "sudo rpm -V solstone-journal",
-    "journal, cli, desktop, tmux, or all",
-    "journal, cli, desktop, or all",
-    "all, journal, desktop, tmux",
-    "all, journal, desktop",
     "install minisign from https://jedisct1.github.io/minisign/",
     "install minisign from your distribution's packages",
     "enable EPEL (https://docs.fedoraproject.org/en-US/epel/) and run sudo dnf install minisign",
+)
+# Scoped shell commands emitted on successful install / next-step summaries.
+INSTALL_NEXT_STEP_PHRASES = (
+    "solstone journal open /init --print-url",
+    "solstone journal open /app/network/ --print-url",
+    "solstone journal open /init",
+    "solstone journal open /app/network/",
+    "solstone update --automatic off",
     ". \"",
 )
 # Catalog entries whose text nodes embed shell/path syntax (tracked for translator hygiene).
@@ -276,8 +244,6 @@ def unallowlisted_unbracketed_tokens(
     outside = strip_bracketed_spans(text)
     outside = EXACT_CODE_PREFIX_RE.sub("", outside)
     for phrase in allow_phrases:
-        outside = outside.replace(phrase, " ")
-    for phrase in EXACT_HELP_SUBSTRINGS:
         outside = outside.replace(phrase, " ")
     outside = URL_RE.sub(" ", outside)
     outside = RELEASE_ARTIFACT_RE.sub(" ", outside)
@@ -587,7 +553,7 @@ def verify_static_contracts(repo_root: Path, tmp: Path) -> tuple[list[str], list
 
 
 def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
-    """Run all 28 offline loopback Linux and macOS scenarios against en-XA."""
+    """Run all 30 offline loopback Linux and macOS scenarios against en-XA."""
     failures: list[str] = []
     results: list[dict] = []
     english = read_catalog(repo_root / ENGLISH_CATALOG)
@@ -602,8 +568,9 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
         allow_tokens: frozenset[str] = frozenset(),
         allow_exact_english: str | None = None,
         require_bracketed: bool = True,
+        extra_errors: list[str] | None = None,
     ) -> None:
-        errs: list[str] = []
+        errs: list[str] = list(extra_errors or ())
         if rc != expected_rc:
             errs.append(f"exit {rc} != expected {expected_rc}")
         joined = "\n".join(texts)
@@ -688,12 +655,26 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
 
             # 1. --help (human)
             p = run_cmd([str(linux_inst), "--help"], linux_env)
-            record("linux_help_human", p.returncode, 0, [p.stdout])
+            record(
+                "linux_help_human",
+                p.returncode,
+                0,
+                [p.stdout],
+                allow_phrases=HELP_PHRASES,
+                allow_tokens=frozenset({"all", "package", "tree", "release", "staging", "latest", "auto"}),
+            )
 
             # 2. --help --json
             p = run_cmd([str(linux_inst), "--help", "--json"], linux_env)
             payload = json.loads(p.stdout)
-            record("linux_help_json", p.returncode, 0, [payload["help"]])
+            record(
+                "linux_help_json",
+                p.returncode,
+                0,
+                [payload["help"]],
+                allow_phrases=HELP_PHRASES,
+                allow_tokens=frozenset({"all", "package", "tree", "release", "staging", "latest", "auto"}),
+            )
 
             # 3. --list (human)
             p = run_cmd([str(linux_inst), "--list", "--prefix", str(tmp / "pfx-list")], linux_env)
@@ -703,6 +684,11 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             p = run_cmd([str(linux_inst), "--list", "--json", "--prefix", str(tmp / "pfx-list")], linux_env)
             payload = json.loads(p.stdout)
             en_list_msg = "".join(english["installer-catalogue-retrieved"])
+            list_errs = (
+                [f"expected English {en_list_msg!r}, got {payload['message']!r}"]
+                if payload["message"] != en_list_msg
+                else []
+            )
             record(
                 "linux_list_json_english_contract",
                 p.returncode,
@@ -710,18 +696,17 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 [payload["message"]],
                 allow_exact_english=en_list_msg,
                 require_bracketed=False,
+                extra_errors=list_errs,
             )
-            if payload["message"] != en_list_msg:
-                failures.append(f"[linux_list_json_english_contract] expected English {en_list_msg!r}, got {payload['message']!r}")
 
             # 5. --dry-run --components all --json
             p = run_cmd([str(linux_inst), "--dry-run", "--components", "all", "--prefix", str(tmp / "pfx-dry"), "--json"], linux_env)
             payload = json.loads(p.stdout)
-            record("linux_dry_run_json", p.returncode, 0, [payload["message"], p.stderr])
+            record("linux_dry_run_json", p.returncode, 0, [payload["message"], p.stderr], allow_tokens=frozenset({"tree", "latest"}))
 
             # 6. --dry-run --components all (human)
             p = run_cmd([str(linux_inst), "--dry-run", "--components", "all", "--prefix", str(tmp / "pfx-dry")], linux_env)
-            record("linux_dry_run_human", p.returncode, 0, [p.stderr])
+            record("linux_dry_run_human", p.returncode, 0, [p.stderr], allow_tokens=frozenset({"tree", "latest"}))
 
             # 7. Unknown flag (human + json)
             p = run_cmd([str(linux_inst), "--not-a-real-flag"], linux_env)
@@ -743,7 +728,7 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 [str(linux_inst), "--components", "journal", "--dry-run", "--prefix", str(tmp / "pfx-nf")],
                 {**linux_env, "PATH": p_bin, "SOLSTONE_TEST_OS_RELEASE": str(deb_os)},
             )
-            record("linux_missing_fetch_debian", p.returncode, 1, [p.stderr])
+            record("linux_missing_fetch_debian", p.returncode, 1, [p.stderr], allow_phrases=PREREQ_PHRASES)
 
             # 11. Missing tar (Fedora)
             p_bin = restricted_path(tmp / "bin-no-tar", drop=("tar",))
@@ -751,7 +736,7 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 [str(linux_inst), "--components", "journal", "--no-start", "--prefix", str(tmp / "pfx-nt")],
                 {**linux_env, "PATH": p_bin, "SOLSTONE_TEST_OS_RELEASE": str(fed_os)},
             )
-            record("linux_missing_tar_fedora", p.returncode, 1, [p.stderr])
+            record("linux_missing_tar_fedora", p.returncode, 1, [p.stderr], allow_phrases=PREREQ_PHRASES)
 
             # 12. Missing flock (Fedora)
             p_bin = restricted_path(tmp / "bin-no-flock", drop=("flock",))
@@ -759,9 +744,10 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 [str(linux_inst), "--components", "journal", "--no-start", "--prefix", str(tmp / "pfx-nl")],
                 {**linux_env, "PATH": p_bin, "SOLSTONE_TEST_OS_RELEASE": str(fed_os)},
             )
-            record("linux_missing_flock_fedora", p.returncode, 1, [p.stderr])
+            record("linux_missing_flock_fedora", p.returncode, 1, [p.stderr], allow_phrases=PREREQ_PHRASES)
 
             # 13. Fresh Linux tree install (--components journal --no-start)
+            # Known untranslated $operation enum ("install") in installer-complete (tracked for atomic i18n sweep).
             inst_root = tmp / "fresh-inst"
             inst_env = _base_env(inst_root, home, {
                 "SOLSTONE_TEST_HOST_OS": "Linux",
@@ -770,7 +756,14 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             })
             fresh_pfx = tmp / "pfx-fresh"
             p = run_cmd([str(linux_inst), "--components", "journal", "--no-start", "--prefix", str(fresh_pfx)], inst_env)
-            record("linux_fresh_tree_install_human", p.returncode, 0, [p.stderr])
+            record(
+                "linux_fresh_tree_install_human",
+                p.returncode,
+                0,
+                [p.stderr],
+                allow_phrases=INSTALL_NEXT_STEP_PHRASES,
+                allow_tokens=frozenset({"install", "tree", "latest"}),
+            )
 
             # 14. Linux --components all with tmux absent (:d Notice + :n English body contract!)
             tmux_notice = "tmux is not installed; installing journal and desktop. to add solstone for tmux later, install tmux and run: curl -fsSL https://solstone.app/install.sh | sh -s -- --components tmux"
@@ -778,7 +771,14 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 [str(linux_inst), "--components", "all", "--dry-run", "--prefix", str(tmp / "pfx-notmux")],
                 {**linux_env, "SOLSTONE_TEST_TMUX_PRESENT": "0"},
             )
-            record("linux_tmux_absent_notice_contract", p.returncode, 0, [p.stderr], allow_phrases=(tmux_notice,))
+            record(
+                "linux_tmux_absent_notice_contract",
+                p.returncode,
+                0,
+                [p.stderr],
+                allow_phrases=(tmux_notice,),
+                allow_tokens=frozenset({"tree", "latest"}),
+            )
 
             # 15. Linux interactive component menu (PTY: mistype + choose 2)
             rc, tty_out, err_out = _run_pty(
@@ -786,7 +786,27 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 linux_env,
                 [(b"Enter", b"x\n"), (b"Enter", b"2\n")],
             )
-            record("linux_interactive_menu_pty", rc, 0, [tty_out, err_out])
+            record(
+                "linux_interactive_menu_pty",
+                rc,
+                0,
+                [tty_out, err_out],
+                allow_tokens=frozenset({"Enter", "tree", "latest"}),
+            )
+
+            # 15b. Non-interactive Linux missing --components (known English "or" glue tracked for atomic i18n sweep).
+            p = run_cmd([str(linux_inst), "--non-interactive", "--json", "--prefix", str(tmp / "pfx-nosel")], linux_env)
+            record(
+                "linux_no_selection_json",
+                p.returncode,
+                1,
+                [json.loads(p.stdout)["message"]],
+                allow_phrases=(
+                    "journal, cli, desktop, tmux, or all",
+                    "journal, cli, desktop, or all",
+                    "sh install.sh --components all",
+                ),
+            )
 
             # 16. Linux package adoption refusal (unmatched fake .deb)
             adopt_root = tmp / "adopt"
@@ -832,16 +852,15 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             p = run_cmd([str(linux_inst), "--components", "journal", "--upgrade", "--prefix", str(down_pfx), "--json"], down_env)
             record("linux_downgrade_refusal", p.returncode, 1, [json.loads(p.stdout)["message"]])
 
-            # 18. Linux uninstall (human + json)
+            # 18. Linux uninstall (human) — known untranslated $operation enum ("uninstall") in installer-complete.
             p = run_cmd([str(linux_inst), "--components", "journal", "--uninstall", "--prefix", str(fresh_pfx)], inst_env)
-            record("linux_uninstall_human", p.returncode, 0, [p.stderr])
+            record("linux_uninstall_human", p.returncode, 0, [p.stderr], allow_tokens=frozenset({"uninstall", "latest"}))
 
             # 19. Linux closed-port fetch failure (no raw HTTP 000!)
             p = run_cmd([str(closed_inst), "--list", "--prefix", str(tmp / "pfx-closed"), "--json"], linux_env)
             closed_msg = json.loads(p.stdout)["message"]
-            if "000" in closed_msg:
-                failures.append(f"[linux_closed_port_fetch_failure] leaked raw curl sentinel 000: {closed_msg!r}")
-            record("linux_closed_port_fetch_failure", p.returncode, 1, [closed_msg])
+            closed_errs = [f"leaked raw curl sentinel 000: {closed_msg!r}"] if "000" in closed_msg else []
+            record("linux_closed_port_fetch_failure", p.returncode, 1, [closed_msg], extra_errors=closed_errs)
 
             # 20. Simulated macOS setup
             mac_bin = tmp / "mac-bin"
@@ -867,9 +886,12 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             # 21. macOS --list --json
             p = run_cmd([str(mac_inst), "--list", "--json"], mac_env)
             mac_list_doc = json.loads(p.stdout)
-            if mac_list_doc.get("verification_layers") != "not-completed":
-                failures.append(f"[macos_list_json] expected verification_layers=not-completed, got {mac_list_doc.get('verification_layers')!r}")
-            record("macos_list_json", p.returncode, 0, [mac_list_doc["message"]])
+            mac_list_errs = (
+                [f"expected verification_layers=not-completed, got {mac_list_doc.get('verification_layers')!r}"]
+                if mac_list_doc.get("verification_layers") != "not-completed"
+                else []
+            )
+            record("macos_list_json", p.returncode, 0, [mac_list_doc["message"]], extra_errors=mac_list_errs)
 
             # 22. macOS --dry-run --components all (human)
             p = run_cmd([str(mac_inst), "--dry-run", "--components", "all"], mac_env)
@@ -891,9 +913,19 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             # Known untranslated enum arg in macos_verify_app (5 keys pass raw "downloaded"/"installed").
             p = run_cmd([str(mac_inst), "--components", "journal", "--json"], {**mac_env, "SOLSTONE_FAKE_BAD_TEAM": "1"})
             bad_team_doc = json.loads(p.stdout)
-            if bad_team_doc.get("verification_layers") != "not-completed":
-                failures.append(f"[macos_wrong_team_refusal] expected verification_layers=not-completed, got {bad_team_doc.get('verification_layers')!r}")
-            record("macos_wrong_team_refusal", p.returncode, 1, [bad_team_doc["message"]], allow_tokens=frozenset({"downloaded"}))
+            bad_team_errs = (
+                [f"expected verification_layers=not-completed, got {bad_team_doc.get('verification_layers')!r}"]
+                if bad_team_doc.get("verification_layers") != "not-completed"
+                else []
+            )
+            record(
+                "macos_wrong_team_refusal",
+                p.returncode,
+                1,
+                [bad_team_doc["message"]],
+                allow_tokens=frozenset({"downloaded"}),
+                extra_errors=bad_team_errs,
+            )
 
             # 27. macOS existing verified journal.app + install solstone.app
             (mac_apps / "journal.app").mkdir()
@@ -906,7 +938,7 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 mac_env,
                 [(b"Enter", b"x\n"), (b"Enter", b"2\n")],
             )
-            record("macos_interactive_menu_pty", rc, 0, [tty_out, err_out])
+            record("macos_interactive_menu_pty", rc, 0, [tty_out, err_out], allow_tokens=frozenset({"Enter"}))
         finally:
             linux_server.stop()
             mac_server.stop()
