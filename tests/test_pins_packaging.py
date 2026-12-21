@@ -132,7 +132,8 @@ class TestPinsPackaging(unittest.TestCase):
             prefix_path = Path(tmp_prefix)
             src_pkg = self.repo_root / "src" / "solstone_platform"
             dest_pkg = prefix_path / "solstone_platform"
-            shutil.copytree(src_pkg, dest_pkg)
+            # Without the bytecode cache: a same-second edit would reuse the unmutated copy.
+            shutil.copytree(src_pkg, dest_pkg, ignore=shutil.ignore_patterns("__pycache__"))
 
             # Mutate constant in pins.py
             pins_py = dest_pkg / "pins.py"

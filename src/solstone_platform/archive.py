@@ -480,7 +480,12 @@ def scan_rpm_file(path: Path) -> ArchiveScanResult:
     except (subprocess.SubprocessError, FileNotFoundError):
         pass
 
-    if not cpio_bytes or (proc.returncode != 0 and b"TRAILER!!!" not in cpio_bytes):
+    # rpm2cpio can fail and still write a complete payload, or only an empty one (just the trailer).
+    # After a failure, keep its output only when it is complete and has at least one member.
+    failed_without_payload = bool(cpio_bytes) and proc.returncode != 0 and (
+        b"TRAILER!!!" not in cpio_bytes or cpio_bytes[110:120] == b"TRAILER!!!"
+    )
+    if not cpio_bytes or failed_without_payload:
         # Fall back to uncompressed cpio stream in raw rpm bytes if present
         if end_offset < len(data) and b"070701" in data[end_offset:]:
             idx = data.find(b"070701", end_offset)

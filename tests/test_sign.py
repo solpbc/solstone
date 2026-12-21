@@ -41,6 +41,20 @@ class TestSign(unittest.TestCase):
         )
         self.assertEqual(pin.key_id, "78041C9C21888A1E")
 
+    def test_parse_public_key_comment_without_leading_zeros(self):
+        pin = parse_minisign_pub("untrusted comment: minisign public key: 41C9C21888A1E\nsynthetic\n")
+        self.assertEqual(pin.key_id, "00041C9C21888A1E")
+
+    def test_parse_public_key_comment_refuses_other_tokens(self):
+        for comment in (
+            "minisign public key: 178041C9C21888A1E",
+            "minisign public key: 78041C9C21888A1Z",
+            "platform key 2026",
+        ):
+            with self.subTest(comment=comment), self.assertRaises(Refusal) as ctx:
+                parse_minisign_pub(f"untrusted comment: {comment}\nsynthetic\n")
+            self.assertEqual(ctx.exception.name, PIN_MISMATCH)
+
     def manifest_for_pin(self, pin: MinisignPin) -> bytes:
         manifest = parse_json_strict((self.repo_root / "examples" / "platform.json").read_bytes())
         manifest["platform_key_id"] = pin.key_id

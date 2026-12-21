@@ -4,8 +4,10 @@
 import io
 from pathlib import Path
 import tarfile
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from solstone_platform.archive import (
     scan_deb_file,
@@ -26,7 +28,7 @@ from solstone_platform.refusals import (
     ARCHIVE_SYMLINK_THEN_CHILD,
     Refusal,
 )
-from tools.fixture_builder import create_tiny_deb, create_tiny_tar
+from tools.fixture_builder import create_tiny_deb, create_tiny_synthetic_rpm, create_tiny_tar
 
 
 class TestArchive(unittest.TestCase):
@@ -43,6 +45,16 @@ class TestArchive(unittest.TestCase):
         self.assertEqual(res.package_identity.arch, "x86_64")
         self.assertIn("solstone-linux", res.executable_sha256)
         self.assertTrue(len(res.inventory) > 0)
+
+    def test_scan_rpm_ignores_an_empty_payload_from_a_failed_rpm2cpio(self):
+        empty = b"070701" + b"0" * 88 + b"0000000B" + b"0" * 8 + b"TRAILER!!!\x00"
+        failed = subprocess.CompletedProcess([], 1, stdout=empty, stderr=b"failed")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            rpm = Path(tmp_dir) / "tiny.rpm"
+            create_tiny_synthetic_rpm(rpm, "mypkg", "1.0.0", "x86_64", "mybin", b"binary-content")
+            with mock.patch("solstone_platform.archive.subprocess.run", return_value=failed):
+                res = scan_rpm_file(rpm)
+        self.assertIn("mybin", res.executable_sha256)
 
     def test_scan_tiny_tar_and_deb(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

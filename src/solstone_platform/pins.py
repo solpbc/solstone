@@ -74,11 +74,12 @@ def parse_minisign_pub(content: str) -> MinisignPin:
     comment_line = lines[0]
     pubkey_line = lines[1]
 
-    match = re.search(r"key:?\s+([0-9A-Fa-f]{16})", comment_line)
+    # minisign before 0.12 prints the key ID without its leading zeros.
+    match = re.search(r"minisign public key:?\s+([0-9A-Fa-f]{1,16})$", comment_line)
     if not match:
-        raise Refusal(PIN_MISMATCH, f"could not parse 16-char hex key id from comment: '{comment_line}'")
+        raise Refusal(PIN_MISMATCH, f"could not parse hex key id from comment: '{comment_line}'")
 
-    key_id = match.group(1).upper()
+    key_id = match.group(1).upper().zfill(16)
     return MinisignPin(key_id=key_id, pubkey=pubkey_line)
 
 
