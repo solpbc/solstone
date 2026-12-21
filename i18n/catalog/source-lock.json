@@ -129,7 +129,7 @@
       }
     },
     "installer-a-home-directory-is-required-to-check": {
-      "source": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
+      "source": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
       "translations": {
         "de": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
         "es-419": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
@@ -772,6 +772,10 @@
         "zh-Hans": "2383284d4615331aa230c3d18901f06cb995fbb19e51b4e0ecd150b3b34312af"
       }
     },
+    "installer-could-not-download-from": {
+      "source": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+      "translations": {}
+    },
     "installer-could-not-extract-into-its-content-addressed": {
       "source": "258463bb9e416a62149ce99e1b969db92eb33f322d644b8e2d661b815231ead8",
       "translations": {
@@ -1291,7 +1295,7 @@
       }
     },
     "installer-could-not-remove-package": {
-      "source": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
+      "source": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
       "translations": {
         "de": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
         "es-419": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
@@ -2130,6 +2134,10 @@
         "zh-Hans": "68ff63fb82e0e5dfec2a8496bf9afef608ad639ed552e740268eb537fa52067f"
       }
     },
+    "installer-download-failed-for": {
+      "source": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+      "translations": {}
+    },
     "installer-download-origin-default": {
       "source": "b057bf2c186e288a5e9a6366e8c7cf6d945bea4ddc0fc13d4e2c39faa8242c33",
       "translations": {
@@ -2480,6 +2488,10 @@
         "zh-Hans": "3619fbf7fb8b205e3b6ba94838ca530cc6326f13ac89120805bcd7ed3b0a112e"
       }
     },
+    "installer-file-from-package-does-not-match-the-signed": {
+      "source": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+      "translations": {}
+    },
     "installer-files-must-be-an-object": {
       "source": "66bcc8881ae2edb94046518df090d200d27ad1c3c2b6ee65596a2eb87aa8a933",
       "translations": {
@@ -2565,7 +2577,7 @@
       }
     },
     "installer-helper-failed-to-install-package": {
-      "source": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
+      "source": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
       "translations": {
         "de": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
         "es-419": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
@@ -2983,6 +2995,10 @@
         "th": "5536568f29a9c39e43937950ccb57d6b81a185228f9b5c3e02acdc29212fbb84",
         "zh-Hans": "5536568f29a9c39e43937950ccb57d6b81a185228f9b5c3e02acdc29212fbb84"
       }
+    },
+    "installer-installed-update-verifier-could-not-be-confirmed": {
+      "source": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+      "translations": {}
     },
     "installer-installer-field-must-be-a-string": {
       "source": "3fc80250e8e918d39be92cfee531897fea5041096f40f9ba2ae6889bdf70e728",
@@ -4007,7 +4023,7 @@
       }
     },
     "installer-linux-a-new-journal-does-not-update": {
-      "source": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
+      "source": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
       "translations": {
         "de": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
         "es-419": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
@@ -5741,6 +5757,22 @@
         "th": "dfbcbf4d8ec0b41778e1454c756158c0d8af67c4871d9ba7a86e00658f900a55",
         "zh-Hans": "dfbcbf4d8ec0b41778e1454c756158c0d8af67c4871d9ba7a86e00658f900a55"
       }
+    },
+    "installer-solstone-for-tmux-move-failed-old-install-kept": {
+      "source": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+      "translations": {}
+    },
+    "installer-solstone-for-tmux-move-will-retry-later": {
+      "source": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+      "translations": {}
+    },
+    "installer-solstone-for-tmux-was-kept-move-declined": {
+      "source": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+      "translations": {}
+    },
+    "installer-solstone-for-tmux-was-moved-old-install-kept": {
+      "source": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+      "translations": {}
     },
     "installer-solstone-for-tmux-was-not-moved-a": {
       "source": "3accebeac9daf866b2fcde27b40eea299590d2fb0b907a78becbc346799381d8",

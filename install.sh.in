@@ -712,11 +712,25 @@ report_exit() {
                     c_key="$comp"
                     [ "$comp" != cli ] || c_key=journal
                     c_version=$(cat "${SCRATCH_DIR}/manifest/components/${c_key}/version" 2>/dev/null || true)
-                    log_info "  $comp $c_version ($OPT_ROUTE)"
+                    c_route="$OPT_ROUTE"
+                    case " $TREE_SELECTED_COMPONENTS " in *" $comp "*) c_route="tree" ;; esac
+                    case " $PACKAGE_SELECTED_COMPONENTS " in *" $comp "*) c_route="$PKG_VARIANT" ;; esac
+                    case "$comp" in
+                        desktop) [ -z "$MOVE_DESKTOP_ROUTE" ] || c_route="$MOVE_DESKTOP_ROUTE" ;;
+                        tmux) [ -z "$TMUX_OLD_ROUTE" ] || c_route="$TMUX_OLD_ROUTE" ;;
+                    esac
+                    log_info "  $comp $c_version ($c_route)"
                 done
+                case "$TMUX_MOVE_REASON" in
+                    declined|removal-failed|retry|failed)
+                        [ -z "$MOVE_ROOT_MESSAGE" ] || log_info "$MOVE_ROOT_MESSAGE"
+                        ;;
+                esac
                 case "$OPT_ROUTE" in tree|mixed) log_info "@{installer-install-directory:d ["$OPT_PREFIX"]}@" ;; esac
                 if [ "$OPT_NO_START" -eq 1 ]; then
                     log_info "@{installer-service-setup-start-was-skipped:d ["--no-start"]}@"
+                elif [ -n "$OPT_NO_START_COMPONENTS" ]; then
+                    log_info "@{installer-service-setup-start-was-skipped:d ["--no-start-components $OPT_NO_START_COMPONENTS"]}@"
                 fi
                 if [ "$OPT_NO_PATH" -eq 0 ] && [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/solstone/env" ]; then
                     log_info "@{installer-to-use-the-apps-in-this-shell:d ["${XDG_CONFIG_HOME:-$HOME/.config}"]}@"
@@ -871,10 +885,14 @@ macos_report_exit() {
             mac_components="${mac_components},${mac_block}"
         fi
     done
+    mac_layers="not-completed"
+    if [ "$mac_status" = "success" ] && [ "$OPT_LIST" -eq 0 ]; then
+        mac_layers="developer-id+notarization"
+    fi
     if [ "$OPT_JSON" -eq 1 ]; then
-        printf '{"status":%s,"root_code":%s,"message":%s,"platform":"macos","arch":%s,"verification_layers":"developer-id+notarization","components":{%s}}\n' \
+        printf '{"status":%s,"root_code":%s,"message":%s,"platform":"macos","arch":%s,"verification_layers":%s,"components":{%s}}\n' \
             "$(json_string "$mac_status")" "$(json_string "$mac_code")" "$(json_string "$mac_message")" \
-            "$(json_string "$HOST_ARCH")" "$mac_components"
+            "$(json_string "$HOST_ARCH")" "$(json_string "$mac_layers")" "$mac_components"
     elif [ "$mac_status" = "success" ]; then
         log_info "$mac_message"
     else
@@ -974,8 +992,11 @@ macos_fetch_dmg() {
         || macos_refuse missing-fetch-tool "@{installer-curl-is-required-to-install-the-mac:d ["curl"]}@"
     mfd_code=$(curl -q -s -S --connect-timeout 10 --max-time 120 --retry 0 --max-redirs 0 \
         -w "%{http_code}" -D "$mfd_headers" -o /dev/null "$mfd_url") || mfd_code="000"
-    [ "$mfd_code" = "302" ] \
-        || macos_refuse fetch-failed "@{installer-http-status-from:d ["HTTP", "$mfd_code", "$mfd_url"]}@"
+    if [ "$mfd_code" = "000" ]; then
+        macos_refuse fetch-failed "@{installer-could-not-download-from:d ["$mfd_url"]}@"
+    elif [ "$mfd_code" != "302" ]; then
+        macos_refuse fetch-failed "@{installer-http-status-from:d ["HTTP", "$mfd_code", "$mfd_url"]}@"
+    fi
     mfd_location=$(grep -i '^Location:' "$mfd_headers" | head -n 1 | awk '{print $2}' | tr -d '\r\n')
     if [ "$TEST_SEAM" -eq 1 ]; then
         case "$mfd_location" in
@@ -991,8 +1012,11 @@ macos_fetch_dmg() {
     case "$mfd_location" in *'?'*|*'#'*|*'@'*) macos_refuse redirect-refused "@{installer-the-mac-download-redirect-is-malformed:d}@" ;; esac
     mfd_code=$(curl -q -s -S --connect-timeout 10 --speed-limit 1 --speed-time 120 --retry 1 --max-redirs 0 \
         -w "%{http_code}" -o "$mfd_dest" "$mfd_location") || mfd_code="000"
-    [ "$mfd_code" = "200" ] \
-        || macos_refuse fetch-failed "@{installer-http-status-while-downloading:d ["HTTP", "$mfd_code", "$MAC_COMPONENT_NAME"]}@"
+    if [ "$mfd_code" = "000" ]; then
+        macos_refuse fetch-failed "@{installer-download-failed-for:d ["$MAC_COMPONENT_NAME"]}@"
+    elif [ "$mfd_code" != "200" ]; then
+        macos_refuse fetch-failed "@{installer-http-status-while-downloading:d ["HTTP", "$mfd_code", "$MAC_COMPONENT_NAME"]}@"
+    fi
     enforce_file_limit "$mfd_dest" 1073741824 "@{installer-disk-image:d ["$MAC_COMPONENT_NAME"]}@"
 }
 
@@ -1119,7 +1143,8 @@ run_macos() {
         macos_refuse unsupported-option "@{installer-the-mac-app-installer-does-not-remove:d}@"
     fi
     if [ "$OPT_ROUTE_EXPLICIT" -eq 1 ] || [ "$OPT_PREFIX_EXPLICIT" -eq 1 ] || [ "$OPT_ORIGIN_EXPLICIT" -eq 1 ] \
-        || [ "$OPT_NO_START" -eq 1 ] || [ "$OPT_NO_PATH" -eq 1 ]; then
+        || [ "$OPT_NO_START" -eq 1 ] || [ "$OPT_NO_PATH" -eq 1 ] || [ "$OPT_NO_AUTO_UPDATE" -eq 1 ] \
+        || [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 1 ] || [ -n "$OPT_NO_START_COMPONENTS" ]; then
         macos_refuse unsupported-option "@{installer-that-option-applies-only-to-linux-installs:d}@"
     fi
 
@@ -1520,10 +1545,16 @@ fetch_file_with_redirect_check() {
                 return 0
             else
                 rm -f "$dest_path"
+                if [ "$hop2_code" = "000" ]; then
+                    report_exit "refusal" "fetch-failed" "@{installer-could-not-download-from:d ["$loc"]}@"
+                fi
                 report_exit "refusal" "redirect-refused" "@{installer-multi-hop-redirect-or-non-200-code:d ["$hop2_code", "$loc"]}@"
             fi
         else
             rm -f "$hdr_file" "$dest_path"
+            if [ "$http_code" = "000" ]; then
+                report_exit "refusal" "fetch-failed" "@{installer-could-not-download-from:d ["$src_url"]}@"
+            fi
             report_exit "refusal" "fetch-failed" "@{installer-http-status-from:d ["HTTP", "$http_code", "$src_url"]}@"
         fi
     elif [ "$FETCH_TOOL" = "wget" ]; then
@@ -1558,14 +1589,14 @@ verify_minisign_signature() {
 
     if [ "$MINISIGN_MODE" = "builtin" ]; then
         if [ -z "$PQ_VERIFIER" ] || [ ! -f "$PQ_VERIFIER" ] || [ ! -x "$PQ_VERIFIER" ] || ! pq_check_root_provenance "$PQ_VERIFIER"; then
-            report_exit refusal verifier-missing "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            report_exit refusal verifier-missing "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         fi
         if ! "$PQ_VERIFIER" update --verify-minisig --pubkey "$pubkey" --file "$artifact_path" --sig "$sig_path" >/dev/null 2>&1; then
             report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$artifact_path"]}@"
         fi
         return 0
     fi
-    [ -x "$MINISIGN" ] || report_exit refusal verifier-missing "@{installer-minisign-became-unavailable-during-verification-run-the:d ["Minisign"]}@"
+    [ -x "$MINISIGN" ] || report_exit refusal verifier-missing "@{installer-minisign-became-unavailable-during-verification-run-the:d ["minisign"]}@"
     if ! "$MINISIGN" -V -P "$pubkey" -m "$artifact_path" -x "$sig_path" >/dev/null 2>&1; then
         report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$artifact_path"]}@"
     fi
@@ -1747,12 +1778,12 @@ pq_find_package_owned_verifier() {
             ipmv_file="${SOLSTONE_FAKE_PKG_DB}/${ipmv_kind}/solstone-journal"
             [ -e "$ipmv_file" ] || continue
             if [ ! -f "$ipmv_file" ] || [ ! -r "$ipmv_file" ]; then
-                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             fi
             # shellcheck disable=SC2046
             set -- $(sed -n '1p' "$ipmv_file")
             if [ "$#" -ne 4 ] || { [ "$1" != "INSTALLED" ] && [ "$1" != "UNCONFIGURED" ]; } || [ "$2" != "solstone-journal" ]; then
-                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             fi
             IPMV_ROUTE="$ipmv_kind"
             IPMV_VER="$3"
@@ -1766,7 +1797,7 @@ pq_find_package_owned_verifier() {
         ipmv_cand="/usr/bin/solstone"
         [ -z "${SOLSTONE_FAKE_ROOT:-}" ] || ipmv_cand="${SOLSTONE_FAKE_ROOT}/usr/bin/solstone"
         IPMV_BIN=$(pq_canonicalize_executable "$ipmv_cand") \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         return 0
     fi
 
@@ -1776,23 +1807,23 @@ pq_find_package_owned_verifier() {
         if [ "$ipmv_rc" -eq 0 ]; then
             ipmv_lines=$(printf '%s\n' "$ipmv_raw" | awk 'NF > 0 { c++ } END { print c + 0 }')
             [ "$ipmv_lines" -eq 1 ] \
-                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             ipmv_st=$(printf '%s\n' "$ipmv_raw" | awk -F '\t' 'NR == 1 { gsub(/[[:space:]]+/, "", $1); print $1 }')
             ipmv_v=$(printf '%s\n' "$ipmv_raw" | awk -F '\t' 'NR == 1 { gsub(/[[:space:]]+/, "", $2); print $2 }')
             case "$ipmv_st" in
                 ii|iU|iF|iW|it)
                     [ -n "$ipmv_v" ] \
-                        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                        || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
                     IPMV_ROUTE="deb"
                     IPMV_VER="$ipmv_v"
                     ;;
                 rc) ;;
                 *)
-                    report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                    report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
                     ;;
             esac
         elif [ "$ipmv_rc" -ne 1 ]; then
-            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         fi
     fi
 
@@ -1802,13 +1833,13 @@ pq_find_package_owned_verifier() {
         if [ "$ipmv_rc" -eq 0 ]; then
             ipmv_lines=$(printf '%s\n' "$ipmv_raw" | awk 'NF > 0 { c++ } END { print c + 0 }')
             [ "$ipmv_lines" -eq 1 ] \
-                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             IPMV_ROUTE="rpm"
             IPMV_VER=$(printf '%s\n' "$ipmv_raw" | awk 'NR == 1 { gsub(/[[:space:]]+/, "", $0); print $0 }')
             [ -n "$IPMV_VER" ] \
-                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         elif [ "$ipmv_rc" -ne 1 ]; then
-            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         fi
     fi
 
@@ -1841,11 +1872,11 @@ pq_find_package_owned_verifier() {
         fi
     fi
     [ "$ipmv_owned" -eq 1 ] \
-        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
     IPMV_BIN=$(pq_canonicalize_executable /usr/bin/solstone) \
-        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
     pq_check_root_provenance "$IPMV_BIN" \
-        || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
     return 0
 }
 
@@ -2692,12 +2723,12 @@ init_pq_mode() {
         # Canonicalize before any component mutation so flipping current never swaps the verifier.
         ipm_raw_verifier=$(pq_strip_trailing_slashes "$OPT_PQ_VERIFIER")
         if [ -z "$ipm_raw_verifier" ] || [ -L "$ipm_raw_verifier" ]; then
-            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         fi
         PQ_VERIFIER=$(pq_canonicalize_executable "$ipm_raw_verifier") \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         pq_check_root_provenance "$PQ_VERIFIER" \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
 
         ipm_exp_uid=$(PATH="/usr/sbin:/usr/bin:/sbin:/bin" id -u 2>/dev/null || echo 0)
         ipm_explicit_pkg_route=0
@@ -2714,30 +2745,30 @@ init_pq_mode() {
         ipm_bound_tree_lane=""
         if [ "$ipm_pv_rc" -eq 0 ]; then
             pq_pkg_owns_verifier_path "$PQ_VERIFIER" "$IPMV_ROUTE" \
-                || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         elif [ "$ipm_pv_rc" -eq 3 ]; then
             if [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
-                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             fi
         elif [ "$ipm_pkg_rcpt_unusable" -eq 1 ] || [ "$ipm_pkg_records_journal" -eq 1 ]; then
-            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         elif [ "$ipm_is_pkg_ctx" -eq 1 ]; then
             if [ "$ipm_tree_rcpt_unusable" -eq 1 ] || [ "$ipm_recorded_jprefix_conflict" -eq 1 ]; then
-                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             elif [ -n "$ipm_recorded_jprefix" ]; then
                 pq_tree_owns_verifier_path "$PQ_VERIFIER" "$ipm_recorded_jprefix" \
-                    || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                    || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
                 ipm_bound_tree_prefix="$ipm_recorded_jprefix"
                 ipm_bound_tree_lane="$ipm_recorded_jlane"
             elif [ "$ipm_tree_records_journal" -eq 1 ]; then
-                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             elif [ "$ipm_explicit_pkg_route" -eq 0 ] && [ -n "$ipm_standalone_jprefix" ]; then
                 pq_tree_owns_verifier_path "$PQ_VERIFIER" "$ipm_standalone_jprefix" \
-                    || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                    || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
                 ipm_bound_tree_prefix="$ipm_standalone_jprefix"
                 ipm_bound_tree_lane="$ipm_standalone_lane"
             elif [ "$ipm_exp_uid" -eq 0 ] || [ "$TEST_SEAM" -eq 0 ]; then
-                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
             fi
         fi
 
@@ -2804,7 +2835,7 @@ init_pq_mode() {
         if [ "$ipm_pkg_rcpt_unusable" -eq 1 ] || [ "$ipm_pkg_records_journal" -eq 1 ] \
             || [ "$ipm_tree_rcpt_unusable" -eq 1 ] || [ "$ipm_recorded_jprefix_conflict" -eq 1 ] \
             || { [ "$ipm_tree_records_journal" -eq 1 ] && [ -z "$ipm_recorded_jprefix" ]; }; then
-            report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         fi
     fi
 
@@ -2815,7 +2846,7 @@ init_pq_mode() {
         PQ_VERIFIER="$ipm_locked_pkg_verifier"
     else
         PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix" "$ipm_standalone_jprefix") \
-            || report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+            || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         if [ -n "$ipm_recorded_jprefix" ] && [ -n "$ipm_recorded_jlane" ] && [ "$ipm_recorded_jlane" != "$OPT_LANE" ]; then
             report_exit refusal lane-mismatch "@{installer-the-journal-in-follows-the-lane-to:d ["$ipm_recorded_jprefix", "$ipm_recorded_jlane", "--lane", "$ipm_recorded_jlane"]}@"
         elif [ -z "$ipm_recorded_jprefix" ] && [ -n "$ipm_standalone_jprefix" ] && [ -n "$ipm_standalone_lane" ] && [ "$ipm_standalone_lane" != "$OPT_LANE" ]; then
@@ -2833,7 +2864,7 @@ init_pq_mode() {
                 return 0
                 ;;
             *)
-                report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+                report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
                 ;;
         esac
         if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
@@ -2864,7 +2895,7 @@ verify_pq_target() {
             ;;
     esac
     if [ -z "$PQ_VERIFIER" ] || [ ! -f "$PQ_VERIFIER" ] || [ ! -x "$PQ_VERIFIER" ] || ! pq_check_root_provenance "$PQ_VERIFIER"; then
-        report_exit "refusal" "verifier-missing" "@{installer-minisign-became-unavailable-during-verification-run-the:d ["solstone"]}@"
+        report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
     fi
     if [ -L "$vpt_file" ] || [ ! -f "$vpt_file" ]; then
         report_exit "refusal" "signature-invalid" "@{installer-cryptographic-verification-failed-for:d ["$vpt_path"]}@"
@@ -4671,7 +4702,8 @@ package_command_declined() {
             PACKAGE_MORE_PENDING=0
             finalize_package_receipt_complete
             settle_empty_package_receipt
-            report_exit "success" "installed" "@{installer-all-selected-components-installed-successfully:d}@"
+            MOVE_ROOT_MESSAGE="@{installer-solstone-for-tmux-was-kept-move-declined:d}@"
+            report_exit "success" "installed" "$MOVE_ROOT_MESSAGE"
         fi
     fi
     report_exit refusal "$1" "$2"
@@ -5860,7 +5892,10 @@ authenticate_installed_package() {
     done < "$aip_listed"
     if ! sha256sum -c --status "$aip_sums" 2>/dev/null; then
         aip_changed=$(sha256sum -c "$aip_sums" 2>/dev/null | awk '/: FAILED/ { sub(/: FAILED.*$/, ""); print; exit }')
-        adopt_refuse digest-mismatch "@{installer-the-package-does-not-match-the-signed:d ["${aip_changed:+$aip_changed from }", "$aip_name"]}@"
+        if [ -n "$aip_changed" ]; then
+            adopt_refuse digest-mismatch "@{installer-file-from-package-does-not-match-the-signed:d ["$aip_changed", "$aip_name"]}@"
+        fi
+        adopt_refuse digest-mismatch "@{installer-the-package-does-not-match-the-signed:d ["", "$aip_name"]}@"
     fi
 }
 
@@ -7712,6 +7747,7 @@ handle_tmux_move() {
     if [ "$(id -u)" -eq 0 ]; then
         TMUX_MOVE_REASON="root"
         TMUX_MOVE_NO_REMEDY=1
+        MOVE_ROOT_MESSAGE="@{installer-solstone-for-tmux-was-not-moved-into:d}@"
         move_say "@{installer-solstone-for-tmux-was-not-moved-into:d}@"
         return 0
     fi
@@ -7746,6 +7782,7 @@ handle_tmux_move() {
         MOVE_DESKTOP_FRESH=0
         TMUX_MOVE_REASON="unavailable"
         TMUX_MOVE_NO_REMEDY=1
+        MOVE_ROOT_MESSAGE="@{installer-solstone-for-tmux-was-not-moved-into-2:d}@"
         move_say "@{installer-solstone-for-tmux-was-not-moved-into-2:d}@"
         return 0
     fi
@@ -7778,6 +7815,7 @@ handle_tmux_move() {
         MOVE_DESKTOP_ROUTE=""
         MOVE_DESKTOP_FRESH=0
         TMUX_MOVE_REASON="declined"
+        MOVE_ROOT_MESSAGE="@{installer-solstone-for-tmux-was-kept-move-declined:d}@"
         return 0
     fi
 
@@ -7990,6 +8028,7 @@ run_tmux_move() {
                 TMUX_MOVE_REASON="moved"
             else
                 TMUX_MOVE_REASON="removal-failed"
+                MOVE_ROOT_MESSAGE="@{installer-solstone-for-tmux-was-moved-old-install-kept:d}@"
                 rtm_line="curl -fsSL https://solstone.app/install.sh | sh -s -- --uninstall --components tmux --lane $(shell_quote "$OPT_LANE")"
                 [ "$TMUX_OLD_ROUTE" != "tree" ] || rtm_line="${rtm_line} --prefix $(shell_quote "$TMUX_OLD_PREFIX")"
                 move_say "$rtm_line"
@@ -7997,10 +8036,12 @@ run_tmux_move() {
             ;;
         75)
             TMUX_MOVE_REASON="retry"
+            MOVE_ROOT_MESSAGE="@{installer-solstone-for-tmux-move-will-retry-later:d}@"
             ;;
         *)
             TMUX_MOVE_STATUS="failed"
             TMUX_MOVE_REASON="failed"
+            MOVE_ROOT_MESSAGE="@{installer-solstone-for-tmux-move-failed-old-install-kept:d}@"
             rtm_last=$(awk 'NF { line = $0 } END { print line }' "$rtm_err" 2>/dev/null || true)
             if [ -n "$rtm_last" ]; then
                 move_say "@{installer-the-solstone-app-could-not-take-over:d ["$rtm_last"]}@"

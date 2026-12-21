@@ -4,6 +4,12 @@
 
 ### changed
 
+- in installer revision 27, failed curl downloads no longer print raw `HTTP 000` (or code `000`). they say the download failed and suggest checking any error above and trying again.
+- on macos, `--json` output now marks `verification_layers` as `not-completed` on `--list` and refusals. when `HOME` is unset, the installer now says a home directory is required to run the installer. it also refuses linux-only `--no-auto-update`, `--confirm-package-command`, and `--no-start-components` flags.
+- on linux, post-quantum update verifier checks now say the installed verifier could not be confirmed instead of saying it became unavailable.
+- on linux, package install and remove failures now tell you to check any output above.
+- on linux, `--help` for `--no-auto-update` now says new default-route journal installs do not turn on daily automatic updates. this also covers installs that include the solstone app.
+- on linux, the completion summary now shows each component's actual route on mixed installs and lists `--no-start-components` when service setup was skipped. it also states the outcome when the solstone for tmux move is not approved, fails, needs a later retry, or leaves the old install behind after moving.
 - in installer revision 24, when updating a linux install that already uses post-quantum update verification (ML-DSA-65) or when started by your installed `solstone` command with verification inputs, this installer checks every downloaded release file against an ML-DSA-65-signed release offer alongside minisign. in that mode, it uses your installed `solstone` command to check minisign signatures when `minisign` is not on `PATH`. direct `curl | sh` runs the downloaded script before self-detection, so only updates started by your installed `solstone` command verify the installer itself first.
 - on linux, managed updates now move forward only across the default and package routes. installing an older release, catalogue revision, journal, or version of the solstone app is refused with nothing changed, while upgrading past a retired solstone for tmux install still succeeds.
 - on linux, a new journal installed on this installer's default route now updates itself once a day, and the installer says so when it finishes. `--no-auto-update` leaves it off. this needs journal 2.0.82 or later; the installer leaves an older journal as it was.
