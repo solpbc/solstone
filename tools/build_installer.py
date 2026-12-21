@@ -11,7 +11,9 @@ import re
 import sys
 
 from solstone_platform.installer_strings import (
+    ENGLISH_ONLY_CONTEXTS,
     apply_runtime_catalog,
+    read_catalog,
     read_locale_catalog,
     render_installer_strings,
 )
@@ -278,9 +280,24 @@ def build_installer(
             result, repo_root, raw_hint=install_hint_block(repo_root), require_all=True,
         )
     else:
+        catalog = read_locale_catalog(repo_root, locale=locale)
+        require_all = template_path == repo_root / "install.sh.in"
+        if pseudo_locale and require_all:
+            raw_hint = install_hint_block(repo_root)
+            if raw_hint in result:
+                english = read_catalog(repo_root / "i18n/catalog/source/en-US.ftl")
+                render_installer_strings(result, catalog, pseudo_locale=False, require_all=True)
+                rendered_hint = render_installer_strings(
+                    raw_hint, english, pseudo_locale=False, require_all=False,
+                )
+                result = result.replace(raw_hint, rendered_hint, 1)
+                require_all = False
         result = render_installer_strings(
-            result, read_locale_catalog(repo_root, locale=locale),
-            pseudo_locale=pseudo_locale, require_all=template_path == repo_root / "install.sh.in",
+            result,
+            catalog,
+            pseudo_locale=pseudo_locale,
+            require_all=require_all,
+            english_only_contexts=ENGLISH_ONLY_CONTEXTS if pseudo_locale else frozenset(),
         )
 
     if is_production:

@@ -82,11 +82,36 @@ _PSEUDO = str.maketrans(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
     "ÅƁÇÐËƑĠĦÏĴĶĻḾÑÖƤǪŔŠŦÜṼŴẊŸŽåƀçðëƒġħïĵķļḿñöƥǫŕšŧüṽŵẋÿž",
 )
+# Fixed brand marks preserved verbatim inside pseudo-locale spans.
+_FIXED_MARKS = re.compile(
+    r"(?<![A-Za-z0-9_./-])(?:sol pbc|solstone\.me|solstone|vit)(?![A-Za-z0-9_/-]|\.[A-Za-z0-9])"
+)
+ENGLISH_ONLY_CONTEXTS = frozenset({"a", "j", "n"})
+
+
+def _pseudo_segment(text: str) -> str:
+    vowels = "ÅËÏÖÜåëïöü"
+    return "".join(char * 2 if char in vowels else char for char in text.translate(_PSEUDO))
 
 
 def pseudo(text: str) -> str:
-    vowels = "ÅËÏÖÜåëïöü"
-    return "".join(char * 2 if char in vowels else char for char in text.translate(_PSEUDO))
+    if not any("A" <= char <= "Z" or "a" <= char <= "z" for char in text):
+        return text
+    lead_len = len(text) - len(text.lstrip())
+    trail_len = len(text) - len(text.rstrip())
+    leading = text[:lead_len]
+    trailing = text[len(text) - trail_len:] if trail_len else ""
+    body = text[lead_len:len(text) - trail_len if trail_len else len(text)]
+    parts: list[str] = []
+    pos = 0
+    for match in _FIXED_MARKS.finditer(body):
+        if match.start() > pos:
+            parts.append(_pseudo_segment(body[pos:match.start()]))
+        parts.append(match.group(0))
+        pos = match.end()
+    if pos < len(body):
+        parts.append(_pseudo_segment(body[pos:]))
+    return f"{leading}\u27e6{''.join(parts)}\u27e7{trailing}"
 
 
 def double_quoted(text: str) -> str:
@@ -138,7 +163,12 @@ def escape(text: str, context: str, key: str) -> str:
 
 
 def render_installer_strings(
-    source: str, catalog: dict[str, list[str | int]], *, pseudo_locale: bool, require_all: bool,
+    source: str,
+    catalog: dict[str, list[str | int]],
+    *,
+    pseudo_locale: bool,
+    require_all: bool,
+    english_only_contexts: frozenset[str] = frozenset(),
 ) -> str:
     used = set()
 
@@ -156,9 +186,10 @@ def render_installer_strings(
         if sorted(piece for piece in pieces if isinstance(piece, int)) != list(range(1, len(args) + 1)):
             raise invalid(f"{key}: message must use each source argument once")
         used.add(key)
+        translate_piece = pseudo_locale and context not in english_only_contexts
         rendered = "".join(
             args[piece - 1] if isinstance(piece, int)
-            else escape(pseudo(piece) if pseudo_locale else piece, context, key)
+            else escape(pseudo(piece) if translate_piece else piece, context, key)
             for piece in pieces
         )
         if context == "h" and rendered == "SOLSTONE_HELP":
