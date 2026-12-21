@@ -16,7 +16,7 @@ installer-3-the-solstone-app-only-includes-terminal = { "  3) solstone အက်
 
 installer-4-tmux-only = { "  4) tmux သာ\u000a" }
 
-installer-a-home-directory-is-required-to-check = ဂျာနယ် ထည့်သွင်းထားခြင်း ရှိမရှိ စစ်ဆေးရန် ပင်မဖိုင်လမ်းညွှန် လိုသည်။
+installer-a-home-directory-is-required-to-check = ထည့်သွင်းရေးပရိုဂရမ်ကို လည်ပတ်ရန် ပင်မဖိုင်လမ်းညွှန် လိုအပ်သည်။
 
 installer-a-journal-is-already-installed-for-help = ဂျာနယ် ထည့်သွင်းထားပြီးဖြစ်သည်။ { $arg1 } အကူအညီကို { $arg2 } တွင် ကြည့်ပါ။
 
@@ -182,7 +182,7 @@ installer-could-not-remove-journal-ownership-pointers = ဂျာနယ် ပ�
 
 installer-could-not-remove-journal-payload-versions = ဂျာနယ် ထည့်သွင်းဖိုင် ဗားရှင်းများကို ဖယ်ရှားမရပါ။
 
-installer-could-not-remove-package = ပက်ကေ့ချ် { $arg1 } ကို ဖယ်ရှားမရပါ။
+installer-could-not-remove-package = ပက်ကေ့ချ် { $arg1 } ကို ဖယ်ရှားမရပါ။ အထက်ပါ အထွက်ကို စစ်ဆေးပါ။
 
 installer-could-not-remove-the-current-pointer = { $arg1 } ၏ လက်ရှိနေရာညွှန်းကို ဖယ်ရှားမရပါ။
 
@@ -364,7 +364,7 @@ installer-from-another-computer-forward-the-journal-s = အခြားကွန
 
 installer-from-the-package-is-missing-or-is = { $arg2 } ပက်ကေ့ချ်မှ { $arg1 } မရှိပါ သို့မဟုတ် သာမန်ဖိုင် မဟုတ်ပါ။
 
-installer-helper-failed-to-install-package = ပက်ကေ့ချ် { $arg1 } ကို အကူပရိုဂရမ်က ထည့်သွင်းမရပါ။
+installer-helper-failed-to-install-package = ပက်ကေ့ချ် { $arg1 } ကို ထည့်သွင်းမရပါ။ အထက်ပါ အထွက်ကို စစ်ဆေးပါ။
 
 installer-http-scheme-is-only-permitted-for-loopback = { $arg1 } လိပ်စာစနစ်ကို loopback လက်ခံစက်များအတွက်သာ ခွင့်ပြုသည် — { $arg2 }
 
@@ -566,7 +566,7 @@ installer-leave-service-setup-start-to-you = ဝန်ဆောင်မှု �
 
 installer-leave-shell-configuration-to-you = shell { $arg1 } ကို ကိုယ်တိုင် စီစဉ်သတ်မှတ်ရန် ချန်ထားသည်။
 
-installer-linux-a-new-journal-does-not-update = linux တွင် ဂျာနယ်အသစ်က အလိုအလျောက် အပ်ဒိတ် မလုပ်ပါ။
+installer-linux-a-new-journal-does-not-update = linux : မူလလမ်းကြောင်းဖြင့် ထည့်သွင်းသည့် ဂျာနယ်အသစ်များသည် နေ့စဉ် အလိုအလျောက် အပ်ဒိတ်များကို မဖွင့်ထားပါ။
 
 installer-linux-requires-or-and = Linux အတွက် { $arg1 } သို့မဟုတ် { $arg2 } တစ်ခုခုနှင့် { $arg3 }၊ { $arg4 }၊ { $arg5 }၊ { $arg6 } လိုသည်။
 
@@ -1109,3 +1109,12 @@ installer-your-package-manager = သုံးနေသည့် ပက်ကေ�
 installer-journal-viewer-dependencies = ဂျာနယ်က ဘရောက်ဇာထဲတွင် ဖွင့်မည်။ သီးခြားဝင်းဒိုးအတွက် ဒက်စတော့ လိုင်ဘရီများ ထည့်သွင်းရန် { $arg1 } ကို သုံးပါ။
 
 installer-journal-viewer-system-package = ဂျာနယ်က ဘရောက်ဇာထဲတွင် ဖွင့်မည်။ ဤကွန်ပျူတာတွင် ဂျာနယ်ဝင်းဒိုး သုံးရန် AppArmor ပရိုဖိုင်ပါသည့် solstone ဒက်စတော့ စနစ်ပက်ကေ့ချ်ကို ထည့်သွင်းပါ။
+
+installer-could-not-download-from = { $arg1 } မှ ဒေါင်းလုဒ်လုပ်မရပါ။ အထက်ပါ အမှားကို စစ်ဆေးပြီး ထပ်စမ်းပါ။
+installer-download-failed-for = { $arg1 } ဒေါင်းလုဒ် မအောင်မြင်ပါ။ အထက်ပါ အမှားကို စစ်ဆေးပြီး ထပ်စမ်းပါ။
+installer-file-from-package-does-not-match-the-signed = { $arg2 } ပက်ကေ့ချ်မှ { $arg1 } သည် လက်မှတ်ထိုးထားသည့် ထုတ်ဝေမှုနှင့် မကိုက်ညီပါ။
+installer-installed-update-verifier-could-not-be-confirmed = ဤအပ်ဒိတ်အတွက် ထည့်သွင်းထားသည့် { $arg1 } အပ်ဒိတ် စိစစ်ကိရိယာကို အတည်မပြုနိုင်ပါ။
+installer-solstone-for-tmux-move-failed-old-install-kept = solstone for tmux ကို solstone အက်ပ်ထဲသို့ ရွှေ့မရခဲ့ပါ။ မူလနေရာတွင်သာ ချန်ထားခဲ့သည်။
+installer-solstone-for-tmux-move-will-retry-later = solstone for tmux ကို မရွှေ့ရသေးပါ။ နောက်ပိုင်းတွင် အဆင့်မြှင့်တင်မှုကို ထပ်လုပ်ပါ။
+installer-solstone-for-tmux-was-kept-move-declined = solstone for tmux ကို ဆက်ထားခဲ့သည်။ ရွှေ့ပြောင်းမှုကို ခွင့်မပြုခဲ့ပါ။
+installer-solstone-for-tmux-was-moved-old-install-kept = solstone for tmux ကို solstone အက်ပ်ထဲသို့ ရွှေ့ပြီးသော်လည်း ထည့်သွင်းမှုအဟောင်းကို ဖယ်ရှားမရခဲ့ပါ။

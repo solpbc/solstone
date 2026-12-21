@@ -16,7 +16,7 @@ installer-3-the-solstone-app-only-includes-terminal = { "  3) solo la app de sol
 
 installer-4-tmux-only = { "  4) solo tmux\u000a" }
 
-installer-a-home-directory-is-required-to-check = Se requiere un directorio de inicio para revisar si ya hay una instalación del diario
+installer-a-home-directory-is-required-to-check = se requiere un directorio de inicio para ejecutar el instalador
 
 installer-a-journal-is-already-installed-for-help = Ya hay un diario instalado { $arg1 } Para ayuda, mira { $arg2 }
 
@@ -182,7 +182,7 @@ installer-could-not-remove-journal-ownership-pointers = No se pudieron quitar lo
 
 installer-could-not-remove-journal-payload-versions = No se pudieron quitar las versiones instaladas del software del diario
 
-installer-could-not-remove-package = No se pudo quitar el paquete { $arg1 }
+installer-could-not-remove-package = no se pudo quitar el paquete { $arg1 }; revisa la salida anterior
 
 installer-could-not-remove-the-current-pointer = No se pudo quitar el enlace a la versión actual de { $arg1 }
 
@@ -364,7 +364,7 @@ installer-from-another-computer-forward-the-journal-s = desde otra computadora, 
 
 installer-from-the-package-is-missing-or-is = { $arg1 } del paquete { $arg2 } falta o no es un archivo regular.
 
-installer-helper-failed-to-install-package = No se pudo instalar el paquete { $arg1 } con el auxiliar
+installer-helper-failed-to-install-package = no se pudo instalar el paquete { $arg1 }; revisa la salida anterior
 
 installer-http-scheme-is-only-permitted-for-loopback = el esquema { $arg1 } solo se permite para hosts de loopback: { $arg2 }
 
@@ -566,7 +566,7 @@ installer-leave-service-setup-start-to-you = dejar la configuración y el inicio
 
 installer-leave-shell-configuration-to-you = dejar a tu cargo la configuración de { $arg1 } en la shell
 
-installer-linux-a-new-journal-does-not-update = linux: un diario nuevo no se actualiza por su cuenta
+installer-linux-a-new-journal-does-not-update = linux: las instalaciones nuevas de diario con ruta predeterminada no activan las actualizaciones automáticas diarias
 
 installer-linux-requires-or-and = Linux requiere { $arg1 } o { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 } y { $arg6 }.
 
@@ -1109,3 +1109,12 @@ installer-your-package-manager = tu administrador de paquetes
 installer-journal-viewer-dependencies = tu diario se abrirá en tu navegador. para instalar las bibliotecas de escritorio para su propia ventana, ejecuta { $arg1 }.
 
 installer-journal-viewer-system-package = tu diario se abrirá en tu navegador. para usar la ventana del diario en esta computadora, instala el paquete de sistema de la app de escritorio de solstone con su perfil de AppArmor.
+
+installer-could-not-download-from = no se pudo descargar desde { $arg1 }; revisa los errores anteriores y vuelve a intentarlo
+installer-download-failed-for = falló la descarga de { $arg1 }; revisa los errores anteriores y vuelve a intentarlo
+installer-file-from-package-does-not-match-the-signed = { $arg1 } del paquete { $arg2 } no coincide con la versión firmada.
+installer-installed-update-verifier-could-not-be-confirmed = no se pudo confirmar el verificador de actualizaciones instalado para { $arg1 } en esta actualización
+installer-solstone-for-tmux-move-failed-old-install-kept = solstone para tmux no se pudo mover a la app de solstone; se dejó en su lugar
+installer-solstone-for-tmux-move-will-retry-later = solstone para tmux todavía no se movió; vuelve a ejecutar la actualización más tarde
+installer-solstone-for-tmux-was-kept-move-declined = se conservó solstone para tmux; no se aprobó el traslado
+installer-solstone-for-tmux-was-moved-old-install-kept = solstone para tmux se movió a la app de solstone, pero no se pudo quitar la instalación anterior

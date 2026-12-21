@@ -16,7 +16,7 @@ installer-3-the-solstone-app-only-includes-terminal = { "  3) nur die solstone-A
 
 installer-4-tmux-only = { "  4) nur tmux\u000a" }
 
-installer-a-home-directory-is-required-to-check = Ein Home-Verzeichnis ist erforderlich, um zu prüfen, ob eine Journal-Installation vorhanden ist
+installer-a-home-directory-is-required-to-check = für das Ausführen des Installationsprogramms ist ein Home-Verzeichnis erforderlich
 
 installer-a-journal-is-already-installed-for-help = Ein Journal ist bereits installiert { $arg1 } Zur Hilfe siehe { $arg2 }
 
@@ -182,7 +182,7 @@ installer-could-not-remove-journal-ownership-pointers = Die Verweise zur Zuordnu
 
 installer-could-not-remove-journal-payload-versions = Die installierten Versionen der Journal-Software konnten nicht entfernt werden
 
-installer-could-not-remove-package = Entfernen des Pakets { $arg1 } ist nicht gelungen
+installer-could-not-remove-package = Paket { $arg1 } konnte nicht entfernt werden; prüfe eventuelle Ausgaben oben
 
 installer-could-not-remove-the-current-pointer = Der Link auf die aktuelle Version von { $arg1 } konnte nicht entfernt werden
 
@@ -364,7 +364,7 @@ installer-from-another-computer-forward-the-journal-s = von einem anderen Comput
 
 installer-from-the-package-is-missing-or-is = { $arg1 } aus dem Paket { $arg2 } fehlt oder ist keine reguläre Datei.
 
-installer-helper-failed-to-install-package = Das Hilfsprogramm konnte das Paket { $arg1 } nicht installieren
+installer-helper-failed-to-install-package = Paket { $arg1 } konnte nicht installiert werden; prüfe eventuelle Ausgaben oben
 
 installer-http-scheme-is-only-permitted-for-loopback = Das URL-Schema { $arg1 } ist nur für Loopback-Hosts zulässig: { $arg2 }
 
@@ -570,7 +570,7 @@ installer-leave-service-setup-start-to-you = Einrichtung und Start des Dienstes 
 
 installer-leave-shell-configuration-to-you = Shell-{ $arg1 }-Konfiguration dir überlassen
 
-installer-linux-a-new-journal-does-not-update = Linux: ein neues Journal aktualisiert sich nicht selbst
+installer-linux-a-new-journal-does-not-update = Linux: neue Journal-Installationen auf dem Standardweg schalten tägliche automatische Aktualisierungen nicht ein
 
 installer-linux-requires-or-and = Linux erfordert { $arg1 } oder { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 } und { $arg6 }.
 
@@ -1109,3 +1109,12 @@ installer-your-journal-updates-itself-once-a-day = dein Journal aktualisiert sic
 installer-your-journal-was-updated-where-it-is = { $arg1 }. Dein Journal wurde dort aktualisiert, wo es ist, in { $arg2 }, aber dieses Installationsprogramm hat es nicht übernommen. Sobald das Problem oben behoben ist, führe denselben { $arg3 }-Befehl erneut aus.
 
 installer-your-package-manager = deine Paketverwaltung
+
+installer-could-not-download-from = Download von { $arg1 } fehlgeschlagen; prüfe eventuelle Fehler oben und versuch es noch einmal
+installer-download-failed-for = Download von { $arg1 } fehlgeschlagen; prüfe eventuelle Fehler oben und versuch es noch einmal
+installer-file-from-package-does-not-match-the-signed = { $arg1 } aus dem Paket { $arg2 } stimmt nicht mit der signierten Veröffentlichung überein.
+installer-installed-update-verifier-could-not-be-confirmed = die installierte { $arg1 }-Prüfinstanz für Aktualisierungen konnte für diese Aktualisierung nicht bestätigt werden
+installer-solstone-for-tmux-move-failed-old-install-kept = solstone für tmux konnte nicht in die solstone-App verschoben werden; es blieb an seinem Platz
+installer-solstone-for-tmux-move-will-retry-later = solstone für tmux wurde noch nicht verschoben; führe die Aktualisierung später noch einmal aus
+installer-solstone-for-tmux-was-kept-move-declined = solstone für tmux wurde behalten; das Verschieben wurde nicht genehmigt
+installer-solstone-for-tmux-was-moved-old-install-kept = solstone für tmux wurde in die solstone-App verschoben, aber die alte Installation konnte nicht entfernt werden

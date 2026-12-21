@@ -16,7 +16,7 @@ installer-3-the-solstone-app-only-includes-terminal = { "  3) सिर्फ़
 
 installer-4-tmux-only = { "  4) सिर्फ़ tmux\u000a" }
 
-installer-a-home-directory-is-required-to-check = मौजूदा जर्नल इंस्टॉलेशन की जाँच के लिए होम डायरेक्टरी चाहिए
+installer-a-home-directory-is-required-to-check = इंस्टॉलर चलाने के लिए होम डायरेक्टरी चाहिए
 
 installer-a-journal-is-already-installed-for-help = जर्नल पहले से इंस्टॉल है { $arg1 } मदद के लिए { $arg2 } देखें
 
@@ -182,7 +182,7 @@ installer-could-not-remove-journal-ownership-pointers = जर्नल के �
 
 installer-could-not-remove-journal-payload-versions = जर्नल पेलोड के वर्शन हटाए नहीं जा सके
 
-installer-could-not-remove-package = पैकेज { $arg1 } हटाया नहीं जा सका
+installer-could-not-remove-package = पैकेज { $arg1 } हटाया नहीं जा सका; ऊपर दिया आउटपुट जाँचें
 
 installer-could-not-remove-the-current-pointer = { $arg1 } का current पॉइंटर हटाया नहीं जा सका
 
@@ -364,7 +364,7 @@ installer-from-another-computer-forward-the-journal-s = दूसरे कं�
 
 installer-from-the-package-is-missing-or-is = { $arg2 } पैकेज की { $arg1 } फ़ाइल मौजूद नहीं है या सामान्य फ़ाइल नहीं है।
 
-installer-helper-failed-to-install-package = सहायक प्रोग्राम पैकेज { $arg1 } इंस्टॉल नहीं कर सका
+installer-helper-failed-to-install-package = पैकेज { $arg1 } इंस्टॉल नहीं हो सका; ऊपर दिया आउटपुट जाँचें
 
 installer-http-scheme-is-only-permitted-for-loopback = { $arg1 } स्कीम की अनुमति सिर्फ़ लूपबैक होस्ट के लिए है: { $arg2 }
 
@@ -566,7 +566,7 @@ installer-leave-service-setup-start-to-you = सेवा का सेटअप
 
 installer-leave-shell-configuration-to-you = शेल { $arg1 } कॉन्फ़िगर करने का काम आप पर छोड़ें
 
-installer-linux-a-new-journal-does-not-update = Linux: नया जर्नल अपने आप अपडेट नहीं होता
+installer-linux-a-new-journal-does-not-update = Linux: डिफ़ॉल्ट रास्ते से नए जर्नल इंस्टॉल होने पर रोज़ाना के अपने आप होने वाले अपडेट चालू नहीं होते
 
 installer-linux-requires-or-and = Linux के लिए { $arg1 } या { $arg2 }, और साथ में { $arg3 }, { $arg4 }, { $arg5 } और { $arg6 } चाहिए।
 
@@ -1109,3 +1109,12 @@ installer-your-package-manager = आपका पैकेज मैनेजर
 installer-journal-viewer-dependencies = आपका जर्नल आपके ब्राउज़र में खुलेगा। उसकी अपनी विंडो के लिए डेस्कटॉप लाइब्रेरी इंस्टॉल करने के लिए { $arg1 } चलाएँ।
 
 installer-journal-viewer-system-package = आपका जर्नल आपके ब्राउज़र में खुलेगा। इस कंप्यूटर पर जर्नल विंडो इस्तेमाल करने के लिए solstone डेस्कटॉप का सिस्टम पैकेज उसके AppArmor प्रोफ़ाइल के साथ इंस्टॉल करें।
+
+installer-could-not-download-from = { $arg1 } से डाउनलोड नहीं हो सका; ऊपर दिखी किसी भी त्रुटि को जाँचें और फिर कोशिश करें
+installer-download-failed-for = { $arg1 } डाउनलोड नहीं हो सका; ऊपर दिखी किसी भी त्रुटि को जाँचें और फिर कोशिश करें
+installer-file-from-package-does-not-match-the-signed = { $arg2 } पैकेज में मौजूद { $arg1 } का मिलान हस्ताक्षरित रिलीज़ से नहीं हुआ।
+installer-installed-update-verifier-could-not-be-confirmed = इस अपडेट के लिए इंस्टॉल किए गए { $arg1 } अपडेट सत्यापन टूल की पुष्टि नहीं हो सकी
+installer-solstone-for-tmux-move-failed-old-install-kept = solstone for tmux को solstone ऐप में नहीं ले जाया जा सका; उसे अपनी जगह पर ही छोड़ दिया गया
+installer-solstone-for-tmux-move-will-retry-later = solstone for tmux को अभी नहीं ले जाया गया है; अपग्रेड को बाद में फिर चलाएँ
+installer-solstone-for-tmux-was-kept-move-declined = solstone for tmux को वहीं रखा गया; उसे ले जाने की मंज़ूरी नहीं दी गई
+installer-solstone-for-tmux-was-moved-old-install-kept = solstone for tmux को solstone ऐप में ले जाया गया, लेकिन पुराना इंस्टॉल हटाया नहीं जा सका

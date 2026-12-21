@@ -16,7 +16,7 @@ installer-3-the-solstone-app-only-includes-terminal = { "  3) l’app solstone u
 
 installer-4-tmux-only = { "  4) tmux uniquement\u000a" }
 
-installer-a-home-directory-is-required-to-check = Un répertoire personnel est nécessaire pour vérifier si un journal est déjà installé
+installer-a-home-directory-is-required-to-check = un répertoire personnel est nécessaire pour lancer le programme d’installation
 
 installer-a-journal-is-already-installed-for-help = Un journal est déjà installé { $arg1 } Pour obtenir de l’aide, consulte { $arg2 }
 
@@ -182,7 +182,7 @@ installer-could-not-remove-journal-ownership-pointers = Impossible de supprimer 
 
 installer-could-not-remove-journal-payload-versions = Impossible de supprimer les versions de la charge utile du journal
 
-installer-could-not-remove-package = Impossible de supprimer le paquet { $arg1 }
+installer-could-not-remove-package = impossible de supprimer le paquet { $arg1 } ; vérifie toute sortie ci-dessus
 
 installer-could-not-remove-the-current-pointer = Impossible de supprimer le pointeur courant de { $arg1 }
 
@@ -364,7 +364,7 @@ installer-from-another-computer-forward-the-journal-s = depuis un autre ordinate
 
 installer-from-the-package-is-missing-or-is = Il manque { $arg1 } du paquet { $arg2 }, ou ce n’est pas un fichier ordinaire.
 
-installer-helper-failed-to-install-package = L’utilitaire a échoué à installer le paquet { $arg1 }
+installer-helper-failed-to-install-package = impossible d’installer le paquet { $arg1 } ; vérifie toute sortie ci-dessus
 
 installer-http-scheme-is-only-permitted-for-loopback = Le schéma { $arg1 } n’est autorisé que pour les hôtes de bouclage : { $arg2 }
 
@@ -566,7 +566,7 @@ installer-leave-service-setup-start-to-you = te laisser configurer et démarrer 
 
 installer-leave-shell-configuration-to-you = te laisser configurer { $arg1 } pour le shell
 
-installer-linux-a-new-journal-does-not-update = linux : un nouveau journal ne se met pas à jour tout seul
+installer-linux-a-new-journal-does-not-update = linux : les nouvelles installations par défaut du journal n’activent pas les mises à jour automatiques quotidiennes
 
 installer-linux-requires-or-and = Linux requiert { $arg1 } ou { $arg2 }, ainsi que { $arg3 }, { $arg4 }, { $arg5 } et { $arg6 }.
 
@@ -1109,3 +1109,12 @@ installer-your-package-manager = ton gestionnaire de paquets
 installer-journal-viewer-dependencies = ton journal s’ouvrira dans ton navigateur. pour installer les bibliothèques de bureau dont sa fenêtre a besoin, exécute { $arg1 }.
 
 installer-journal-viewer-system-package = ton journal s’ouvrira dans ton navigateur. pour utiliser la fenêtre du journal sur cet ordinateur, installe le paquet système solstone desktop avec son profil AppArmor.
+
+installer-could-not-download-from = impossible de télécharger depuis { $arg1 } ; vérifie toute erreur ci-dessus et réessaie
+installer-download-failed-for = échec du téléchargement de { $arg1 } ; vérifie toute erreur ci-dessus et réessaie
+installer-file-from-package-does-not-match-the-signed = { $arg1 } du paquet { $arg2 } ne correspond pas à la version signée.
+installer-installed-update-verifier-could-not-be-confirmed = le vérificateur de mise à jour { $arg1 } installé n’a pas pu être confirmé pour cette mise à jour
+installer-solstone-for-tmux-move-failed-old-install-kept = impossible de déplacer solstone for tmux dans l’app solstone ; il a été laissé en place
+installer-solstone-for-tmux-move-will-retry-later = solstone for tmux n’a pas encore été déplacé ; relance la mise à niveau plus tard
+installer-solstone-for-tmux-was-kept-move-declined = solstone for tmux a été conservé ; le déplacement n’a pas été approuvé
+installer-solstone-for-tmux-was-moved-old-install-kept = solstone for tmux a été déplacé dans l’app solstone, mais l’ancienne installation n’a pas pu être supprimée
