@@ -72,10 +72,6 @@ installer-catalogue-retrieved = Catálogo obtenido
 
 installer-choose-or = elige { $arg1 } o { $arg2 }
 
-installer-choose-what-to-install-with-for-example = elige qué instalar con { $arg1 } { $arg2 }. por ejemplo: { $arg3 }
-
-installer-complete = { $arg1 } se completó.
-
 installer-component-is-claimed-by-both-tree-and = El componente { $arg1 } figura como instalado tanto por la ruta de árbol como por la de paquetes
 
 installer-component-is-not-installed-upgrade-installs-nothing = El componente { $arg1 } no está instalado; la actualización no instala nada nuevo
@@ -95,8 +91,6 @@ installer-could-not-atomically-publish-the-tree-install = No se pudo publicar de
 installer-could-not-create-a-protected-staging-directory = No se pudo crear un directorio de preparación protegido en { $arg1 }
 
 installer-could-not-create-component-destination = No se pudo crear el destino del componente { $arg1 }
-
-installer-could-not-create-public-binary-directory-bin = No se pudo crear el directorio público de binarios { $arg1 }/bin
 
 installer-could-not-create-the-installer-workspace = No se pudo crear el espacio de trabajo del instalador
 
@@ -572,8 +566,6 @@ installer-linux-requires-or-and = Linux requiere { $arg1 } o { $arg2 }, { $arg3 
 
 installer-list-the-signed-release-catalogue = listar el catálogo de versiones firmado
 
-installer-macos-did-not-accept-the = macos no aceptó la app { $arg2 } ({ $arg1 })
-
 installer-macos-did-not-accept-the-downloaded-disk = macos no aceptó la imagen de disco descargada de { $arg1 }
 
 installer-macos-requires-apple-silicon-and-macos-15 = Para instalar en macOS, necesitas Apple Silicon y macOS 15 o posterior. El instalador coloca, ya firmados,
@@ -853,12 +845,6 @@ installer-the-downloaded-disk-image-has-an-invalid = La imagen de disco descarga
 
 installer-the-files-the-package-installed-are-not = Los archivos instalados por el paquete { $arg1 } no corresponden a la versión firmada.
 
-installer-the-has-an-invalid-code-signature = La firma de código de { $arg1 } { $arg2 } no es válida
-
-installer-the-has-the-wrong-bundle-identifier = El identificador de bundle de { $arg1 } { $arg2 } es incorrecto
-
-installer-the-has-the-wrong-signing-team = El equipo de firma de { $arg1 } { $arg2 } es incorrecto
-
 
 installer-the-installer-uses-from-or-downloads-a = El instalador usa { $arg1 } de { $arg2 } o descarga una copia de una versión fijada.
 
@@ -899,8 +885,6 @@ installer-the-package-on-this-computer-is-newer = El paquete { $arg1 } de esta c
 installer-the-package-on-this-computer-is-not = El paquete { $arg1 } de esta computadora no está instalado por completo. Revísalo con { $arg2 } primero.
 
 installer-the-package-on-this-computer-now-updates = el paquete { $arg1 } de esta computadora ahora se actualiza con este instalador.
-
-installer-the-signing-identity-could-not-be-read = No se pudo leer la identidad de firma de { $arg1 } { $arg2 }
 
 installer-the-solstone-app-can-t-start-on = la app de solstone todavía no se puede iniciar en esta computadora, porque necesita bibliotecas que no están instaladas{ $arg1 }. instálalas con { $arg2 } y luego vuelve a ejecutar el mismo comando.
 
@@ -1007,8 +991,6 @@ installer-to-add-the-solstone-app-on-this = para agregar la app de solstone en e
 installer-to-finish-setup-open-your-journal-s = para terminar la configuración inicial, abre la dirección de tu diario con { $arg1 } al final, por lo general { $arg2 }.
 
 installer-to-get-updates-through-your-system-s = para recibir actualizaciones con el actualizador de tu sistema, agrega el repositorio de solstone: { $arg1 }
-
-installer-to-use-the-apps-in-this-shell = para usar las apps en este shell: . "{ $arg1 }/solstone/env"
 
 installer-tree-receipt-directory-is-not-writable = No se puede escribir en el directorio de recibos del árbol { $arg1 }
 

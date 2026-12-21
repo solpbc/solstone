@@ -506,6 +506,14 @@
         "zh-Hans": "60760bea56996238338eb61906ffc3bba8c4d73331d08a6680d2d98ff1b0cd4f"
       }
     },
+    "installer-choose-from-four-components-or-all": {
+      "source": "777f9965ee79b8ec694bf5e9fe770e52e5d4ccdd68a331b29bba4a44015c00ef",
+      "translations": {}
+    },
+    "installer-choose-from-three-components-or-all": {
+      "source": "c38ac415297a55c42eb7b149489c8be883f3fce91240815f7b3d8bab3c9a0a4c",
+      "translations": {}
+    },
     "installer-choose-or": {
       "source": "4ea7b889f3e1a5999891e97845ad1051fb8566d48ef9fd5ea3443f22d83a0f22",
       "translations": {
@@ -518,34 +526,6 @@
         "te": "4ea7b889f3e1a5999891e97845ad1051fb8566d48ef9fd5ea3443f22d83a0f22",
         "th": "4ea7b889f3e1a5999891e97845ad1051fb8566d48ef9fd5ea3443f22d83a0f22",
         "zh-Hans": "4ea7b889f3e1a5999891e97845ad1051fb8566d48ef9fd5ea3443f22d83a0f22"
-      }
-    },
-    "installer-choose-what-to-install-with-for-example": {
-      "source": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-      "translations": {
-        "de": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "es-419": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "fr": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "hi": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "it": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "my": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "te": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "th": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4",
-        "zh-Hans": "c27fbab061b1b81d4356f10f928cc03ac4cb8c4ab32559ae09b158062b3759d4"
-      }
-    },
-    "installer-complete": {
-      "source": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-      "translations": {
-        "de": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "es-419": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "fr": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "hi": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "it": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "my": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "te": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "th": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9",
-        "zh-Hans": "40df89165ff32be65a1bf39faec8091af23ffc786cda5ebde59d7ac9d02d5cb9"
       }
     },
     "installer-component-is-claimed-by-both-tree-and": {
@@ -688,19 +668,9 @@
         "zh-Hans": "0bd5bd48b70b9c100c66b4806cfedd7d5dd9e29f940d515d1b378dbd9774b8bb"
       }
     },
-    "installer-could-not-create-public-binary-directory-bin": {
-      "source": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-      "translations": {
-        "de": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "es-419": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "fr": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "hi": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "it": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "my": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "te": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "th": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b",
-        "zh-Hans": "80fdc345efd22318b25daf23c956e2837d7fe6a81b10c1deaff7ed366c25bd7b"
-      }
+    "installer-could-not-create-public-binary-directory": {
+      "source": "df40e085c5c15d2e29f55b4195ec535f2df67110417fa7e99e852e5f769b3f61",
+      "translations": {}
     },
     "installer-could-not-create-the-installer-workspace": {
       "source": "1c7d653c74a09caa9f417014f4e21cd2ab1abaa38a10623550024cfddb6a4e7f",
@@ -2704,6 +2674,10 @@
         "zh-Hans": "7974fa1cd7823b9ca3e81c04cef12313e721720b2c456b880cacadfa7132dcbf"
       }
     },
+    "installer-install-complete": {
+      "source": "2ef8736ad22b2a996ee9474d8106d05d350c27476cc004a61c5fa0a382b8b397",
+      "translations": {}
+    },
     "installer-install-directory": {
       "source": "cec4be8ffa2d31c739ea15ab9e6690b5c4e77d6a4cd10146e10afafd609d430f",
       "translations": {
@@ -4104,19 +4078,9 @@
         "zh-Hans": "608a30a114e9c67644cd48273af22c7ee87c0045f6c91bda039c2915cfac2c92"
       }
     },
-    "installer-macos-did-not-accept-the": {
-      "source": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-      "translations": {
-        "de": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "es-419": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "fr": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "hi": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "it": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "my": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "te": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "th": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837",
-        "zh-Hans": "1778325af839f4f974219e93768f283a2ef629cfe1eeef637f4affe09b91c837"
-      }
+    "installer-macos-did-not-accept-the-downloaded-app": {
+      "source": "d8f7e4c1aaf0fb9aaa794dffe02d7596218884b539882c416803d4d26fe5278f",
+      "translations": {}
     },
     "installer-macos-did-not-accept-the-downloaded-disk": {
       "source": "2417f8ff387c6da8ce82167396dbf5523a437293e2c5a89d897c9e554eabfdb1",
@@ -4131,6 +4095,10 @@
         "th": "2417f8ff387c6da8ce82167396dbf5523a437293e2c5a89d897c9e554eabfdb1",
         "zh-Hans": "2417f8ff387c6da8ce82167396dbf5523a437293e2c5a89d897c9e554eabfdb1"
       }
+    },
+    "installer-macos-did-not-accept-the-installed-app": {
+      "source": "e086aafdbd73f6635b5915052701489931368f48627da21809b2297e213706b0",
+      "translations": {}
     },
     "installer-macos-requires-apple-silicon-and-macos-15": {
       "source": "514e8c68bdc4fc88c29a07c53991d0bb42c5e1eae44c8a5494ed35524db05682",
@@ -6106,6 +6074,22 @@
         "zh-Hans": "4b7e75519083b7a9c0754db71f64ef76c833f04397b5cf55126f67889f343915"
       }
     },
+    "installer-the-downloaded-app-has-an-invalid-code-signature": {
+      "source": "cff7d85a4572dc0613b9b57441430de432a6ec3ad2c858bcd364c5052e4f5b2e",
+      "translations": {}
+    },
+    "installer-the-downloaded-app-has-the-wrong-bundle-identifier": {
+      "source": "481621feda3d52ac18321b3343ed6222c6839d9daa79c88c914f93da0d2847b5",
+      "translations": {}
+    },
+    "installer-the-downloaded-app-has-the-wrong-signing-team": {
+      "source": "d6c4a348c154a0ef328938a024136c12d843c4184610c5732b314565d8f0ee40",
+      "translations": {}
+    },
+    "installer-the-downloaded-app-signing-identity-could-not-be-read": {
+      "source": "ad9526b9b369ac062fe7288b363ecfc2dd007011da198aa756813f16fcc74183",
+      "translations": {}
+    },
     "installer-the-downloaded-disk-image-has-an-invalid": {
       "source": "b25930d060cfb677ae2d24f4161f2e346467e2d61718c3200dcbc3a50155cf3e",
       "translations": {
@@ -6134,47 +6118,21 @@
         "zh-Hans": "f9706892247e339e93193d676e3d23f12d60195ec5ad6c2f6808f62cc35c18d8"
       }
     },
-    "installer-the-has-an-invalid-code-signature": {
-      "source": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-      "translations": {
-        "de": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "es-419": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "fr": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "hi": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "it": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "my": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "te": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "th": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555",
-        "zh-Hans": "a85539f4464cc8b2955242c78ab2fa31807c8981b06a360266532df058483555"
-      }
+    "installer-the-installed-app-has-an-invalid-code-signature": {
+      "source": "ab89ccb209c352daf8139c57b00b943e30bfe760accadd4dabd364ea8f75e102",
+      "translations": {}
     },
-    "installer-the-has-the-wrong-bundle-identifier": {
-      "source": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-      "translations": {
-        "de": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "es-419": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "fr": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "hi": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "it": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "my": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "te": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "th": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b",
-        "zh-Hans": "b292641f408333305d302a0d93b0def2f3a494816a83a3dfbe6072629173596b"
-      }
+    "installer-the-installed-app-has-the-wrong-bundle-identifier": {
+      "source": "8faaf25e221d7c1c96edee2d8a5df92896de23e7f814a55fc056863dd9ccc575",
+      "translations": {}
     },
-    "installer-the-has-the-wrong-signing-team": {
-      "source": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-      "translations": {
-        "de": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "es-419": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "fr": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "hi": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "it": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "my": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "te": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "th": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4",
-        "zh-Hans": "8078bcf8cdab7fa0517225b512f39e42089a4cdff9012ce8fba1840cf399c4f4"
-      }
+    "installer-the-installed-app-has-the-wrong-signing-team": {
+      "source": "5cb59444c63887e5e7a8a17ebb9507d0d20ff358be3a3fc58300187e1c9aab92",
+      "translations": {}
+    },
+    "installer-the-installed-app-signing-identity-could-not-be-read": {
+      "source": "4baf509772849ae35a9371e0561e662919749d54f64b21db886e7cde496d1104",
+      "translations": {}
     },
     "installer-the-installer-uses-from-or-downloads-a": {
       "source": "22e5a008d9f6a8047ca5220a63a24dc7fef30a6ce817a4e40639050438d28ae8",
@@ -6454,20 +6412,6 @@
         "te": "3dba4bc04ab8002e18621a1919f7f8ec64eedaaaf456c8e8968388a81e5cc6e4",
         "th": "3dba4bc04ab8002e18621a1919f7f8ec64eedaaaf456c8e8968388a81e5cc6e4",
         "zh-Hans": "3dba4bc04ab8002e18621a1919f7f8ec64eedaaaf456c8e8968388a81e5cc6e4"
-      }
-    },
-    "installer-the-signing-identity-could-not-be-read": {
-      "source": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-      "translations": {
-        "de": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "es-419": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "fr": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "hi": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "it": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "my": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "te": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "th": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e",
-        "zh-Hans": "2d062e28d91e5168b038b7f4feb853b67259e15962d9c441636672dd53c1d01e"
       }
     },
     "installer-the-solstone-app-can-t-start-on": {
@@ -7198,20 +7142,6 @@
         "zh-Hans": "4132c8a4d8b3818cb79e0194de55dc0374e93d8ce845f936e71ffb2948feb250"
       }
     },
-    "installer-to-use-the-apps-in-this-shell": {
-      "source": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-      "translations": {
-        "de": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "es-419": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "fr": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "hi": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "it": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "my": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "te": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "th": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136",
-        "zh-Hans": "12fa5204b588507023463c7084467a82f2fe10ba05a0e72f4f799fda76745136"
-      }
-    },
     "installer-tree-receipt-directory-is-not-writable": {
       "source": "df398fcc7f4d2e1a0e8f43e85ec03915f1e9c14182113d1cad27b5fb9d38fa5b",
       "translations": {
@@ -7435,6 +7365,10 @@
         "th": "d6594163bf3e64db42b0312da13e995781b78f5bbefd52c8adb7b2a9235ae95f",
         "zh-Hans": "d6594163bf3e64db42b0312da13e995781b78f5bbefd52c8adb7b2a9235ae95f"
       }
+    },
+    "installer-uninstall-complete": {
+      "source": "3644988a8a273b53645d239cf1ab7836ff909cb32405ef4baaa2cfa2f86dd678",
+      "translations": {}
     },
     "installer-uninstall-handler-failed-for": {
       "source": "3299f6ef57aaf2436730bcc2df537aff05a598d42f75b62966db6f0bd0b2de4b",
@@ -7660,6 +7594,10 @@
         "zh-Hans": "b5e072b8a8cea7427313df24fa74843e7291f3a6f39b22a89a4b2a96d4df3430"
       }
     },
+    "installer-upgrade-complete": {
+      "source": "111af519a87290533ad4ca7ebd898b35839bc08d1a54642b1046130911d73cac",
+      "translations": {}
+    },
     "installer-url-contains-forbidden-fragment": {
       "source": "b51b0e4aa00f8a73b3b8613484704a8f5bba571ceb108ab3c265e1849e039c4e",
       "translations": {
@@ -7701,6 +7639,10 @@
         "th": "7885baa745df0b9bfbe4f2ee1210d7f3f55c6458c507b13bad8a462da4d16f4d",
         "zh-Hans": "7885baa745df0b9bfbe4f2ee1210d7f3f55c6458c507b13bad8a462da4d16f4d"
       }
+    },
+    "installer-use-the-apps-in-this-shell": {
+      "source": "6d5c4815d9e7639a80f1ef38297fe1f7c52ef45eca609efd08f465ffc5bfcd95",
+      "translations": {}
     },
     "installer-variant-for-on-is-missing-in-manifest": {
       "source": "a29ae6fea55b5f747569d5585e661a5063e1bb29ee9fed324817f8d18db5f242",

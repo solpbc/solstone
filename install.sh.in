@@ -706,7 +706,11 @@ report_exit() {
         if [ "$status" = "success" ] && [ "$OPT_DRY_RUN" -eq 1 ]; then
             log_info "@{installer-preview-complete-no-changes-made:d}@"
         elif [ "$status" = "success" ]; then
-            log_info "@{installer-complete:d ["$operation"]}@"
+            case "$operation" in
+                upgrade) log_info "@{installer-upgrade-complete:d}@" ;;
+                uninstall) log_info "@{installer-uninstall-complete:d}@" ;;
+                *) log_info "@{installer-install-complete:d}@" ;;
+            esac
             if [ "$OPT_UNINSTALL" -eq 0 ]; then
                 for comp in ${REPORT_COMPONENTS:-$SELECTED_COMPONENTS}; do
                     c_key="$comp"
@@ -733,7 +737,8 @@ report_exit() {
                     log_info "@{installer-service-setup-start-was-skipped:d ["--no-start-components $OPT_NO_START_COMPONENTS"]}@"
                 fi
                 if [ "$OPT_NO_PATH" -eq 0 ] && [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/solstone/env" ]; then
-                    log_info "@{installer-to-use-the-apps-in-this-shell:d ["${XDG_CONFIG_HOME:-$HOME/.config}"]}@"
+                    env_command=". \"${XDG_CONFIG_HOME:-$HOME/.config}/solstone/env\""
+                    log_info "@{installer-use-the-apps-in-this-shell:d ["$env_command"]}@"
                 fi
                 finish_journal_install
                 finish_desktop_install
@@ -953,6 +958,15 @@ macos_component_identity() {
     MAC_COMPONENT_TEAM="7QCG8V4M6H"
 }
 
+# Refuse with the whole sentence for the app being verified: $2 for a download,
+# $3 for an app that is already installed.
+macos_refuse_app() {
+    if [ "$mva_context" = installed ]; then
+        macos_refuse "$1" "$3"
+    fi
+    macos_refuse "$1" "$2"
+}
+
 macos_verify_app() {
     mva_path="$1"
     mva_id="$2"
@@ -965,20 +979,28 @@ macos_verify_app() {
         # the code seal but --strict rejects it, so installed apps use normal
         # deep verification plus the identity and Gatekeeper checks below.
         "$MACOS_CODESIGN" --verify --deep --verbose=2 "$mva_path" >/dev/null 2>&1 \
-            || macos_refuse signature-invalid "@{installer-the-has-an-invalid-code-signature:d ["$mva_context", "$MAC_COMPONENT_NAME"]}@"
+            || macos_refuse signature-invalid "@{installer-the-installed-app-has-an-invalid-code-signature:d ["$MAC_COMPONENT_NAME"]}@"
     else
         "$MACOS_CODESIGN" --verify --strict --deep --verbose=2 "$mva_path" >/dev/null 2>&1 \
-            || macos_refuse signature-invalid "@{installer-the-has-an-invalid-code-signature:d ["$mva_context", "$MAC_COMPONENT_NAME"]}@"
+            || macos_refuse signature-invalid "@{installer-the-downloaded-app-has-an-invalid-code-signature:d ["$MAC_COMPONENT_NAME"]}@"
     fi
     mva_details="${SCRATCH_DIR}/codesign-details.$$"
     "$MACOS_CODESIGN" -dvvv "$mva_path" >"$mva_details" 2>&1 \
-        || macos_refuse signature-invalid "@{installer-the-signing-identity-could-not-be-read:d ["$mva_context", "$MAC_COMPONENT_NAME"]}@"
+        || macos_refuse_app signature-invalid \
+            "@{installer-the-downloaded-app-signing-identity-could-not-be-read:d ["$MAC_COMPONENT_NAME"]}@" \
+            "@{installer-the-installed-app-signing-identity-could-not-be-read:d ["$MAC_COMPONENT_NAME"]}@"
     grep -Fqx "Identifier=$mva_id" "$mva_details" \
-        || macos_refuse identity-mismatch "@{installer-the-has-the-wrong-bundle-identifier:d ["$mva_context", "$MAC_COMPONENT_NAME"]}@"
+        || macos_refuse_app identity-mismatch \
+            "@{installer-the-downloaded-app-has-the-wrong-bundle-identifier:d ["$MAC_COMPONENT_NAME"]}@" \
+            "@{installer-the-installed-app-has-the-wrong-bundle-identifier:d ["$MAC_COMPONENT_NAME"]}@"
     grep -Fqx "TeamIdentifier=$MAC_COMPONENT_TEAM" "$mva_details" \
-        || macos_refuse identity-mismatch "@{installer-the-has-the-wrong-signing-team:d ["$mva_context", "$MAC_COMPONENT_NAME"]}@"
+        || macos_refuse_app identity-mismatch \
+            "@{installer-the-downloaded-app-has-the-wrong-signing-team:d ["$MAC_COMPONENT_NAME"]}@" \
+            "@{installer-the-installed-app-has-the-wrong-signing-team:d ["$MAC_COMPONENT_NAME"]}@"
     "$MACOS_SPCTL" --assess --type execute --verbose=2 "$mva_path" >/dev/null 2>&1 \
-        || macos_refuse notarization-invalid "@{installer-macos-did-not-accept-the:d ["$mva_context", "$MAC_COMPONENT_NAME"]}@"
+        || macos_refuse_app notarization-invalid \
+            "@{installer-macos-did-not-accept-the-downloaded-app:d ["$MAC_COMPONENT_NAME"]}@" \
+            "@{installer-macos-did-not-accept-the-installed-app:d ["$MAC_COMPONENT_NAME"]}@"
 }
 
 macos_fetch_dmg() {
@@ -3806,11 +3828,11 @@ tmux_available() {
 interactive_selection_menu() {
     if [ "${catalogue_has_tmux:-1}" -eq 0 ]; then
         if [ "$OPT_NON_INTERACTIVE" -eq 1 ] || [ "$OPT_JSON" -eq 1 ]; then
-            report_exit refusal no-selection "@{installer-choose-what-to-install-with-for-example:d ["--components", "journal, cli, desktop, or all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
+            report_exit refusal no-selection "@{installer-choose-from-three-components-or-all:d ["--components", "journal", "cli", "desktop", "all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
         fi
 
         if ! { sh -c 'test -t 0' </dev/tty; } >/dev/null 2>&1; then
-            report_exit refusal no-selection "@{installer-choose-what-to-install-with-for-example:d ["--components", "journal, cli, desktop, or all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
+            report_exit refusal no-selection "@{installer-choose-from-three-components-or-all:d ["--components", "journal", "cli", "desktop", "all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
         fi
 
         printf "@{installer-solstone-for-linux:p}@" > /dev/tty
@@ -3836,11 +3858,11 @@ interactive_selection_menu() {
     fi
 
     if [ "$OPT_NON_INTERACTIVE" -eq 1 ] || [ "$OPT_JSON" -eq 1 ]; then
-        report_exit refusal no-selection "@{installer-choose-what-to-install-with-for-example:d ["--components", "journal, cli, desktop, tmux, or all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
+        report_exit refusal no-selection "@{installer-choose-from-four-components-or-all:d ["--components", "journal", "cli", "desktop", "tmux", "all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
     fi
 
     if ! { sh -c 'test -t 0' </dev/tty; } >/dev/null 2>&1; then
-        report_exit refusal no-selection "@{installer-choose-what-to-install-with-for-example:d ["--components", "journal, cli, desktop, tmux, or all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
+        report_exit refusal no-selection "@{installer-choose-from-four-components-or-all:d ["--components", "journal", "cli", "desktop", "tmux", "all", "curl -fsSL https://solstone.app/install.sh | sh -s -- --components journal"]}@"
     fi
 
     printf "@{installer-solstone-for-linux:p}@" > /dev/tty
@@ -6967,7 +6989,7 @@ run_tree_component() {
             fi
 
             mkdir -p "${OPT_PREFIX}/bin" \
-                || tree_mutation_failure "target-write-failed" "@{installer-could-not-create-public-binary-directory-bin:d ["${OPT_PREFIX}"]}@"
+                || tree_mutation_failure "target-write-failed" "@{installer-could-not-create-public-binary-directory:d ["${OPT_PREFIX}/bin"]}@"
             public_target="${comp_current}/${exec_relpath}"
             if [ ! -L "$symlink_target" ] || [ "$(readlink "$symlink_target")" != "$public_target" ]; then
                 ln -s "$public_target" "${symlink_target}.tmp.$$" \

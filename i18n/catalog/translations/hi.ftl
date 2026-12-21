@@ -72,10 +72,6 @@ installer-catalogue-retrieved = कैटलॉग मिल गया
 
 installer-choose-or = { $arg1 } या { $arg2 } चुनें
 
-installer-choose-what-to-install-with-for-example = { $arg1 } { $arg2 } से चुनें कि क्या इंस्टॉल करना है। उदाहरण: { $arg3 }
-
-installer-complete = { $arg1 } पूरा हुआ।
-
 installer-component-is-claimed-by-both-tree-and = घटक { $arg1 } पर ट्री और पैकेज, दोनों इंस्टॉलेशन का दावा है
 
 installer-component-is-not-installed-upgrade-installs-nothing = घटक { $arg1 } इंस्टॉल नहीं है। अपग्रेड से कुछ नया इंस्टॉल नहीं होता।
@@ -95,8 +91,6 @@ installer-could-not-atomically-publish-the-tree-install = ट्री इंस
 installer-could-not-create-a-protected-staging-directory = { $arg1 } में सुरक्षित स्टेजिंग डायरेक्टरी नहीं बन सकी
 
 installer-could-not-create-component-destination = घटक के लिए लक्ष्य { $arg1 } नहीं बनाया जा सका
-
-installer-could-not-create-public-binary-directory-bin = सार्वजनिक बाइनरी डायरेक्टरी { $arg1 }/bin नहीं बन सकी
 
 installer-could-not-create-the-installer-workspace = इंस्टॉलर का कार्यक्षेत्र नहीं बन सका
 
@@ -572,8 +566,6 @@ installer-linux-requires-or-and = Linux के लिए { $arg1 } या { $arg
 
 installer-list-the-signed-release-catalogue = हस्ताक्षरित रिलीज़ कैटलॉग की सूची दिखाएँ
 
-installer-macos-did-not-accept-the = macOS ने { $arg1 } { $arg2 } स्वीकार नहीं किया
-
 installer-macos-did-not-accept-the-downloaded-disk = macOS ने डाउनलोड की गई { $arg1 } डिस्क इमेज स्वीकार नहीं की
 
 installer-macos-requires-apple-silicon-and-macos-15 = macOS के लिए Apple Silicon और macOS 15 या नया वर्शन चाहिए। यह हस्ताक्षरित,
@@ -853,12 +845,6 @@ installer-the-downloaded-disk-image-has-an-invalid = डाउनलोड क�
 
 installer-the-files-the-package-installed-are-not = { $arg1 } पैकेज से इंस्टॉल हुई फ़ाइलें हस्ताक्षरित रिलीज़ की फ़ाइलें नहीं हैं।
 
-installer-the-has-an-invalid-code-signature = { $arg1 } { $arg2 } का कोड हस्ताक्षर अमान्य है
-
-installer-the-has-the-wrong-bundle-identifier = { $arg1 } { $arg2 } का बंडल पहचानकर्ता गलत है
-
-installer-the-has-the-wrong-signing-team = { $arg1 } { $arg2 } की हस्ताक्षर करने वाली टीम गलत है
-
 
 installer-the-installer-uses-from-or-downloads-a = इंस्टॉलर { $arg2 } से { $arg1 } इस्तेमाल करता है या उसकी पिन की हुई कॉपी डाउनलोड करता है।
 
@@ -899,8 +885,6 @@ installer-the-package-on-this-computer-is-newer = इस कंप्यूट�
 installer-the-package-on-this-computer-is-not = इस कंप्यूटर का { $arg1 } पैकेज पूरी तरह इंस्टॉल नहीं है। पहले { $arg2 } से उसकी जाँच करें।
 
 installer-the-package-on-this-computer-now-updates = इस कंप्यूटर का { $arg1 } पैकेज अब इस इंस्टॉलर से अपडेट होता है।
-
-installer-the-signing-identity-could-not-be-read = { $arg1 } { $arg2 } की हस्ताक्षर पहचान पढ़ी नहीं जा सकी
 
 installer-the-solstone-app-can-t-start-on = solstone ऐप अभी इस कंप्यूटर पर शुरू नहीं हो सकता, क्योंकि इसकी कुछ ज़रूरी लाइब्रेरी इंस्टॉल नहीं हैं{ $arg1 }। उन्हें { $arg2 } से इंस्टॉल करें, फिर वही कमांड दोबारा चलाएँ।
 
@@ -1007,8 +991,6 @@ installer-to-add-the-solstone-app-on-this = इस कंप्यूटर प�
 installer-to-finish-setup-open-your-journal-s = सेटअप पूरा करने के लिए अपने जर्नल का पता अंत में { $arg1 } लगाकर खोलें। यह आम तौर पर { $arg2 } होता है।
 
 installer-to-get-updates-through-your-system-s = अपने सिस्टम के अपडेटर से अपडेट पाने के लिए solstone रिपॉज़िटरी जोड़ें: { $arg1 }
-
-installer-to-use-the-apps-in-this-shell = इस शेल में ऐप इस्तेमाल करने के लिए: . "{ $arg1 }/solstone/env"
 
 installer-tree-receipt-directory-is-not-writable = ट्री रिकॉर्ड की डायरेक्टरी { $arg1 } में लिखा नहीं जा सकता
 

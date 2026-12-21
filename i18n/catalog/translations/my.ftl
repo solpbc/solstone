@@ -72,10 +72,6 @@ installer-catalogue-retrieved = ကတ်တလောက် ရယူပြီ�
 
 installer-choose-or = { $arg1 } သို့မဟုတ် { $arg2 } ကို ရွေးပါ။
 
-installer-choose-what-to-install-with-for-example = ထည့်သွင်းမည့်အရာကို { $arg1 } { $arg2 } ဖြင့် ရွေးပါ။ ဥပမာ — { $arg3 }
-
-installer-complete = { $arg1 } ပြီးပြီ။
-
 installer-component-is-claimed-by-both-tree-and = အစိတ်အပိုင်း { $arg1 } ကို ဖိုင်အဆင့်ဆင့် စနစ်နှင့် ပက်ကေ့ချ် စနစ် နှစ်ခုလုံးက ပိုင်ဆိုင်ကြောင်း ဖော်ပြထားသည်။
 
 installer-component-is-not-installed-upgrade-installs-nothing = အစိတ်အပိုင်း { $arg1 } ကို ထည့်သွင်းမထားပါ။ အဆင့်မြှင့်ခြင်းက အသစ် ဘာကိုမျှ မထည့်သွင်းပါ။
@@ -95,8 +91,6 @@ installer-could-not-atomically-publish-the-tree-install = ဖိုင်အဆ�
 installer-could-not-create-a-protected-staging-directory = { $arg1 } တွင် ကာကွယ်ထားသည့် ယာယီပြင်ဆင်ရေး ဖိုင်လမ်းညွှန်ကို ဖန်တီးမရပါ။
 
 installer-could-not-create-component-destination = အစိတ်အပိုင်းထားမည့် နေရာ { $arg1 } ကို ဖန်တီးမရပါ။
-
-installer-could-not-create-public-binary-directory-bin = အများသုံး ဘိုင်နရီ ဖိုင်လမ်းညွှန် { $arg1 }/bin ကို ဖန်တီးမရပါ။
 
 installer-could-not-create-the-installer-workspace = ထည့်သွင်းရေးပရိုဂရမ် အလုပ်နေရာကို ဖန်တီးမရပါ။
 
@@ -572,8 +566,6 @@ installer-linux-requires-or-and = Linux အတွက် { $arg1 } သို့�
 
 installer-list-the-signed-release-catalogue = လက်မှတ်ထိုးထားသည့် ဖြန့်ချိမှု စာရင်းကို စာရင်းပြပါ။
 
-installer-macos-did-not-accept-the = macos က { $arg1 } { $arg2 } ကို လက်မခံပါ။
-
 installer-macos-did-not-accept-the-downloaded-disk = macos က ဒေါင်းလုဒ်လုပ်ထားသော { $arg1 } ဒစ်ခ်ပုံရိပ်ကို လက်မခံပါ။
 
 installer-macos-requires-apple-silicon-and-macos-15 = macOS အတွက် Apple Silicon နှင့် macOS 15 သို့မဟုတ် နောက်ပိုင်းဗားရှင်း လိုသည်။ ထည့်သွင်းမည့်အရာမှာ လက်မှတ်ထိုးထားပြီး
@@ -853,12 +845,6 @@ installer-the-downloaded-disk-image-has-an-invalid = ဒေါင်းလုဒ
 
 installer-the-files-the-package-installed-are-not = { $arg1 } ပက်ကေ့ချ်က ထည့်သွင်းခဲ့သော ဖိုင်များသည် လက်မှတ်ထိုးထားသည့် ဖြန့်ချိမှု၏ ဖိုင်များ မဟုတ်ပါ။
 
-installer-the-has-an-invalid-code-signature = { $arg1 } { $arg2 } ၏ ကုဒ်လက်မှတ် မမှန်ပါ။
-
-installer-the-has-the-wrong-bundle-identifier = { $arg1 } { $arg2 } တွင် bundle ID မှားနေသည်။
-
-installer-the-has-the-wrong-signing-team = { $arg1 } { $arg2 } ၏ လက်မှတ်ထိုးသည့် အဖွဲ့ မှားနေသည်။
-
 
 installer-the-installer-uses-from-or-downloads-a = ထည့်သွင်းရေးပရိုဂရမ်က { $arg2 } မှ { $arg1 } ကို သုံးသည် သို့မဟုတ် သတ်မှတ်ထားသည့် မိတ္တူကို ဒေါင်းလုဒ်လုပ်သည်။
 
@@ -899,8 +885,6 @@ installer-the-package-on-this-computer-is-newer = ဤကွန်ပျူတာ
 installer-the-package-on-this-computer-is-not = ဤကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ် ထည့်သွင်းမှု မပြီးသေးပါ။ { $arg2 } ဖြင့် ဦးစွာ စစ်ဆေးပါ။
 
 installer-the-package-on-this-computer-now-updates = ဤကွန်ပျူတာရှိ { $arg1 } ပက်ကေ့ချ်ကို ယခု ဤထည့်သွင်းရေးပရိုဂရမ်ဖြင့် အပ်ဒိတ်လုပ်သည်။
-
-installer-the-signing-identity-could-not-be-read = { $arg1 } { $arg2 } ၏ လက်မှတ်ထိုးသူ အထောက်အထားကို ဖတ်မရပါ။
 
 installer-the-solstone-app-can-t-start-on = လိုအပ်သော လိုင်ဘရီများ ထည့်သွင်းမထားသဖြင့် ဤကွန်ပျူတာတွင် solstone အက်ပ် စတင်မရသေးပါ{ $arg1 }။ { $arg2 } ဖြင့် လိုင်ဘရီများကို ထည့်သွင်းပြီး တူညီသည့် ကွန်မန်းကို ထပ်သုံးပါ။
 
@@ -1007,8 +991,6 @@ installer-to-add-the-solstone-app-on-this = ဤကွန်ပျူတာတွ
 installer-to-finish-setup-open-your-journal-s = ကနဦး စီစဉ်သတ်မှတ်မှုကို အပြီးသတ်ရန် ဂျာနယ်လိပ်စာ အဆုံးတွင် { $arg1 } ထည့်ပြီး ဖွင့်ပါ။ ပုံမှန်အားဖြင့် { $arg2 } ဖြစ်သည်။
 
 installer-to-get-updates-through-your-system-s = စနစ်၏ အပ်ဒိတ်ကိရိယာမှတစ်ဆင့် အပ်ဒိတ်များရရန် solstone သိုမှီးရာကို ထည့်ပါ — { $arg1 }
-
-installer-to-use-the-apps-in-this-shell = ဤ shell တွင် အက်ပ်များ သုံးရန် — . "{ $arg1 }/solstone/env"
 
 installer-tree-receipt-directory-is-not-writable = ဖိုင်အဆင့်ဆင့် ထည့်သွင်းမှုမှတ်တမ်း ဖိုင်လမ်းညွှန် { $arg1 } တွင် ရေးမရပါ။
 

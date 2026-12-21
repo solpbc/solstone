@@ -16,6 +16,7 @@ import unittest
 
 from tests.install_test_helpers import HermeticInstallerTestCase
 
+from solstone_platform.installer_strings import read_locale_catalog
 from solstone_platform.sign import ephemeral_keypair
 from tests.install_test_helpers import setup_test_release_server, write_path_stub
 from tools.build_installer import build_installer
@@ -118,6 +119,7 @@ class TestInstallBootstrap(HermeticInstallerTestCase):
 
     def test_journal_bootstrap_receives_the_language_just_spoken(self):
         installer, _, env = self._release("bootstrap language")
+        telugu = read_locale_catalog(REPO_ROOT, "te")["installer-install-directory"][0]
         prefix = self.work_dir / "prefix"
         prefix.mkdir()
         quiet = {"DISPLAY": "", "WAYLAND_DISPLAY": ""}
@@ -135,7 +137,7 @@ class TestInstallBootstrap(HermeticInstallerTestCase):
         self.assertNotIn("solstone-bootstrap-stdout-marker", headless.stdout)
         self.assertIn("service setup/start was skipped", headless.stderr)
         self.assertIn("complete.", headless.stderr)
-        self.assertNotIn("పూర్తయింది", headless.stderr)
+        self.assertNotIn(telugu, headless.stderr)
 
         shutil.rmtree(prefix)
         shutil.rmtree(self.work_dir / "data", ignore_errors=True)
@@ -177,7 +179,7 @@ class TestInstallBootstrap(HermeticInstallerTestCase):
         self._assert_bootstrap_record(log, args_log, lang="te", handoff="1", no_start=False, prefix=prefix)
         self.assertIn("solstone-bootstrap-stdout-marker", spoken)
         self.assertNotIn("solstone-bootstrap-stdout-marker", stdout_path.read_text(errors="replace"))
-        self.assertIn("పూర్తయింది", spoken)
+        self.assertIn(telugu, spoken)
 
     def test_a_failed_journal_install_resumes_with_the_same_command(self):
         installer, _, env = self._release("resume")

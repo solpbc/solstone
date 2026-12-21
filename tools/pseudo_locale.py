@@ -179,12 +179,6 @@ INSTALL_NEXT_STEP_PHRASES = (
     "solstone journal open /init",
     "solstone journal open /app/network/",
     "solstone update --automatic off",
-    ". \"",
-)
-# Catalog entries whose text nodes embed shell/path syntax (tracked for translator hygiene).
-PROSE_PATH_HAZARDS = (
-    "installer-to-use-the-apps-in-this-shell",
-    "installer-could-not-create-public-binary-directory-bin",
 )
 # Known English-only helper diagnostic (runs as standalone privileged script, not through solstone_msg).
 KNOWN_HELPER_ENGLISH_DIAGNOSTICS = (
@@ -486,10 +480,8 @@ def verify_static_contracts(repo_root: Path, tmp: Path) -> tuple[list[str], list
                 if mark not in pseudo(piece):
                     failures.append(f"catalog {key}: fixed mark {mark!r} was mutated in {pseudo(piece)!r}")
             # Spot-check CLI/path tokens inside translatable prose.
-            if key not in PROSE_PATH_HAZARDS and (re.search(r"--[a-z][a-z0-9-]+", piece) or "/solstone/" in piece):
+            if re.search(r"--[a-z][a-z0-9-]+", piece) or "/solstone/" in piece:
                 warnings.append(f"catalog {key}: flag or path in translatable prose: {piece!r}")
-            elif key in PROSE_PATH_HAZARDS:
-                warnings.append(f"catalog {key}: known path token in translatable prose: {piece!r}")
 
     # 4. Embedded helper check: install-hint stays English; solstone-pkg-helper stderr audit.
     pkg_helper = (repo_root / "helpers" / "solstone-pkg-helper.sh").read_text(encoding="utf-8")
@@ -747,7 +739,6 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             record("linux_missing_flock_fedora", p.returncode, 1, [p.stderr], allow_phrases=PREREQ_PHRASES)
 
             # 13. Fresh Linux tree install (--components journal --no-start)
-            # Known untranslated $operation enum ("install") in installer-complete (tracked for atomic i18n sweep).
             inst_root = tmp / "fresh-inst"
             inst_env = _base_env(inst_root, home, {
                 "SOLSTONE_TEST_HOST_OS": "Linux",
@@ -762,7 +753,7 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 0,
                 [p.stderr],
                 allow_phrases=INSTALL_NEXT_STEP_PHRASES,
-                allow_tokens=frozenset({"install", "tree", "latest"}),
+                allow_tokens=frozenset({"tree", "latest"}),
             )
 
             # 14. Linux --components all with tmux absent (:d Notice + :n English body contract!)
@@ -794,18 +785,14 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 allow_tokens=frozenset({"Enter", "tree", "latest"}),
             )
 
-            # 15b. Non-interactive Linux missing --components (known English "or" glue tracked for atomic i18n sweep).
+            # 15b. Non-interactive Linux missing --components. `all` is a literal --components value.
             p = run_cmd([str(linux_inst), "--non-interactive", "--json", "--prefix", str(tmp / "pfx-nosel")], linux_env)
             record(
                 "linux_no_selection_json",
                 p.returncode,
                 1,
                 [json.loads(p.stdout)["message"]],
-                allow_phrases=(
-                    "journal, cli, desktop, tmux, or all",
-                    "journal, cli, desktop, or all",
-                    "sh install.sh --components all",
-                ),
+                allow_tokens=frozenset({"all"}),
             )
 
             # 16. Linux package adoption refusal (unmatched fake .deb)
@@ -852,9 +839,9 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             p = run_cmd([str(linux_inst), "--components", "journal", "--upgrade", "--prefix", str(down_pfx), "--json"], down_env)
             record("linux_downgrade_refusal", p.returncode, 1, [json.loads(p.stdout)["message"]])
 
-            # 18. Linux uninstall (human) — known untranslated $operation enum ("uninstall") in installer-complete.
+            # 18. Linux uninstall (human)
             p = run_cmd([str(linux_inst), "--components", "journal", "--uninstall", "--prefix", str(fresh_pfx)], inst_env)
-            record("linux_uninstall_human", p.returncode, 0, [p.stderr], allow_tokens=frozenset({"uninstall", "latest"}))
+            record("linux_uninstall_human", p.returncode, 0, [p.stderr], allow_tokens=frozenset({"latest"}))
 
             # 19. Linux closed-port fetch failure (no raw HTTP 000!)
             p = run_cmd([str(closed_inst), "--list", "--prefix", str(tmp / "pfx-closed"), "--json"], linux_env)
@@ -910,7 +897,6 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
             record("macos_14_refusal", p.returncode, 1, [json.loads(p.stdout)["message"]])
 
             # 26. macOS wrong signing team refusal
-            # Known untranslated enum arg in macos_verify_app (5 keys pass raw "downloaded"/"installed").
             p = run_cmd([str(mac_inst), "--components", "journal", "--json"], {**mac_env, "SOLSTONE_FAKE_BAD_TEAM": "1"})
             bad_team_doc = json.loads(p.stdout)
             bad_team_errs = (
@@ -923,7 +909,6 @@ def run_scenarios(repo_root: Path, tmp: Path) -> tuple[list[dict], list[str]]:
                 p.returncode,
                 1,
                 [bad_team_doc["message"]],
-                allow_tokens=frozenset({"downloaded"}),
                 extra_errors=bad_team_errs,
             )
 

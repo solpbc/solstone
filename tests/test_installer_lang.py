@@ -1160,7 +1160,7 @@ class TestStaleTranslation(unittest.TestCase):
             te = root / "i18n/catalog/translations/te.ftl"
             te.write_text(
                 "installer-preview-complete-no-changes-made = FRESHTE one stays\n"
-                "installer-complete = FRESHTE two { $arg1 }\n",
+                "installer-install-directory = FRESHTE two { $arg1 }\n",
                 encoding="utf-8",
             )
             update_source_lock(root, acknowledge_locale="te")
@@ -1185,30 +1185,30 @@ class TestStaleTranslation(unittest.TestCase):
                 return proc.stdout
 
             self.assertEqual(show("installer-preview-complete-no-changes-made"), "FRESHTE one stays")
-            self.assertEqual(show("installer-complete", "install"), "FRESHTE two install")
+            self.assertEqual(show("installer-install-directory", "/opt/x"), "FRESHTE two /opt/x")
             self.assertEqual(show("installer-downloading", "payload"), "downloading payload")
             self.assertIn(b"FRESHTE one stays", prod.read_bytes())
             self.assertIn(b"FRESHTE two ", prod.read_bytes())
 
             english = (root / ENGLISH_CATALOG).read_text(encoding="utf-8")
-            old = "installer-complete = { $arg1 } complete.\n"
-            new = "installer-complete = { $arg1 } finished now.\n"
+            old = "installer-install-directory = install directory: { $arg1 }\n"
+            new = "installer-install-directory = moved now: { $arg1 }\n"
             self.assertEqual(english.count(old), 1)
             (root / ENGLISH_CATALOG).write_text(english.replace(old, new), encoding="utf-8")
             update_source_lock(root)
             build_installer(root, dev)
             build_installer(root, prod, is_production=True)
-            self.assertEqual(show("installer-complete", "install"), "install finished now.")
+            self.assertEqual(show("installer-install-directory", "/opt/x"), "moved now: /opt/x")
             self.assertEqual(show("installer-preview-complete-no-changes-made"), "FRESHTE one stays")
-            self.assertNotIn("FRESHTE two", show("installer-complete", "install"))
+            self.assertNotIn("FRESHTE two", show("installer-install-directory", "/opt/x"))
             stale_bytes = prod.read_bytes()
             self.assertIn(b"FRESHTE one stays", stale_bytes)
             self.assertNotIn(b"FRESHTE two", stale_bytes)
-            self.assertIn(b"finished now.", stale_bytes)
+            self.assertIn(b"moved now: ", stale_bytes)
 
             te.write_text(
                 "installer-preview-complete-no-changes-made = FRESHTE one stays\n"
-                "installer-complete = STALEEDIT { $arg1 }\n"
+                "installer-install-directory = STALEEDIT { $arg1 }\n"
                 "installer-downloading = MISMATCH no argument\n",
                 encoding="utf-8",
             )
