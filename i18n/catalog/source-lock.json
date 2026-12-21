@@ -131,15 +131,15 @@
     "installer-a-home-directory-is-required-to-check": {
       "source": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
       "translations": {
-        "de": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "es-419": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "fr": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "hi": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "it": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "my": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "te": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "th": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052",
-        "zh-Hans": "d3b30db5a6fb7ce018df494c77971a89caa7c4cb4fa9bdb7c7aee103222fb052"
+        "de": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "es-419": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "fr": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "hi": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "it": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "my": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "te": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "th": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37",
+        "zh-Hans": "95d9a7525c21ae8a849a017bd72f6c21fb1234b01abccbf1ed24cd6e84b7aa37"
       }
     },
     "installer-a-journal-is-already-installed-for-help": {
@@ -774,7 +774,17 @@
     },
     "installer-could-not-download-from": {
       "source": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
-      "translations": {}
+      "translations": {
+        "de": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "es-419": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "fr": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "hi": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "it": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "my": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "te": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "th": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854",
+        "zh-Hans": "8bf0560e810cba5bdc58d3a442e9a252ac34258d9a3788c7b47585b031b19854"
+      }
     },
     "installer-could-not-extract-into-its-content-addressed": {
       "source": "258463bb9e416a62149ce99e1b969db92eb33f322d644b8e2d661b815231ead8",
@@ -1297,15 +1307,15 @@
     "installer-could-not-remove-package": {
       "source": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
       "translations": {
-        "de": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "es-419": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "fr": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "hi": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "it": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "my": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "te": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "th": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2",
-        "zh-Hans": "6ba10e27336b763d4d533acffabc47a70432648cfe1d6b5518ef320efda141b2"
+        "de": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "es-419": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "fr": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "hi": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "it": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "my": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "te": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "th": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4",
+        "zh-Hans": "48361b80789226187b1b5a6b6f1a5605b9e43f4d4d91ed9d00c94fd80275deb4"
       }
     },
     "installer-could-not-remove-the-current-pointer": {
@@ -2136,7 +2146,17 @@
     },
     "installer-download-failed-for": {
       "source": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
-      "translations": {}
+      "translations": {
+        "de": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "es-419": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "fr": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "hi": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "it": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "my": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "te": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "th": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8",
+        "zh-Hans": "ea32dc51104503ff025ecae267cbe8f9a904cde8ed4c2575607751dd0e70e1c8"
+      }
     },
     "installer-download-origin-default": {
       "source": "b057bf2c186e288a5e9a6366e8c7cf6d945bea4ddc0fc13d4e2c39faa8242c33",
@@ -2490,7 +2510,17 @@
     },
     "installer-file-from-package-does-not-match-the-signed": {
       "source": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
-      "translations": {}
+      "translations": {
+        "de": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "es-419": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "fr": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "hi": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "it": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "my": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "te": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "th": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101",
+        "zh-Hans": "0fed1bbcf690836fb8a2a6d9c6c1afafc9b7dccf8d465f66517567b78047b101"
+      }
     },
     "installer-files-must-be-an-object": {
       "source": "66bcc8881ae2edb94046518df090d200d27ad1c3c2b6ee65596a2eb87aa8a933",
@@ -2579,15 +2609,15 @@
     "installer-helper-failed-to-install-package": {
       "source": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
       "translations": {
-        "de": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "es-419": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "fr": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "hi": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "it": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "my": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "te": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "th": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0",
-        "zh-Hans": "29702e4ee7f012a117dce977c6a324987b42dcf5be56ac3ee1754093f6e8a7f0"
+        "de": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "es-419": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "fr": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "hi": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "it": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "my": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "te": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "th": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982",
+        "zh-Hans": "aa6605e52fa5e20a63e72b1854c2b0c244dc77c964ca0478062c6d7b026d0982"
       }
     },
     "installer-http-scheme-is-only-permitted-for-loopback": {
@@ -2998,7 +3028,17 @@
     },
     "installer-installed-update-verifier-could-not-be-confirmed": {
       "source": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
-      "translations": {}
+      "translations": {
+        "de": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "es-419": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "fr": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "hi": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "it": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "my": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "te": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "th": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf",
+        "zh-Hans": "c4f17be20fefe05a6b446f6ba1b42e229fcaaca10f0ad845e7138be59477d3bf"
+      }
     },
     "installer-installer-field-must-be-a-string": {
       "source": "3fc80250e8e918d39be92cfee531897fea5041096f40f9ba2ae6889bdf70e728",
@@ -4025,15 +4065,15 @@
     "installer-linux-a-new-journal-does-not-update": {
       "source": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
       "translations": {
-        "de": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "es-419": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "fr": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "hi": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "it": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "my": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "te": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "th": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae",
-        "zh-Hans": "c8529384e3f07b967bce4a03dd828bab2b52fdddcdb04120938fa36caed625ae"
+        "de": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "es-419": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "fr": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "hi": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "it": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "my": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "te": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "th": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "zh-Hans": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d"
       }
     },
     "installer-linux-requires-or-and": {
@@ -5760,19 +5800,59 @@
     },
     "installer-solstone-for-tmux-move-failed-old-install-kept": {
       "source": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
-      "translations": {}
+      "translations": {
+        "de": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "es-419": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "fr": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "hi": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "it": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "my": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "te": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "th": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8",
+        "zh-Hans": "51ff6803ea631b6c4033a7c5dd74d263c1da5f934952732b611bcaf79b7e8bd8"
+      }
     },
     "installer-solstone-for-tmux-move-will-retry-later": {
       "source": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
-      "translations": {}
+      "translations": {
+        "de": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "es-419": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "fr": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "hi": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "it": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "my": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "te": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "th": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713",
+        "zh-Hans": "4c301dad04223698919aec7e60ca0641f485e5e05ae921c6f3400858239ab713"
+      }
     },
     "installer-solstone-for-tmux-was-kept-move-declined": {
       "source": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
-      "translations": {}
+      "translations": {
+        "de": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "es-419": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "fr": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "hi": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "it": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "my": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "te": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "th": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7",
+        "zh-Hans": "3b6428bc76794d59462cf3e68668a33bab4b0905abbef071e6d4f911dbd05cb7"
+      }
     },
     "installer-solstone-for-tmux-was-moved-old-install-kept": {
       "source": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
-      "translations": {}
+      "translations": {
+        "de": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "es-419": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "fr": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "hi": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "it": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "my": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "te": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "th": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301",
+        "zh-Hans": "2aa9127c3452173b09976bef2f9b430d8d46b3f530beffaea5c2b8420e35d301"
+      }
     },
     "installer-solstone-for-tmux-was-not-moved-a": {
       "source": "3accebeac9daf866b2fcde27b40eea299590d2fb0b907a78becbc346799381d8",

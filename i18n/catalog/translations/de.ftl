@@ -570,7 +570,7 @@ installer-leave-service-setup-start-to-you = Einrichtung und Start des Dienstes 
 
 installer-leave-shell-configuration-to-you = Shell-{ $arg1 }-Konfiguration dir überlassen
 
-installer-linux-a-new-journal-does-not-update = Linux: neue Journal-Installationen auf dem Standardweg schalten tägliche automatische Aktualisierungen nicht ein
+installer-linux-a-new-journal-does-not-update = Linux: neue Journal-Installationen auf der Standardroute schalten tägliche automatische Aktualisierungen nicht ein
 
 installer-linux-requires-or-and = Linux erfordert { $arg1 } oder { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 } und { $arg6 }.
 
@@ -1112,7 +1112,7 @@ installer-your-package-manager = deine Paketverwaltung
 
 installer-could-not-download-from = Download von { $arg1 } fehlgeschlagen; prüfe eventuelle Fehler oben und versuch es noch einmal
 installer-download-failed-for = Download von { $arg1 } fehlgeschlagen; prüfe eventuelle Fehler oben und versuch es noch einmal
-installer-file-from-package-does-not-match-the-signed = { $arg1 } aus dem Paket { $arg2 } stimmt nicht mit der signierten Veröffentlichung überein.
+installer-file-from-package-does-not-match-the-signed = { $arg1 } aus dem Paket { $arg2 } stimmt nicht mit dem signierten Release überein.
 installer-installed-update-verifier-could-not-be-confirmed = die installierte { $arg1 }-Prüfinstanz für Aktualisierungen konnte für diese Aktualisierung nicht bestätigt werden
 installer-solstone-for-tmux-move-failed-old-install-kept = solstone für tmux konnte nicht in die solstone-App verschoben werden; es blieb an seinem Platz
 installer-solstone-for-tmux-move-will-retry-later = solstone für tmux wurde noch nicht verschoben; führe die Aktualisierung später noch einmal aus

@@ -566,7 +566,7 @@ installer-leave-service-setup-start-to-you = te laisser configurer et démarrer 
 
 installer-leave-shell-configuration-to-you = te laisser configurer { $arg1 } pour le shell
 
-installer-linux-a-new-journal-does-not-update = linux : les nouvelles installations par défaut du journal n’activent pas les mises à jour automatiques quotidiennes
+installer-linux-a-new-journal-does-not-update = linux : les nouvelles installations du journal sur la voie par défaut n’activent pas les mises à jour automatiques quotidiennes
 
 installer-linux-requires-or-and = Linux requiert { $arg1 } ou { $arg2 }, ainsi que { $arg3 }, { $arg4 }, { $arg5 } et { $arg6 }.
 
