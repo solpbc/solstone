@@ -68,7 +68,7 @@ installer-could-not-preserve-the-unchanged-receipt-section = మారని { $
 installer-could-not-protect-the-installer-workspace = ఇన్‌స్టాలర్ వర్క్‌స్పేస్‌ను రక్షించలేకపోయింది
 installer-could-not-publish-package-receipt = ప్యాకేజీ రిసీప్ట్‌ను ప్రచురించలేకపోయింది
 installer-could-not-publish-package-uninstall-receipt = ప్యాకేజీ అన్‌ఇన్‌స్టాల్ రిసీప్ట్‌ను ప్రచురించలేకపోయింది
-installer-could-not-publish-refreshed-package-receipt = అప్‌డేట్ చేసిన ప్యాకేజీ రిసీప్ట్‌ను నిల్వ చేయలేకపోయింది
+installer-could-not-publish-refreshed-package-receipt = రిఫ్రెష్ చేసిన ప్యాకేజీ రిసీప్ట్‌ను నిల్వ చేయలేకపోయింది
 installer-could-not-publish-the-package-receipt-header = ప్యాకేజీ రిసీప్ట్ హెడర్‌ను ప్రచురించలేకపోయింది
 installer-could-not-publish-the-tree-receipt-header = ట్రీ రిసీప్ట్ హెడర్‌ను ప్రచురించలేకపోయింది
 installer-could-not-publish-tree-uninstall-receipt = ట్రీ అన్‌ఇన్‌స్టాల్ రిసీప్ట్‌ను ప్రచురించలేకపోయింది
@@ -551,7 +551,7 @@ installer-download-failed-for = { $arg1 } డౌన్‌లోడ్ విఫ�
 installer-file-from-package-does-not-match-the-signed = { $arg2 } ప్యాకేజీలోని { $arg1 } ఫైల్ సంతకం చేసిన రిలీజ్‌తో సరిపోలడం లేదు.
 installer-installed-update-verifier-could-not-be-confirmed = ఈ అప్‌డేట్ కోసం ఇన్‌స్టాల్ అయిన { $arg1 } అప్‌డేట్ ధృవీకరణ సాధనాన్ని నిర్ధారించడం సాధ్యం కాలేదు
 installer-solstone-for-tmux-move-failed-old-install-kept = solstone for tmux సాధనాన్ని solstone యాప్‌లోకి తరలించడం సాధ్యం కాలేదు; అది ఉన్న చోటే ఉంది
-installer-solstone-for-tmux-move-will-retry-later = solstone for tmux ఇంకా తరలించలేదు; తర్వాత మళ్ళీ అప్‌గ్రేడ్ నడపండి
+installer-solstone-for-tmux-move-will-retry-later = solstone for tmux ఇంకా తరలించబడలేదు; తర్వాత మళ్ళీ అప్‌గ్రేడ్ నడపండి
 installer-solstone-for-tmux-was-kept-move-declined = solstone for tmux అలాగే ఉంచాం; తరలింపుకు ఆమోదం లభించలేదు
 installer-solstone-for-tmux-was-moved-old-install-kept = solstone for tmux సాధనాన్ని solstone యాప్‌లోకి తరలించాం, కానీ పాత ఇన్‌స్టాలేషన్‌ను తీసివేయడం సాధ్యం కాలేదు
 
