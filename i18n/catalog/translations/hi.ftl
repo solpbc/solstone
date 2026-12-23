@@ -906,7 +906,7 @@ installer-the-version-it-selects-is-not-a = यह जो वर्शन चु
 
 installer-then-open-solstone-from-your-app-menu = फिर अपने ऐप मेनू से solstone खोलें। उसका "जर्नल" टैब आपका जर्नल ढूँढ़ता है और एक बार दबाने पर कनेक्शन बन जाता है।
 
-installer-then-run-on-this-computer-and-open = फिर इस कंप्यूटर पर { $arg1 } { $arg2 } चलाएँ और उससे दिखाया गया लिंक एक मिनट के अंदर दूसरे कंप्यूटर पर खोलें।
+installer-then-run-on-this-computer-and-open = फिर लिंक दिखाने के लिए इस कंप्यूटर पर { $arg1 } { $arg2 } चलाएँ। उस लिंक को एक मिनट के अंदर दूसरे कंप्यूटर पर खोलें।
 
 installer-this-computer-has-a-second-journal-installation = इस कंप्यूटर पर { $arg1 } में जर्नल का दूसरा इंस्टॉलेशन है, जो जर्नल के अपने इंस्टॉलर से हुआ था। इसलिए यह इंस्टॉलर दोनों में से किसी को नहीं बदलेगा। कुछ नहीं बदला गया। मदद के लिए { $arg2 } देखें।
 

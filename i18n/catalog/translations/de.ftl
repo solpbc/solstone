@@ -910,7 +910,7 @@ installer-the-version-it-selects-is-not-a = die Version, die es auswählt, ist k
 
 installer-then-open-solstone-from-your-app-menu = öffne dann solstone über dein App-Menü: im Journal-Tab findest du dein Journal und kannst es mit einem Klick verbinden.
 
-installer-then-run-on-this-computer-and-open = führe dann { $arg1 } { $arg2 } auf diesem Computer aus und öffne den Link, den es ausgibt, auf dem anderen Computer innerhalb einer Minute.
+installer-then-run-on-this-computer-and-open = führe dann { $arg1 } { $arg2 } auf diesem Computer aus, um einen Link auszugeben. öffne diesen Link innerhalb einer Minute auf dem anderen Computer.
 
 installer-this-computer-has-a-second-journal-installation = dieser Computer hat eine zweite Journal-Installation in { $arg1 }, vom eigenen Installationsprogramm des Journals, daher ändert dieses Installationsprogramm keine von beiden. Nichts wurde geändert. Für Hilfe siehe { $arg2 }
 

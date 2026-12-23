@@ -906,7 +906,7 @@ installer-the-version-it-selects-is-not-a = la version sélectionnée n’est pa
 
 installer-then-open-solstone-from-your-app-menu = ouvre ensuite solstone depuis le menu de tes apps : son onglet journal trouve ton journal et tu t’y connectes en une pression.
 
-installer-then-run-on-this-computer-and-open = exécute ensuite { $arg1 } { $arg2 } sur cet ordinateur et ouvre le lien affiché sur l’autre ordinateur dans la minute.
+installer-then-run-on-this-computer-and-open = exécute ensuite { $arg1 } { $arg2 } sur cet ordinateur pour afficher un lien. ouvre ce lien sur l’autre ordinateur dans la minute.
 
 installer-this-computer-has-a-second-journal-installation = cet ordinateur contient une deuxième installation du journal dans { $arg1 }, créée par l’installateur du journal. cet installateur ne modifiera donc aucune des deux. Rien n’a changé. Pour obtenir de l’aide, consulte { $arg2 }
 
