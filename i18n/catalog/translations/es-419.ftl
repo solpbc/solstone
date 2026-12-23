@@ -18,7 +18,7 @@ installer-4-tmux-only = { "  4) solo tmux\u000a" }
 
 installer-a-home-directory-is-required-to-check = se requiere un directorio de inicio para ejecutar el instalador
 
-installer-a-journal-is-already-installed-for-help = Ya hay un diario instalado { $arg1 } Para ayuda, mira { $arg2 }
+installer-a-journal-is-already-installed-for-help = Ya hay un diario instalado { $arg1 } Para obtener ayuda, consulta { $arg2 }
 
 installer-a-journal-is-already-installed-from-a = Ya hay un diario instalado desde un paquete { $arg1 } o { $arg2 } { $arg3 } Para desinstalarlo con este instalador, ejecútalo primero con { $arg4 } para registrar la instalación y luego desinstálalo.
 
@@ -66,7 +66,7 @@ installer-cannot-be-combined-with-or = { $arg1 } no se puede combinar con { $arg
 
 installer-cannot-contain-control-characters = { $arg1 } no puede contener caracteres de control
 
-installer-cannot-install-both-journal-and-cli-simultaneously = No se puede instalar el diario y cli a la vez (origen ambiguo)
+installer-cannot-install-both-journal-and-cli-simultaneously = No se puede instalar journal y cli a la vez (origen ambiguo)
 
 installer-catalogue-retrieved = Catálogo obtenido
 
@@ -196,7 +196,7 @@ installer-could-not-stage-handler-rollback-state = no se pudo preparar el estado
 
 installer-could-not-stage-in = No se pudo preparar { $arg1 } en { $arg2 }
 
-installer-could-not-stage-installer-runtime = no se pudo poner en preparación el entorno de ejecución del instalador
+installer-could-not-stage-installer-runtime = no se pudo preparar el entorno de ejecución del instalador
 
 installer-could-not-stage-package-component-receipt = No se pudo preparar el recibo del componente del paquete
 
@@ -204,27 +204,27 @@ installer-could-not-stage-package-receipt = No se pudo preparar el recibo del pa
 
 installer-could-not-stage-package-receipt-read = No se pudo preparar el archivo temporal para leer el recibo del paquete
 
-installer-could-not-stage-pointer-rollback-state = No se pudo poner en preparación el estado de reversión del puntero
+installer-could-not-stage-pointer-rollback-state = No se pudo preparar el estado de reversión del puntero
 
 installer-could-not-stage-public-pointer-for = No se pudo preparar el enlace al ejecutable { $arg1 }
 
-installer-could-not-stage-refreshed-package-receipt = no se pudo poner en preparación el recibo actualizado del paquete
+installer-could-not-stage-refreshed-package-receipt = no se pudo preparar el recibo actualizado del paquete
 
-installer-could-not-stage-service-rollback-for = no se pudo poner en preparación la reversión del servicio para { $arg1 }
+installer-could-not-stage-service-rollback-for = no se pudo preparar la reversión del servicio para { $arg1 }
 
-installer-could-not-stage-service-rollback-state = no se pudo poner en preparación el estado de reversión del servicio
+installer-could-not-stage-service-rollback-state = no se pudo preparar el estado de reversión del servicio
 
 installer-could-not-stage-the-package-receipt-header = No se pudo preparar el encabezado del recibo del paquete
 
 installer-could-not-stage-the-pending-journal-receipt = No se pudo preparar el recibo de instalación pendiente del diario
 
-installer-could-not-stage-the-receipt-section = No se pudo poner en preparación la sección del recibo de { $arg1 }
+installer-could-not-stage-the-receipt-section = No se pudo preparar la sección del recibo de { $arg1 }
 
-installer-could-not-stage-the-tree-install-receipt = No se pudo poner en preparación el recibo de instalación del árbol
+installer-could-not-stage-the-tree-install-receipt = No se pudo preparar el recibo de instalación del árbol
 
 installer-could-not-stage-the-tree-receipt-header = No se pudo preparar el encabezado del recibo del árbol de directorios
 
-installer-could-not-stage-tree-uninstall-receipt = No se pudo poner en preparación el recibo de desinstalación del árbol
+installer-could-not-stage-tree-uninstall-receipt = No se pudo preparar el recibo de desinstalación del árbol
 
 installer-could-not-verify-the-installed-files-against = No se pudieron verificar los archivos instalados de { $arg1 } con la versión firmada. Instala una versión más reciente.
 
@@ -294,7 +294,7 @@ installer-disk-image = imagen de disco { $arg1 }
 
 installer-downgrade-refused = solstone solo se actualiza hacia adelante ({ $arg1 } es anterior a { $arg2 }). no se cambió nada. si pasaste { $arg3 }, vuelve a ejecutar el instalador sin esa opción para instalar la última versión.
 
-installer-download = descargar
+installer-download = descarga
 
 installer-download-origin-default = origen de descarga (por defecto: { $arg1 })
 
@@ -548,7 +548,7 @@ installer-journal-selected-filename-does-not-match-its = El nombre de archivo se
 
 installer-journal-selected-route-is-invalid = La ruta seleccionada del diario no es válida
 
-installer-journal-setup-did-not-finish-see-its = La configuración inicial del diario no terminó. revisa la salida que aparece arriba. cuando resuelvas el problema, vuelve a ejecutar el mismo comando { $arg1 }. si la instalación del modelo quedó incompleta, ejecuta primero { $arg2 } { $arg3 }.
+installer-journal-setup-did-not-finish-see-its = La configuración inicial del diario no terminó. Revisa la salida que aparece arriba. Cuando resuelvas el problema, vuelve a ejecutar el mismo comando { $arg1 }. Si la instalación del modelo quedó incompleta, ejecuta primero { $arg2 } { $arg3 }.
 
 installer-journal-solstone-journal-role-journal-cli-version = { "  - journal: diario de solstone (rol: journal/cli, versión: " }{ $arg1 }{ ")\u000a" }
 
@@ -898,7 +898,7 @@ installer-the-version-it-selects-does-not-match = la versión que selecciona no 
 
 installer-the-version-it-selects-does-not-match-2 = la versión que selecciona no coincide con su registro de versión
 
-installer-the-version-it-selects-has-an-invalid = la versión que selecciona tiene un registro de resumen no válido
+installer-the-version-it-selects-has-an-invalid = la versión que selecciona tiene un registro de hash no válido
 
 installer-the-version-it-selects-has-no-record = la versión que selecciona no tiene un registro de { $arg1 }
 
@@ -914,7 +914,7 @@ installer-this-installer-could-not-put-back-its = { $arg1 }. Este instalador no 
 
 installer-this-installer-did-not-take-it-over = { $arg1 } Este instalador no se hizo cargo. No se cambió nada.
 
-installer-this-installer-did-not-take-over-your = { $arg1 }. Este instalador no se hizo cargo de tu diario, y funciona como antes, en { $arg2 }. { $arg3 } el mismo comando { $arg4 } para volver a intentarlo.
+installer-this-installer-did-not-take-over-your = { $arg1 }. Este instalador no se hizo cargo de tu diario, que funciona como antes, en { $arg2 }. { $arg3 } el mismo comando { $arg4 } para volver a intentarlo.
 
 installer-this-installs-the-solstone-app-moves-solstone = esto instala la app de solstone, traslada solstone para tmux a la app y quita solstone para tmux. lo que tenga en espera llega a tu diario a través de la app de solstone. lo que no se pueda enviar se queda en esta computadora.
 
@@ -928,7 +928,7 @@ installer-this-release-has-no-file-inventory-for = Esta versión no tiene invent
 
 installer-this-release-s-file-inventory-for-the = El inventario de archivos de esta versión para el paquete { $arg1 } no se puede usar.
 
-installer-tmux-artifact-digest-is-invalid = El resumen del artefacto de tmux no es válido
+installer-tmux-artifact-digest-is-invalid = El hash del artefacto de tmux no es válido
 
 installer-tmux-artifact-field-must-be-a-string = { "el campo del artefacto de tmux debe ser una cadena: " }
 
@@ -948,11 +948,11 @@ installer-tmux-checksum-manifest-is-missing = Al manifiesto de suma de verificac
 
 installer-tmux-checksum-signature = firma de suma de verificación de tmux
 
-installer-tmux-executable-digest-is-invalid = El resumen del ejecutable de tmux no es válido
+installer-tmux-executable-digest-is-invalid = El hash del ejecutable de tmux no es válido
 
 installer-tmux-executable-identity-does-not-match-the = La identidad del ejecutable de tmux no coincide con la entrada de plataforma seleccionada
 
-installer-tmux-is-not-installed-installing-and-desktop = tmux no está instalado; instalando { $arg1 } y escritorio. para agregar solstone para tmux más tarde, instala tmux y ejecuta: { $arg2 }
+installer-tmux-is-not-installed-installing-and-desktop = tmux no está instalado; instalando { $arg1 } y la app de escritorio. para agregar solstone para tmux más tarde, instala tmux y ejecuta: { $arg2 }
 
 installer-tmux-native-identity-does-not-match-the = La identidad nativa de tmux no coincide con la entrada de plataforma seleccionada
 
@@ -960,7 +960,7 @@ installer-tmux-schema-version-must-be-an-integer = tmux { $arg1 } debe ser un en
 
 installer-tmux-security-field-must-be-a-string = { "el campo de seguridad de tmux debe ser una cadena: " }
 
-installer-tmux-selected-artifact-digest-does-not-match = El resumen del artefacto seleccionado de tmux no coincide con las sumas de verificación firmadas
+installer-tmux-selected-artifact-digest-does-not-match = El hash del artefacto seleccionado de tmux no coincide con las sumas de verificación firmadas
 
 installer-tmux-selected-filename-does-not-match-its = El nombre de archivo seleccionado de tmux no coincide con su ruta de productor
 
@@ -976,7 +976,7 @@ installer-tmux-target-manifest = manifiesto de destino de tmux
 
 installer-tmux-target-manifest-contains-duplicate-selected-artifacts = El manifiesto de destino de tmux contiene artefactos seleccionados duplicados
 
-installer-tmux-target-manifest-digest-does-not-match = El resumen del manifiesto de destino de tmux no coincide con las sumas de verificación firmadas
+installer-tmux-target-manifest-digest-does-not-match = El hash del manifiesto de destino de tmux no coincide con las sumas de verificación firmadas
 
 installer-tmux-target-manifest-is-invalid = El manifiesto de destino de tmux no es válido ({ $arg1 })
 
@@ -1104,7 +1104,7 @@ installer-solstone-for-tmux-was-moved-old-install-kept = solstone para tmux se m
 installer-choose-from-four-components-or-all = elige qué instalar con { $arg1 } { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 } o { $arg6 }. por ejemplo: { $arg7 }
 installer-choose-from-three-components-or-all = elige qué instalar con { $arg1 } { $arg2 }, { $arg3 }, { $arg4 } o { $arg5 }. por ejemplo: { $arg6 }
 installer-could-not-create-public-binary-directory = No se pudo crear el directorio público de binarios { $arg1 }
-installer-install-complete = instalación completa.
+installer-install-complete = instalación completada.
 installer-macos-did-not-accept-the-downloaded-app = macos no aceptó la copia descargada de { $arg1 }
 installer-macos-did-not-accept-the-installed-app = macos no aceptó la copia instalada de { $arg1 }
 installer-the-downloaded-app-has-an-invalid-code-signature = La copia descargada de { $arg1 } tiene una firma de código no válida

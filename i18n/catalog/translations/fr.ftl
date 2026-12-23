@@ -1,6 +1,6 @@
-installer-1-everything-available-journal-desktop = { "  1) tout ce qui est disponible (journal, bureau)\u000a" }
+installer-1-everything-available-journal-desktop = { "  1) tout ce qui est disponible (journal, app de bureau)\u000a" }
 
-installer-1-everything-available-journal-desktop-tmux = { "  1) tout ce qui est disponible (journal, bureau, tmux)\u000a" }
+installer-1-everything-available-journal-desktop-tmux = { "  1) tout ce qui est disponible (journal, app de bureau, tmux)\u000a" }
 
 installer-1-journal-app-and-solstone-app = { "  1) l’app journal et l’app solstone\u000a" }
 
@@ -8,7 +8,7 @@ installer-2-journal-app-only = { "  2) l’app journal uniquement\u000a" }
 
 installer-2-journal-only = { "  2) journal uniquement\u000a" }
 
-installer-3-desktop-only = { "  3) bureau uniquement\u000a" }
+installer-3-desktop-only = { "  3) app de bureau uniquement\u000a" }
 
 installer-3-solstone-app-only = { "  3) l’app solstone uniquement\u000a" }
 
@@ -122,7 +122,7 @@ installer-could-not-prepare-a-mount-point-for = Impossible de préparer un point
 
 installer-could-not-prepare-installer-runtime = impossible de préparer l’environnement d’exécution de l’installateur
 
-installer-could-not-preserve-package-receipt-section = impossible de conserver la section du reçu de paquet
+installer-could-not-preserve-package-receipt-section = Impossible de conserver la section du reçu de paquet
 
 installer-could-not-preserve-package-receipt-section-for = impossible de conserver la section du reçu de paquet pour { $arg1 }
 
@@ -248,7 +248,7 @@ installer-desktop-artifact-digest-is-invalid = L’empreinte de l’artefact de 
 
 installer-desktop-artifact-field-must-be-a-string = { "le champ de l’artefact de bureau doit être une chaîne : " }
 
-installer-desktop-artifact-member-is-missing = Il manque un élément dans l’artefact de bureau { $arg1 }
+installer-desktop-artifact-member-is-missing = Il manque { $arg1 } dans l’artefact de bureau
 
 installer-desktop-artifact-member-must-be-an-object = l’élément de l’artefact de bureau doit être un objet
 
@@ -280,9 +280,9 @@ installer-desktop-schema-version-must-be-an-integer = la valeur { $arg1 } de l�
 
 installer-desktop-security-field-must-be-a-string = { "le champ de sécurité de l’app de bureau doit être une chaîne : " }
 
-installer-desktop-selected-filename-does-not-match-its = Le nom de fichier sélectionné pour l’app de bureau ne correspond pas à son chemin de production
+installer-desktop-selected-filename-does-not-match-its = Le nom de fichier sélectionné pour l’app de bureau ne correspond pas à la route pour laquelle il a été produit
 
-installer-desktop-selected-route-is-invalid = Le chemin sélectionné pour l’app de bureau est invalide
+installer-desktop-selected-route-is-invalid = La route sélectionnée pour l’app de bureau est invalide
 
 installer-desktop-solstone-desktop-role-desktop-version = { "  - desktop : app solstone de bureau (rôle : desktop, version : " }{ $arg1 }{ ")\u000a" }
 
@@ -294,7 +294,7 @@ installer-disk-image = image disque de { $arg1 }
 
 installer-downgrade-refused = solstone ne se met à jour que vers une version plus récente ({ $arg1 } est antérieure à { $arg2 }). rien n’a été modifié. si tu as indiqué { $arg3 }, relance l’installateur sans cette option pour installer la dernière version.
 
-installer-download = télécharger
+installer-download = téléchargement
 
 installer-download-origin-default = origine du téléchargement (par défaut : { $arg1 })
 
@@ -492,11 +492,11 @@ installer-journal-checksum-sidecar-is-invalid = Le fichier annexe de sommes de c
 
 installer-journal-checksum-sidecar-is-missing-required-file = Il manque le fichier requis { $arg1 } dans le fichier annexe de sommes de contrôle du journal
 
-installer-journal-clean-uninstall-failed = échec de la désinstallation complète du journal
+installer-journal-clean-uninstall-failed = échec de la désinstallation propre du journal
 
 installer-journal-command-does-not-match-its-owned = la commande du journal ne correspond pas à l’arborescence qui la gère
 
-installer-journal-current-pointer-is-not-owned = la gestion du pointeur courant du journal n’est pas attribuée
+installer-journal-current-pointer-is-not-owned = le pointeur courant du journal n’appartient pas à l’installation
 
 installer-journal-current-pointer-is-unreadable = le pointeur courant du journal est illisible
 
@@ -544,9 +544,9 @@ installer-journal-release-metadata = métadonnées de la version du journal
 
 installer-journal-release-metadata-is-invalid = Les métadonnées de la version du journal sont invalides ({ $arg1 })
 
-installer-journal-selected-filename-does-not-match-its = Le nom de fichier sélectionné pour le journal ne correspond pas à son chemin de production
+installer-journal-selected-filename-does-not-match-its = Le nom de fichier sélectionné pour le journal ne correspond pas à la route pour laquelle il a été produit
 
-installer-journal-selected-route-is-invalid = Le chemin sélectionné pour le journal est invalide
+installer-journal-selected-route-is-invalid = La route sélectionnée pour le journal est invalide
 
 installer-journal-setup-did-not-finish-see-its = La configuration du journal n’a pas abouti. Consulte sa sortie ci-dessus. Une fois le problème résolu, relance la même commande { $arg1 }. Si l’installation du modèle n’a pas abouti, exécute d’abord { $arg2 } { $arg3 }.
 
@@ -576,7 +576,7 @@ installer-macos-version-is-not-supported = la version { $arg1 } de macos n’est
 
 installer-manifest-catalogue-coordinate-does-not-match-the = la coordonnée du catalogue dans le manifeste ne correspond pas à celle demandée
 
-installer-manifest-catalogue-revision-exceeds-maximum-digits = La valeur { $arg1 } du manifeste dépasse le nombre maximal de chiffres
+installer-manifest-catalogue-revision-exceeds-maximum-digits = la valeur { $arg1 } du manifeste dépasse le nombre maximal de chiffres
 
 installer-manifest-catalogue-revision-is-invalid = la valeur { $arg1 } du manifeste est invalide
 
@@ -622,7 +622,7 @@ installer-needs-a-value = { $arg1 } nécessite une valeur
 
 installer-needs-a-value-see = { $arg1 } nécessite une valeur. consulte { $arg2 }
 
-installer-needs-an-absolute-directory = { $arg1 } nécessite un répertoire absolu
+installer-needs-an-absolute-directory = { $arg1 } nécessite le chemin absolu d’un répertoire
 
 installer-needs-which-was-not-found-nothing-was = { $arg1 } { $arg2 } nécessite { $arg3 }, qui est introuvable. Rien n’a changé. Pour corriger, omets { $arg4 }, et l’installateur utilise son installation dans l’arborescence par défaut.
 
@@ -643,7 +643,7 @@ installer-noncanonical-release-line = ligne de version non canonique
 
 installer-nor = { $arg1 } { $arg2 } ni { $arg3 }
 
-installer-notarized-app-bundles-in-app-updates-remain = notariés dans { $arg1 }. chaque app garde ses mises à jour.
+installer-notarized-app-bundles-in-app-updates-remain = bundles d’apps notariés dans { $arg1 }. les mises à jour restent dans chaque app.
 
 installer-nothing-in-your-journal-was-removed-the = { $arg1 }. Rien n’a été supprimé de ton journal. { $arg2 } à nouveau la même commande { $arg3 } pour terminer l’installation du journal.
 
@@ -717,9 +717,9 @@ installer-package-route-requires-install-it-or-use = l’installation par paquet
 
 installer-package-state-for-has-no-ownership-receipt = L’état du paquet pour { $arg1 } n’a pas de reçu de gestion
 
-installer-package-state-for-needs-inspection-with = L’état du paquet pour { $arg1 } doit être examiné avec { $arg2 }
+installer-package-state-for-needs-inspection-with = l’état du paquet pour { $arg1 } doit être examiné avec { $arg2 }
 
-installer-payload-directory-for-is-not-owned = La gestion du répertoire de la charge utile de { $arg1 } n’est pas attribuée
+installer-payload-directory-for-is-not-owned = Le répertoire de la charge utile de { $arg1 } n’appartient pas à l’installation
 
 installer-platform-catalogue = catalogue de la plateforme
 
@@ -751,7 +751,7 @@ installer-replace-and-with-this-computer-s-login = remplace { $arg1 } et { $arg2
 
 installer-replace-and-with-this-computer-s-login-2 = remplace { $arg1 } et { $arg2 } par l’identifiant { $arg3 } et l’adresse de cet ordinateur. laisse le terminal ouvert, puis ouvre { $arg4 }{ $arg5 } sur l’autre ordinateur. le second port permet à un agent sur cet ordinateur de terminer la connexion depuis ce navigateur.
 
-installer-response-exceeds-bytes = La réponse de { $arg1 } dépasse { $arg2 } octets
+installer-response-exceeds-bytes = { $arg1 } : la réponse dépasse { $arg2 } octets
 
 installer-rpm-is-required-to-detect-package-ownership = { $arg1 } est nécessaire pour déterminer quel paquet gère l’installation
 
@@ -773,7 +773,7 @@ installer-schema-2-manifest-version-must-equal-components = la version du manife
 
 installer-select-1-3-or-press-for-the = Choisis de 1 à 3, ou appuie sur { $arg1 }{ " pour l’app journal uniquement : " }
 
-installer-select-a-platform-default-in-the-lane = sélectionne une plateforme { $arg1 } (par défaut dans ce canal : { $arg2 })
+installer-select-a-platform-default-in-the-lane = sélectionner une { $arg1 } de la plateforme (par défaut dans ce canal : { $arg2 })
 
 installer-select-all-available-components = sélectionner tous les composants disponibles
 
@@ -848,7 +848,7 @@ installer-the-files-the-package-installed-are-not = Les fichiers installés par 
 
 installer-the-installer-uses-from-or-downloads-a = L’installateur utilise { $arg1 } depuis { $arg2 } ou télécharge la copie de référence.
 
-installer-the-journal-in-could-not-be-identified = impossible d’identifier le journal dans { $arg1 }. cet installateur n’en a donc pas repris la gestion : { $arg2 }. Rien n’a changé. Pour obtenir de l’aide, consulte { $arg3 }
+installer-the-journal-in-could-not-be-identified = impossible d’identifier le journal dans { $arg1 }, donc cet installateur n’en a pas repris la gestion : { $arg2 }. Rien n’a changé. Pour obtenir de l’aide, consulte { $arg3 }
 
 installer-the-journal-in-follows-the-lane-to = le journal dans { $arg1 } suit le canal { $arg2 }. Pour l’y garder, relance la même commande avec { $arg3 } { $arg4 }. Rien n’a changé.
 
@@ -862,7 +862,7 @@ installer-the-journal-installer-did-not-verify-the = L’installateur du journal
 
 installer-the-journal-is-installed-but-its-model = Le journal est installé, mais l’installation de son modèle n’a pas abouti. Rien n’a été supprimé de ton journal. Pour la terminer, exécute : { $arg1 } { $arg2 }, puis { $arg3 }
 
-installer-the-journal-was-not-installed-so-the = { $arg1 }. Le journal n’a pas été installé. { $arg2 } à nouveau la même commande { $arg3 }.
+installer-the-journal-was-not-installed-so-the = { $arg1 }. Le journal n’a pas été installé, donc { $arg2 } à nouveau la même commande { $arg3 }.
 
 installer-the-mac-app-installer-does-not-remove = L’installateur des apps mac ne supprime aucune app
 
@@ -896,7 +896,7 @@ installer-the-solstone-app-includes-terminal = { $arg1 } (l’app solstone, term
 
 installer-the-version-it-selects-does-not-match = la version sélectionnée ne correspond pas à son reçu d’installation
 
-installer-the-version-it-selects-does-not-match-2 = la version sélectionnée ne correspond pas à son dossier de version
+installer-the-version-it-selects-does-not-match-2 = la version sélectionnée ne correspond pas à son fichier de version
 
 installer-the-version-it-selects-has-an-invalid = la version sélectionnée comporte une entrée d’empreinte invalide
 
@@ -908,13 +908,13 @@ installer-then-open-solstone-from-your-app-menu = ouvre ensuite solstone depuis 
 
 installer-then-run-on-this-computer-and-open = exécute ensuite { $arg1 } { $arg2 } sur cet ordinateur pour afficher un lien. ouvre ce lien sur l’autre ordinateur dans la minute.
 
-installer-this-computer-has-a-second-journal-installation = cet ordinateur contient une deuxième installation du journal dans { $arg1 }, créée par l’installateur du journal. cet installateur ne modifiera donc aucune des deux. Rien n’a changé. Pour obtenir de l’aide, consulte { $arg2 }
+installer-this-computer-has-a-second-journal-installation = cet ordinateur contient une deuxième installation du journal dans { $arg1 }, créée par l’installateur du journal, donc cet installateur ne modifiera aucune des deux. Rien n’a changé. Pour obtenir de l’aide, consulte { $arg2 }
 
 installer-this-installer-could-not-put-back-its = { $arg1 }. cet installateur n’a pas pu remettre son reçu d’installation à l’emplacement { $arg2 }
 
 installer-this-installer-did-not-take-it-over = { $arg1 } Cet installateur n’en a pas repris la gestion. Rien n’a changé.
 
-installer-this-installer-did-not-take-over-your = { $arg1 }. Cet installateur n’a pas repris la gestion de ton journal. Il fonctionne comme avant, dans { $arg2 }. { $arg3 } la même commande { $arg4 } pour réessayer.
+installer-this-installer-did-not-take-over-your = { $arg1 }. Cet installateur n’a pas repris la gestion de ton journal. Ton journal fonctionne comme avant, dans { $arg2 }. { $arg3 } la même commande { $arg4 } pour réessayer.
 
 installer-this-installs-the-solstone-app-moves-solstone = cette opération installe l’app solstone, y transfère solstone pour tmux, puis supprime solstone pour tmux. ce qui est encore en attente va dans ton journal via l’app solstone. ce qui ne peut pas y aller reste sur cet ordinateur.
 
@@ -932,7 +932,7 @@ installer-tmux-artifact-digest-is-invalid = L’empreinte de l’artefact tmux e
 
 installer-tmux-artifact-field-must-be-a-string = { "le champ de l’artefact tmux doit être une chaîne : " }
 
-installer-tmux-artifact-member-is-missing = Il manque un élément dans l’artefact tmux { $arg1 }
+installer-tmux-artifact-member-is-missing = Il manque { $arg1 } dans l’artefact tmux
 
 installer-tmux-artifact-member-must-be-an-object = l’élément de l’artefact tmux doit être un objet
 
@@ -962,9 +962,9 @@ installer-tmux-security-field-must-be-a-string = { "le champ de sécurité de tm
 
 installer-tmux-selected-artifact-digest-does-not-match = L’empreinte de l’artefact tmux sélectionné ne correspond pas aux sommes de contrôle signées
 
-installer-tmux-selected-filename-does-not-match-its = Le nom de fichier sélectionné pour tmux ne correspond pas à son chemin de production
+installer-tmux-selected-filename-does-not-match-its = Le nom de fichier sélectionné pour tmux ne correspond pas à la route pour laquelle il a été produit
 
-installer-tmux-selected-route-is-invalid = Le chemin sélectionné pour tmux est invalide
+installer-tmux-selected-route-is-invalid = La route sélectionnée pour tmux est invalide
 
 installer-tmux-solstone-tmux-integration-role-tmux-version = { "  - tmux : intégration solstone pour tmux (rôle : tmux, version : " }{ $arg1 }{ ")\u000a" }
 
@@ -984,13 +984,13 @@ installer-tmux-target-manifest-is-missing = Il manque dans le manifeste cible de
 
 installer-tmux-target-manifest-is-missing-the-selected = L’artefact sélectionné manque dans le manifeste cible de tmux
 
-installer-tmux-target-schema-version-is-unsupported = La cible tmux { $arg1 } n’est pas prise en charge
+installer-tmux-target-schema-version-is-unsupported = La cible tmux ne prend pas en charge { $arg1 }
 
 installer-to-add-the-solstone-app-on-this = pour ajouter l’app solstone sur cet ordinateur, exécute :
 
 installer-to-finish-setup-open-your-journal-s = pour terminer la configuration, ouvre l’adresse de ton journal en ajoutant { $arg1 } à la fin, généralement { $arg2 }.
 
-installer-to-get-updates-through-your-system-s = pour recevoir les mises à jour via le gestionnaire de ton système, ajoute le dépôt solstone : { $arg1 }
+installer-to-get-updates-through-your-system-s = pour recevoir les mises à jour via l’outil de mise à jour de ton système, ajoute le dépôt solstone : { $arg1 }
 
 installer-tree-receipt-directory-is-not-writable = Impossible d’écrire dans le répertoire des reçus de l’arborescence { $arg1 }
 
@@ -1076,7 +1076,7 @@ installer-was-not-moved-into-place = { $arg1 } n’a pas été déplacé à sa d
 
 installer-without-a-selection-an-interactive-terminal-shows = sans sélection, un terminal interactif affiche le menu des composants.
 
-installer-without-this-installer-s-record-so-this = sans reçu de cet installateur. cet installateur n’y touchera donc pas. Rien n’a changé.
+installer-without-this-installer-s-record-so-this = sans reçu de cet installateur, donc cet installateur n’y touchera pas. Rien n’a changé.
 
 installer-your-journal-and-the-solstone-app-update = ton journal et l’app solstone se mettent à jour automatiquement : une fois par jour, chacun vérifie s’il existe une nouvelle version et l’installe en arrière-plan. ton journal ne redémarre jamais tout seul. la nouvelle version se lance à son prochain démarrage. pour désactiver cette option : { $arg1 }
 
@@ -1096,10 +1096,10 @@ installer-could-not-download-from = impossible de télécharger depuis { $arg1 }
 installer-download-failed-for = échec du téléchargement de { $arg1 } ; vérifie toute erreur ci-dessus et réessaie
 installer-file-from-package-does-not-match-the-signed = { $arg1 } du paquet { $arg2 } ne correspond pas à la version signée.
 installer-installed-update-verifier-could-not-be-confirmed = le vérificateur de mise à jour { $arg1 } installé n’a pas pu être confirmé pour cette mise à jour
-installer-solstone-for-tmux-move-failed-old-install-kept = impossible de déplacer solstone for tmux dans l’app solstone ; il a été laissé en place
-installer-solstone-for-tmux-move-will-retry-later = solstone for tmux n’a pas encore été déplacé ; relance la mise à niveau plus tard
-installer-solstone-for-tmux-was-kept-move-declined = solstone for tmux a été conservé ; le déplacement n’a pas été approuvé
-installer-solstone-for-tmux-was-moved-old-install-kept = solstone for tmux a été déplacé dans l’app solstone, mais l’ancienne installation n’a pas pu être supprimée
+installer-solstone-for-tmux-move-failed-old-install-kept = impossible de déplacer solstone pour tmux dans l’app solstone ; il a été laissé en place
+installer-solstone-for-tmux-move-will-retry-later = solstone pour tmux n’a pas encore été déplacé ; relance la mise à niveau plus tard
+installer-solstone-for-tmux-was-kept-move-declined = solstone pour tmux a été conservé ; le déplacement n’a pas été approuvé
+installer-solstone-for-tmux-was-moved-old-install-kept = solstone pour tmux a été déplacé dans l’app solstone, mais l’ancienne installation n’a pas pu être supprimée
 
 installer-choose-from-four-components-or-all = choisis quoi installer avec { $arg1 } { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 } ou { $arg6 }. par exemple : { $arg7 }
 installer-choose-from-three-components-or-all = choisis quoi installer avec { $arg1 } { $arg2 }, { $arg3 }, { $arg4 } ou { $arg5 }. par exemple : { $arg6 }
