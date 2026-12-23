@@ -954,7 +954,7 @@ installer-the-version-it-selects-is-not-a = a versão que ele seleciona não é 
 
 installer-then-open-solstone-from-your-app-menu = depois abra o solstone no menu de apps: a aba do diário encontra o seu diário, e um toque conecta.
 
-installer-then-run-on-this-computer-and-open = depois execute { $arg1 } { $arg2 } neste computador e abra no outro computador, dentro de um minuto, o link que ele imprime.
+installer-then-run-on-this-computer-and-open = depois execute { $arg1 } { $arg2 } neste computador para exibir um link. abra esse link no outro computador em até um minuto.
 
 installer-this-computer-has-a-second-journal-installation = este computador tem uma segunda instalação do diário em { $arg1 }, do próprio instalador do diário, então este instalador não vai alterar nenhuma das duas. Nada foi alterado. Para ajuda, veja { $arg2 }
 
