@@ -50,7 +50,7 @@ installer-and-nothing-was-changed-to-fix-then = { $arg1 } { $arg2 }, et { $arg3 
 
 installer-another-platform-installation-holds-the-tree-lock = Une autre installation de la plateforme détient le verrou de l’arborescence dans { $arg1 }
 
-installer-appeared-during-installation-nothing-was-replaced = { $arg1 } est apparu pendant l’installation. Rien n’a été remplacé.
+installer-appeared-during-installation-nothing-was-replaced = { $arg1 } est apparu pendant l’installation. rien n’a été remplacé.
 
 installer-architecture-is-not-supported-by-solstone-platform = L’architecture { $arg1 } n’est pas prise en charge par la plateforme solstone
 
@@ -440,7 +440,7 @@ installer-invalid-platform-version = Version de la plateforme invalide : { $arg
 
 installer-invalid-release-lane = Canal de diffusion invalide : { $arg1 }
 
-installer-is-already-installed-updates-stay-inside-the = { $arg1 } est déjà installé. Les mises à jour se font dans l’app.
+installer-is-already-installed-updates-stay-inside-the = { $arg1 } est déjà installé. les mises à jour se font dans l’app.
 
 installer-is-not-an-available-applications-directory = { $arg1 } n’est pas un répertoire d’applications disponible
 

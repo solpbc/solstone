@@ -170,7 +170,7 @@ installer-could-not-record-the-pending-journal-install = No se pudo registrar la
 
 installer-could-not-remove-completed-tree-receipt = No se pudo quitar el recibo completado del árbol
 
-installer-could-not-remove-incomplete-payload-at = { $arg1 }. No se pudieron quitar los archivos de instalación incompletos en { $arg2 }
+installer-could-not-remove-incomplete-payload-at = { $arg1 }. no se pudieron quitar los archivos de instalación incompletos en { $arg2 }
 
 installer-could-not-remove-journal-ownership-pointers = No se pudieron quitar los archivos que identifican la instalación del diario
 
@@ -272,7 +272,7 @@ installer-desktop-native-manifest-is-missing = Al manifiesto nativo de escritori
 
 installer-desktop-native-manifest-is-missing-the-selected = Al manifiesto nativo de escritorio le falta el artefacto seleccionado
 
-installer-desktop-native-manifest-schema-version-is-unsupported = El manifiesto nativo de escritorio { $arg1 } no es compatible
+installer-desktop-native-manifest-schema-version-is-unsupported = El valor de { $arg1 } del manifiesto nativo de escritorio no es compatible
 
 installer-desktop-native-signature = firma nativa de escritorio
 
@@ -643,7 +643,7 @@ installer-noncanonical-release-line = línea de versión no canónica
 
 installer-nor = { $arg1 } { $arg2 } ni { $arg3 }
 
-installer-notarized-app-bundles-in-app-updates-remain = paquetes de app notarizados en { $arg1 }. Las actualizaciones de cada app se hacen dentro de la propia app.
+installer-notarized-app-bundles-in-app-updates-remain = paquetes de app notarizados en { $arg1 }. las actualizaciones de cada app se hacen dentro de la propia app.
 
 installer-nothing-in-your-journal-was-removed-the = { $arg1 }. No se quitó nada de tu diario. { $arg2 } el mismo comando { $arg3 }, y terminará de instalar el diario.
 
@@ -739,7 +739,7 @@ installer-public-path-exists-but-is-not-a = La ruta pública { $arg1 } existe, p
 
 installer-public-pointer-for-does-not-match-its = El enlace público de { $arg1 } no coincide con su recibo
 
-installer-recovery-is-incomplete-preserve-the-payload-and = { $arg1 }. La recuperación está incompleta. Conserva los archivos y los recibos para que se puedan revisar
+installer-recovery-is-incomplete-preserve-the-payload-and = { $arg1 }. la recuperación está incompleta. conserva los archivos y los recibos para que se puedan revisar
 
 installer-redirect-response-missing-location-header-from = La respuesta de redirección de { $arg1 } no incluye el encabezado Location
 
@@ -910,7 +910,7 @@ installer-then-run-on-this-computer-and-open = luego ejecuta { $arg1 } { $arg2 }
 
 installer-this-computer-has-a-second-journal-installation = esta computadora tiene una segunda instalación del diario en { $arg1 }, del instalador propio del diario, así que este instalador no va a cambiar ninguna de las dos. No se cambió nada. Para obtener ayuda, consulta { $arg2 }
 
-installer-this-installer-could-not-put-back-its = { $arg1 }. Este instalador no pudo restaurar su recibo de instalación en { $arg2 }
+installer-this-installer-could-not-put-back-its = { $arg1 }. este instalador no pudo restaurar su recibo de instalación en { $arg2 }
 
 installer-this-installer-did-not-take-it-over = { $arg1 } Este instalador no se hizo cargo. No se cambió nada.
 

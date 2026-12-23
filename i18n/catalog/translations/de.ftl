@@ -170,7 +170,7 @@ installer-could-not-record-the-pending-journal-install = Die ausstehende Journal
 
 installer-could-not-remove-completed-tree-receipt = Der abgeschlossene Beleg für die Installation im Verzeichnisbaum konnte nicht entfernt werden
 
-installer-could-not-remove-incomplete-payload-at = { $arg1 }. Die unvollständigen Installationsdateien unter { $arg2 } konnten nicht entfernt werden
+installer-could-not-remove-incomplete-payload-at = { $arg1 }. die unvollständigen Installationsdateien unter { $arg2 } konnten nicht entfernt werden
 
 installer-could-not-remove-journal-ownership-pointers = Die Verweise zur Zuordnung der Journal-Installation konnten nicht entfernt werden
 
@@ -691,7 +691,7 @@ installer-package-helper-script-not-found-at = Skript des Pakethelfers unter { $
 
 installer-package-identity-for-is-malformed = Paketidentität für { $arg1 } ist fehlerhaft
 
-installer-package-operations-need-sudo-access-run-then = Paketoperationen brauchen { $arg1 }-Zugriff. Führe { $arg2 } aus und versuche es erneut oder verwende --route tree
+installer-package-operations-need-sudo-access-run-then = Paketoperationen brauchen { $arg1 }-Zugriff. führe { $arg2 } aus und versuche es erneut oder verwende --route tree
 
 installer-package-operations-need-sudo-install-it-or = Paketoperationen brauchen { $arg1 }; installiere es oder verwende --route tree
 
@@ -793,7 +793,7 @@ installer-selected-mac-apps-installed-successfully-open-them = Ausgewählte Mac-
 
 installer-selects-the-supported-app-set-for-this = { $arg1 } wählt die Apps aus, die auf diesem Computer unterstützt werden
 
-installer-service-operation-failed-see-diagnostics-above = der Vorgang für den Dienst { $arg1 } ist fehlgeschlagen. Beachte die Diagnosemeldungen oben
+installer-service-operation-failed-see-diagnostics-above = der Vorgang für den Dienst { $arg1 } ist fehlgeschlagen. beachte die Diagnosemeldungen oben
 
 installer-service-removal-failed-for = Der Dienst für { $arg1 } konnte nicht entfernt werden
 
@@ -827,7 +827,7 @@ installer-solstone-requires-macos-15-or-later = solstone erfordert macOS 15 oder
 
 installer-sudo-authentication-failed = { $arg1 }-Authentifizierung ist nicht gelungen
 
-installer-terminal-is-part-of-the-solstone-app = das Terminal ist Teil der solstone-App. Wähle desktop
+installer-terminal-is-part-of-the-solstone-app = das Terminal ist Teil der solstone-App. wähle desktop
 
 installer-test-seam-forced-package-global-refresh-failure = der Testmechanismus hat die Aktualisierung des globalen Paketbelegs absichtlich fehlschlagen lassen
 
@@ -1024,7 +1024,7 @@ installer-tree-state-for-is-incomplete = Der Zustand des Verzeichnisbaums für {
 
 installer-unconfigured-package-does-not-match-the-pending = unkonfiguriertes Paket { $arg1 } stimmt nicht mit der ausstehenden Installation überein
 
-installer-unconfigured-package-has-no-matching-pending-installation = das unkonfigurierte Paket { $arg1 } hat keine passende ausstehende Installation. Prüfe den Zustand mit { $arg2 }
+installer-unconfigured-package-has-no-matching-pending-installation = das unkonfigurierte Paket { $arg1 } hat keine passende ausstehende Installation. prüfe den Zustand mit { $arg2 }
 
 installer-unexpected-token = { "unerwartetes Token: " }
 
