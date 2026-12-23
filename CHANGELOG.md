@@ -35,3 +35,4 @@
 - installing the desktop app now adds solstone to your app menu, and removing it takes it out again.
 - when it finishes, the installer now says to open solstone from your app menu and paste your pairing link in its journal tab. if the desktop app isn't installed yet, it shows the command that adds it.
 - choosing everything on a computer without tmux no longer stops the install. the installer leaves out solstone for tmux and says how to add it later.
+- in Spanish, French, German and Italian, the installer's messages are corrected and read more naturally.
