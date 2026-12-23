@@ -139,6 +139,41 @@ def install_hint_block(repo_root: Path) -> str:
 INSTALLER_SIZE_LIMIT = 1048576
 
 
+_HEREDOC_OPEN = re.compile(r"""<<(-?)[ \t]*\\?(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2""")
+
+
+def strip_comment_lines(script: str) -> str:
+    """Drop whole-line comments from a production build to stay under the size limit.
+
+    The shebang, license lines, heredoc bodies, the shared install hint and the
+    packed-reader markers stay byte for byte. A test compares bash's reading of both builds.
+    """
+    kept: list[str] = []
+    closing: str | None = None
+    tabs_allowed = False
+    in_hint = False
+    for number, line in enumerate(script.split("\n")):
+        if closing is not None:
+            kept.append(line)
+            if (line.lstrip("\t") if tabs_allowed else line) == closing:
+                closing = None
+            continue
+        body = line.lstrip()
+        if body == "# BEGIN shared install_hint":
+            in_hint = True
+        if body.startswith("#"):
+            if number == 0 or in_hint or body.startswith(("# packed-reader-", "# SPDX-", "# Copyright")):
+                kept.append(line)
+            if body == "# END shared install_hint":
+                in_hint = False
+            continue
+        kept.append(line)
+        opened = _HEREDOC_OPEN.search(line)
+        if opened:
+            tabs_allowed, closing = opened.group(1) == "-", opened.group(3)
+    return "\n".join(kept)
+
+
 def refuse_oversized_installer(script: str, *, limit: int) -> None:
     size = len(script.encode("utf-8"))
     if size > limit:
@@ -301,6 +336,7 @@ def build_installer(
         )
 
     if is_production:
+        result = strip_comment_lines(result)
         refuse_oversized_installer(result, limit=INSTALLER_SIZE_LIMIT)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

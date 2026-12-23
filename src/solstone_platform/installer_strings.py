@@ -352,7 +352,7 @@ def locale_status(repo_root: Path, locale: str, ids: set[str] | None = None) -> 
 
 
 # Packaged languages the installer can speak. en-US is the source catalog.
-QUALIFIED_LOCALES = ("es-419", "de", "it", "te", "th", "hi", "my", "zh-Hans", "fr")
+QUALIFIED_LOCALES = ("es-419", "de", "it", "te", "th", "hi", "my", "zh-Hans", "fr", "pt-BR")
 HELP_BLOCK = re.compile(
     r"print_help\(\) \{\n(?P<indent> *)cat <<'SOLSTONE_HELP'\n(?P<body>.*)\nSOLSTONE_HELP\n\}",
     re.DOTALL,

@@ -8174,6 +8174,7 @@ solstone_match_tag() {
         en-us) printf '%s\n' en-US; return ;;
         es-419) printf '%s\n' es-419; return ;;
         zh-hans) printf '%s\n' zh-Hans; return ;;
+        pt-br) printf '%s\n' pt-BR; return ;;
         de|it|te|th|hi|my|fr) printf '%s\n' "$_sol_tag"; return ;;
     esac
     _sol_lang=${_sol_tag%%-*}
@@ -8236,7 +8237,7 @@ solstone_match_tag() {
         esac
     else
         case $_sol_lang in
-            de|fr|es|it|en) _sol_max=latn ;;
+            de|fr|es|it|en|pt) _sol_max=latn ;;
             hi) _sol_max=deva ;;
             te) _sol_max=telu ;;
             th) _sol_max=thai ;;
@@ -8271,6 +8272,8 @@ solstone_match_tag() {
         th) if [ "$_sol_max" = thai ]; then printf '%s\n' th; return; fi ;;
         hi) if [ "$_sol_max" = deva ]; then printf '%s\n' hi; return; fi ;;
         my) if [ "$_sol_max" = mymr ]; then printf '%s\n' my; return; fi ;;
+        # One Portuguese edition serves every Latin-script Portuguese locale.
+        pt) if [ "$_sol_max" = latn ]; then printf '%s\n' pt-BR; return; fi ;;
     esac
     case $_sol_tag in
         es|es-es|es-latn|es-latn-es) printf '%s\n' es-419; return ;;

@@ -101,7 +101,14 @@ MATCHES = {
     "": "en-US",
     "*": "en-US",
     "und": "en-US",
-    "pt-BR": "en-US",
+    "pt": "pt-BR",
+    "pt-BR": "pt-BR",
+    "pt-PT": "pt-BR",
+    "pt-AO": "pt-BR",
+    "pt-Latn-BR": "pt-BR",
+    "pt_BR.UTF-8": "pt-BR",
+    "pt_PT.UTF-8": "pt-BR",
+    "pt-Cyrl": "en-US",
     "ja": "en-US",
 }
 
@@ -915,6 +922,37 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
         build_installer(REPO_ROOT, other, is_production=True)
         second = other.read_bytes()
         self.assertEqual(first, second)
+
+    def test_dropping_comment_lines_changes_nothing_bash_reads(self):
+        import tools.build_installer as builder
+        unstripped = self.work / "with-comments.sh"
+        original = builder.strip_comment_lines, builder.INSTALLER_SIZE_LIMIT
+        builder.strip_comment_lines = lambda script: script
+        builder.INSTALLER_SIZE_LIMIT = 10 * original[1]
+        try:
+            build_installer(REPO_ROOT, unstripped, is_production=True)
+        finally:
+            builder.strip_comment_lines, builder.INSTALLER_SIZE_LIMIT = original
+        self.assertLess(self.production.stat().st_size, unstripped.stat().st_size)
+        readings = []
+        for path in (unstripped, self.production):
+            shown = subprocess.run(["bash", "--pretty-print", str(path)], capture_output=True)
+            if shown.returncode != 0:
+                self.skipTest("this bash cannot pretty-print a script")
+            readings.append(shown.stdout)
+        self.assertEqual(readings[0], readings[1])
+
+    def test_comment_stripping_keeps_heredocs_and_the_shared_hint(self):
+        from tools.build_installer import strip_comment_lines
+        script = (
+            "#!/bin/sh\n# SPDX-License-Identifier: AGPL-3.0-only\n# drop\n# BEGIN shared install_hint\n# keep\n# END shared install_hint\n"
+            "  # drop\ncat <<'END'\n# keep\nEND\n# drop\necho x # keep\n"
+        )
+        self.assertEqual(
+            strip_comment_lines(script),
+            "#!/bin/sh\n# SPDX-License-Identifier: AGPL-3.0-only\n# BEGIN shared install_hint\n# keep\n# END shared install_hint\n"
+            "cat <<'END'\n# keep\nEND\necho x # keep\n",
+        )
 
     def test_an_oversized_production_build_leaves_the_output_alone(self):
         import tools.build_installer as builder
