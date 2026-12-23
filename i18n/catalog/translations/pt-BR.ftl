@@ -2,9 +2,9 @@ installer-1-everything-available-journal-desktop = { "  1) tudo o que está disp
 
 installer-1-everything-available-journal-desktop-tmux = { "  1) tudo o que está disponível (journal, desktop, tmux)\u000a" }
 
-installer-1-journal-app-and-solstone-app = { "  1) app diário e app solstone\u000a" }
+installer-1-journal-app-and-solstone-app = { "  1) app do diário e app solstone\u000a" }
 
-installer-2-journal-app-only = { "  2) só o app diário\u000a" }
+installer-2-journal-app-only = { "  2) só o app do diário\u000a" }
 
 installer-2-journal-only = { "  2) só o journal\u000a" }
 
@@ -52,15 +52,15 @@ installer-another-platform-installation-holds-the-tree-lock = Outra instalação
 
 installer-appeared-during-installation-nothing-was-replaced = { $arg1 } apareceu durante a instalação; nada foi substituído
 
-installer-architecture-is-not-supported-by-solstone-platform = A arquitetura { $arg1 } não é suportada pela plataforma solstone
+installer-architecture-is-not-supported-by-solstone-platform = A arquitetura { $arg1 } não é aceita pela plataforma solstone
 
 installer-arrays-are-not-permitted-in-journal-manifests = arrays não são permitidos em manifestos do journal
 
-installer-available-mac-components-journal-app-solstone-app = Componentes de mac disponíveis: app diário, app solstone
+installer-available-mac-components-journal-app-solstone-app = Componentes de mac disponíveis: app do diário, app solstone
 
-installer-bootstrap-contract-version-is-unsupported-requires-2 = A versão do contrato de inicialização { $arg1 } não é suportada (exige >= 2)
+installer-bootstrap-contract-version-is-unsupported-requires-2 = A versão do contrato de inicialização { $arg1 } não é aceita (exige >= 2)
 
-installer-bootstrap-revision-is-unsupported-requires-2 = A revisão de inicialização { $arg1 } não é suportada (exige >= 2)
+installer-bootstrap-revision-is-unsupported-requires-2 = A revisão de inicialização { $arg1 } não é aceita (exige >= 2)
 
 installer-cannot-be-combined-with-or = { $arg1 } não pode ser combinado com { $arg2 } ou { $arg3 }
 
@@ -84,7 +84,7 @@ installer-component-is-package-owned = O componente { $arg1 } está sob posse do
 
 installer-component-is-tree-owned = O componente { $arg1 } está sob posse da árvore
 
-installer-contains-unsupported-shell-or-path-syntax = { $arg1 } contém sintaxe de shell ou de caminho não suportada
+installer-contains-unsupported-shell-or-path-syntax = { $arg1 } contém sintaxe de shell ou de caminho não aceita
 
 installer-could-not-atomically-publish-current-pointer-for = Não foi possível publicar de forma atômica o ponteiro atual de { $arg1 }
 
@@ -280,7 +280,7 @@ installer-desktop-native-manifest-is-missing = Falta { $arg1 } no manifesto nati
 
 installer-desktop-native-manifest-is-missing-the-selected = Falta o artefato selecionado no manifesto nativo do desktop
 
-installer-desktop-native-manifest-schema-version-is-unsupported = O valor de { $arg1 } do manifesto nativo do desktop não é suportado
+installer-desktop-native-manifest-schema-version-is-unsupported = O valor de { $arg1 } do manifesto nativo do desktop não é aceito
 
 installer-desktop-native-signature = assinatura nativa do desktop
 
@@ -478,7 +478,7 @@ installer-its-current-pointer-leaves-its-own-tree = o ponteiro atual dele sai da
 
 installer-its-install-receipt-does-not-record-signature = o comprovante de instalação dele não registra a verificação de assinatura
 
-installer-its-install-receipt-has-an-unsupported-schema = o comprovante de instalação dele tem um schema não suportado
+installer-its-install-receipt-has-an-unsupported-schema = o comprovante de instalação dele tem um schema não aceito
 
 installer-its-install-receipt-has-no-single = o comprovante de instalação dele não tem um único { $arg1 }
 
@@ -490,7 +490,7 @@ installer-its-install-receipt-is-too-large = o comprovante de instalação dele 
 
 installer-its-install-receipt-records-an-invalid-version = o comprovante de instalação dele registra uma versão inválida
 
-installer-its-install-receipt-records-an-unsupported-role = o comprovante de instalação dele registra um papel ou um estado de configuração não suportado
+installer-its-install-receipt-records-an-unsupported-role = o comprovante de instalação dele registra um papel ou um estado de configuração não aceito
 
 installer-its-install-receipt-records-no-release-lane = o comprovante de instalação dele não registra faixa de lançamento
 
@@ -546,7 +546,7 @@ installer-journal-native-manifest-is-missing-required-file = Falta o arquivo obr
 
 installer-journal-native-signature = assinatura nativa do journal
 
-installer-journal-payload-contains-an-unsupported-symbolic-link = a carga do journal contém um link simbólico não suportado
+installer-journal-payload-contains-an-unsupported-symbolic-link = a carga do journal contém um link simbólico não aceito
 
 installer-journal-release-commit-is-invalid = O commit de lançamento do journal é inválido
 
@@ -596,7 +596,7 @@ installer-macos-requires-apple-silicon-and-macos-15 = O macOS exige Apple Silico
 
 installer-macos-version-could-not-be-determined = não foi possível determinar a versão do macos
 
-installer-macos-version-is-not-supported = a versão { $arg1 } do macos não é suportada
+installer-macos-version-is-not-supported = a versão { $arg1 } do macos não é aceita
 
 installer-manifest-catalogue-coordinate-does-not-match-the = a coordenada de catálogo do manifesto não corresponde à coordenada pedida
 
@@ -632,7 +632,7 @@ installer-minisign-became-unavailable-during-verification-run-the = { $arg1 } fi
 
 installer-missing-release-field = { "falta o campo de lançamento: " }
 
-installer-move-solstone-for-tmux-into-the-solstone = mover o solstone para tmux para dentro do app solstone? responda { $arg1 } ou { $arg2 }{ ": " }
+installer-move-solstone-for-tmux-into-the-solstone = mover o solstone for tmux para dentro do app solstone? responda { $arg1 } ou { $arg2 }{ ": " }
 
 installer-multi-hop-redirect-or-non-200-code = Redirecionamento de vários saltos ou código diferente de 200 ({ $arg1 }) de { $arg2 }
 
@@ -688,7 +688,7 @@ installer-one-json-result-on-stdout-diagnostics-on = um resultado { $arg1 } em s
 
 installer-one-of-them-is-needed-to-download = um deles é necessário para baixar o solstone
 
-installer-operating-system-is-not-supported-by-solstone = O sistema operacional { $arg1 } não é suportado pelo solstone
+installer-operating-system-is-not-supported-by-solstone = O sistema operacional { $arg1 } não é aceito pelo solstone
 
 installer-or-open-solstone-from-your-app-menu = ou abra o solstone no menu de apps: a aba do diário encontra o seu diário, e um toque conecta.
 
@@ -720,7 +720,7 @@ installer-package-owned-journal-launcher-is-unavailable = O iniciador do journal
 
 installer-package-owned-launcher-is-unavailable = o iniciador { $arg1 } sob posse do pacote está indisponível
 
-installer-package-query-returned-an-unsupported-state = A consulta de pacote devolveu um estado não suportado
+installer-package-query-returned-an-unsupported-state = A consulta de pacote devolveu um estado não aceito
 
 installer-package-query-returned-malformed-absence = A consulta de pacote devolveu uma ausência malformada
 
@@ -796,7 +796,7 @@ installer-schema-2-manifest-missing-catalogue-revision = falta { $arg1 } no mani
 
 installer-schema-2-manifest-version-must-equal-components = a versão do manifesto schema 2 precisa ser igual a components.journal.version
 
-installer-select-1-3-or-press-for-the = Selecione 1-3, ou pressione { $arg1 }{ " só para o app diário: " }
+installer-select-1-3-or-press-for-the = Selecione 1-3, ou pressione { $arg1 }{ " só para o app do diário: " }
 
 installer-select-a-platform-default-in-the-lane = seleciona uma { $arg1 } da plataforma (padrão: { $arg2 } na faixa)
 
@@ -830,21 +830,21 @@ installer-solstone-for-linux = { "\u000asolstone para linux:\u000a" }
 
 installer-solstone-for-mac = { "\u000asolstone para mac:\u000a" }
 
-installer-solstone-for-tmux-move-failed-old-install-kept = não foi possível mover o solstone para tmux para dentro do app solstone; ele foi deixado no lugar
+installer-solstone-for-tmux-move-failed-old-install-kept = não foi possível mover o solstone for tmux para dentro do app solstone; ele foi deixado no lugar
 
-installer-solstone-for-tmux-move-will-retry-later = o solstone para tmux ainda não foi movido; execute a atualização de novo mais tarde
+installer-solstone-for-tmux-move-will-retry-later = o solstone for tmux ainda não foi movido; execute a atualização de novo mais tarde
 
-installer-solstone-for-tmux-was-kept-move-declined = o solstone para tmux foi mantido; a mudança não foi aprovada
+installer-solstone-for-tmux-was-kept-move-declined = o solstone for tmux foi mantido; a mudança não foi aprovada
 
-installer-solstone-for-tmux-was-moved-old-install-kept = o solstone para tmux foi movido para dentro do app solstone, mas não foi possível remover a instalação antiga
+installer-solstone-for-tmux-was-moved-old-install-kept = o solstone for tmux foi movido para dentro do app solstone, mas não foi possível remover a instalação antiga
 
-installer-solstone-for-tmux-was-not-moved-a = o solstone para tmux não foi movido: não foi possível salvar uma configuração de que ele precisa
+installer-solstone-for-tmux-was-not-moved-a = o solstone for tmux não foi movido: não foi possível salvar uma configuração de que ele precisa
 
-installer-solstone-for-tmux-was-not-moved-into = o solstone para tmux não foi movido para dentro do app solstone. para movê-lo, execute este instalador na sua própria conta, não como root.
+installer-solstone-for-tmux-was-not-moved-into = o solstone for tmux não foi movido para dentro do app solstone. para movê-lo, execute este instalador na sua própria conta, não como root.
 
-installer-solstone-for-tmux-was-not-moved-into-2 = o solstone para tmux não foi movido para dentro do app solstone: a mudança ainda não está disponível neste computador.
+installer-solstone-for-tmux-was-not-moved-into-2 = o solstone for tmux não foi movido para dentro do app solstone: a mudança ainda não está disponível neste computador.
 
-installer-solstone-for-tmux-was-not-moved-into-3 = o solstone para tmux não foi movido para dentro do app solstone: não foi possível criar { $arg1 }{ $arg2 }
+installer-solstone-for-tmux-was-not-moved-into-3 = o solstone for tmux não foi movido para dentro do app solstone: não foi possível criar { $arg1 }{ $arg2 }
 
 installer-solstone-installer-for-linux-and-macos = instalador do solstone para Linux e macOS
 
@@ -936,9 +936,9 @@ installer-the-package-on-this-computer-now-updates = o pacote { $arg1 } neste co
 
 installer-the-solstone-app-can-t-start-on = o app solstone ainda não pode iniciar neste computador, porque precisa de bibliotecas que não estão instaladas{ $arg1 }. instale-as com { $arg2 } e depois execute o mesmo comando de novo.
 
-installer-the-solstone-app-could-not-take-over = o app solstone não pôde assumir o solstone para tmux: { $arg1 }
+installer-the-solstone-app-could-not-take-over = o app solstone não pôde assumir o solstone for tmux: { $arg1 }
 
-installer-the-solstone-app-could-not-take-over-2 = o app solstone não pôde assumir o solstone para tmux (saída { $arg1 })
+installer-the-solstone-app-could-not-take-over-2 = o app solstone não pôde assumir o solstone for tmux (saída { $arg1 })
 
 installer-the-solstone-app-includes-terminal = { $arg1 } (o app solstone, inclui o terminal)
 
@@ -964,9 +964,9 @@ installer-this-installer-did-not-take-it-over = { $arg1 } Este instalador não o
 
 installer-this-installer-did-not-take-over-your = { $arg1 }. Este instalador não assumiu o seu diário, e ele funciona como antes, em { $arg2 }. { $arg3 } o mesmo comando { $arg4 } para tentar novamente.
 
-installer-this-installs-the-solstone-app-moves-solstone = isto instala o app solstone, move o solstone para tmux para dentro dele e remove o solstone para tmux. o que ainda está aguardando vai para o seu diário pelo app solstone, e o que não puder ir fica neste computador.
+installer-this-installs-the-solstone-app-moves-solstone = isto instala o app solstone, move o solstone for tmux para dentro dele e remove o solstone for tmux. o que ainda está aguardando vai para o seu diário pelo app solstone, e o que não puder ir fica neste computador.
 
-installer-this-moves-solstone-for-tmux-into-the = isto move o solstone para tmux para dentro do app solstone e remove o solstone para tmux. o que ainda está aguardando vai para o seu diário pelo app solstone, e o que não puder ir fica neste computador. se o app solstone ainda não estiver pareado, ele pareia com o diário que o solstone para tmux usa.
+installer-this-moves-solstone-for-tmux-into-the = isto move o solstone for tmux para dentro do app solstone e remove o solstone for tmux. o que ainda está aguardando vai para o seu diário pelo app solstone, e o que não puder ir fica neste computador. se o app solstone ainda não estiver pareado, ele pareia com o diário que o solstone for tmux usa.
 
 installer-this-release-cannot-verify-the-installed-journal = Esta versão não pode verificar o programa do diário instalado. Para verificar a instalação atual, use o instalador do diário de { $arg1 } com o prefixo instalado, o papel e a versão do diário do comprovante de instalação dele.
 
@@ -998,7 +998,7 @@ installer-tmux-executable-digest-is-invalid = O digest do executável do tmux é
 
 installer-tmux-executable-identity-does-not-match-the = A identidade do executável do tmux não corresponde à entrada de plataforma selecionada
 
-installer-tmux-is-not-installed-installing-and-desktop = o tmux não está instalado; instalando { $arg1 } e desktop. para adicionar o solstone para tmux mais tarde, instale o tmux e execute: { $arg2 }
+installer-tmux-is-not-installed-installing-and-desktop = o tmux não está instalado; instalando { $arg1 } e desktop. para adicionar o solstone for tmux mais tarde, instale o tmux e execute: { $arg2 }
 
 installer-tmux-native-identity-does-not-match-the = A identidade nativa do tmux não corresponde à entrada de plataforma selecionada
 
@@ -1030,7 +1030,7 @@ installer-tmux-target-manifest-is-missing = Falta { $arg1 } no manifesto target 
 
 installer-tmux-target-manifest-is-missing-the-selected = Falta o artefato selecionado no manifesto target do tmux
 
-installer-tmux-target-schema-version-is-unsupported = O valor de { $arg1 } do target do tmux não é suportado
+installer-tmux-target-schema-version-is-unsupported = O valor de { $arg1 } do target do tmux não é aceito
 
 installer-to-add-the-solstone-app-on-this = para adicionar o app solstone neste computador, execute:
 
@@ -1092,13 +1092,13 @@ installer-unrecognized-mac-component = Componente de mac não reconhecido: { $ar
 
 installer-unsafe-native-manifest-key = { "chave de manifesto nativo insegura: " }
 
-installer-unsupported-architecture-for-desktop = Arquitetura não suportada para Desktop: { $arg1 }
+installer-unsupported-architecture-for-desktop = Arquitetura não aceita para Desktop: { $arg1 }
 
-installer-unsupported-architecture-for-tmux = Arquitetura não suportada para Tmux: { $arg1 }
+installer-unsupported-architecture-for-tmux = Arquitetura não aceita para Tmux: { $arg1 }
 
-installer-unsupported-schema-version = { $arg1 } não suportado: { $arg2 }
+installer-unsupported-schema-version = { $arg1 } não aceito: { $arg2 }
 
-installer-unsupported-url-scheme = Esquema de URL não suportado: { $arg1 }
+installer-unsupported-url-scheme = Esquema de URL não aceito: { $arg1 }
 
 installer-unterminated-string = string sem término
 
