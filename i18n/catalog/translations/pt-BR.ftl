@@ -128,7 +128,7 @@ installer-could-not-mount-the-downloaded-disk-image = Não foi possível montar 
 
 installer-could-not-prepare-a-mount-point-for = Não foi possível preparar um ponto de montagem para { $arg1 }
 
-installer-could-not-prepare-installer-runtime = não foi possível preparar o runtime do instalador
+installer-could-not-prepare-installer-runtime = não foi possível preparar o ambiente de execução do instalador
 
 installer-could-not-preserve-package-receipt-section = Não foi possível preservar a seção do comprovante do pacote
 
@@ -204,7 +204,7 @@ installer-could-not-stage-handler-rollback-state = não foi possível preparar o
 
 installer-could-not-stage-in = Não foi possível preparar { $arg1 } em { $arg2 }
 
-installer-could-not-stage-installer-runtime = não foi possível preparar o runtime do instalador
+installer-could-not-stage-installer-runtime = não foi possível preparar o ambiente de execução do instalador
 
 installer-could-not-stage-package-component-receipt = Não foi possível preparar o comprovante de componente do pacote
 
@@ -236,7 +236,7 @@ installer-could-not-stage-tree-uninstall-receipt = Não foi possível preparar o
 
 installer-could-not-verify-the-installed-files-against = Não foi possível verificar os arquivos { $arg1 } instalados em relação à versão assinada. Instale uma versão mais nova.
 
-installer-could-not-write-installer-runtime = não foi possível escrever o runtime do instalador
+installer-could-not-write-installer-runtime = não foi possível escrever o ambiente de execução do instalador
 
 installer-cryptographic-verification-failed-for = A verificação criptográfica falhou para { $arg1 }
 
@@ -256,7 +256,7 @@ installer-desktop-artifact-digest-is-invalid = O digest do artefato do desktop �
 
 installer-desktop-artifact-field-must-be-a-string = { "o campo de artefato do desktop precisa ser uma string: " }
 
-installer-desktop-artifact-member-is-missing = Falta o membro de artefato do desktop { $arg1 }
+installer-desktop-artifact-member-is-missing = Falta { $arg1 } no membro de artefato do desktop
 
 installer-desktop-artifact-member-must-be-an-object = o membro de artefato do desktop precisa ser um objeto
 
@@ -478,7 +478,7 @@ installer-its-current-pointer-leaves-its-own-tree = o ponteiro atual dele sai da
 
 installer-its-install-receipt-does-not-record-signature = o comprovante de instalação dele não registra a verificação de assinatura
 
-installer-its-install-receipt-has-an-unsupported-schema = o comprovante de instalação dele tem um schema não aceito
+installer-its-install-receipt-has-an-unsupported-schema = o comprovante de instalação dele tem um esquema não aceito
 
 installer-its-install-receipt-has-no-single = o comprovante de instalação dele não tem um único { $arg1 }
 
@@ -790,11 +790,11 @@ installer-run-the-same-command-again = execute o mesmo comando { $arg1 } de novo
 
 installer-run-this-package-command-answer-or = executar este comando de pacote? responda { $arg1 } ou { $arg2 }
 
-installer-schema-1-manifest-must-not-contain-catalogue = o manifesto schema 1 não pode conter { $arg1 }
+installer-schema-1-manifest-must-not-contain-catalogue = o manifesto de esquema 1 não pode conter { $arg1 }
 
-installer-schema-2-manifest-missing-catalogue-revision = falta { $arg1 } no manifesto schema 2
+installer-schema-2-manifest-missing-catalogue-revision = falta { $arg1 } no manifesto de esquema 2
 
-installer-schema-2-manifest-version-must-equal-components = a versão do manifesto schema 2 precisa ser igual a components.journal.version
+installer-schema-2-manifest-version-must-equal-components = a versão do manifesto de esquema 2 precisa ser igual a components.journal.version
 
 installer-select-1-3-or-press-for-the = Selecione 1-3, ou pressione { $arg1 }{ " só para o app do diário: " }
 
@@ -978,7 +978,7 @@ installer-tmux-artifact-digest-is-invalid = O digest do artefato do tmux é inv�
 
 installer-tmux-artifact-field-must-be-a-string = { "o campo de artefato do tmux precisa ser uma string: " }
 
-installer-tmux-artifact-member-is-missing = Falta o membro de artefato do tmux { $arg1 }
+installer-tmux-artifact-member-is-missing = Falta { $arg1 } no membro de artefato do tmux
 
 installer-tmux-artifact-member-must-be-an-object = o membro de artefato do tmux precisa ser um objeto
 
