@@ -72,7 +72,7 @@ installer-catalogue-retrieved = Katalog abgerufen
 
 installer-choose-or = wähle { $arg1 } oder { $arg2 }
 
-installer-component-is-claimed-by-both-tree-and = Komponente { $arg1 } wird sowohl von der Baumroute als auch von der Paketroute beansprucht
+installer-component-is-claimed-by-both-tree-and = Komponente { $arg1 } wird sowohl von der Installation im Verzeichnisbaum als auch von der Paketinstallation beansprucht
 
 installer-component-is-not-installed-upgrade-installs-nothing = Komponente { $arg1 } ist nicht installiert; die Aktualisierung installiert nichts Neues
 
@@ -86,7 +86,7 @@ installer-could-not-atomically-publish-current-pointer-for = Der Link auf die ak
 
 installer-could-not-atomically-publish-public-pointer-for = Der öffentliche Link zum Programm { $arg1 } konnte nicht atomar gesetzt werden
 
-installer-could-not-atomically-publish-the-tree-install = Der Installationsbeleg des Baums konnte nicht atomar veröffentlicht werden
+installer-could-not-atomically-publish-the-tree-install = Der Installationsbeleg für den Verzeichnisbaum konnte nicht atomar veröffentlicht werden
 
 installer-could-not-create-a-protected-staging-directory = Das geschützte Verzeichnis für die Installationsvorbereitung konnte in { $arg1 } nicht angelegt werden
 
@@ -98,7 +98,7 @@ installer-could-not-create-tree-receipt-directory = Das Belegverzeichnis für di
 
 installer-could-not-detach-the-verified-disk-image = Das überprüfte Disk-Image für { $arg1 } konnte nicht ausgeworfen werden
 
-installer-could-not-discard-empty-tree-uninstall-receipt = Der leere Deinstallationsbeleg des Baums konnte nicht verworfen werden
+installer-could-not-discard-empty-tree-uninstall-receipt = Der leere Deinstallationsbeleg für den Verzeichnisbaum konnte nicht verworfen werden
 
 installer-could-not-download-and-verify-minisign-check = { $arg1 } konnte nicht heruntergeladen und überprüft werden. Prüfe deine Verbindung oder { $arg2 }, dann versuch es noch einmal.
 
@@ -142,9 +142,9 @@ installer-could-not-publish-refreshed-package-receipt = der aktualisierte Paketb
 
 installer-could-not-publish-the-package-receipt-header = Der Kopf des Paketbelegs konnte nicht veröffentlicht werden
 
-installer-could-not-publish-the-tree-receipt-header = Der Kopf des Baumbelegs konnte nicht veröffentlicht werden
+installer-could-not-publish-the-tree-receipt-header = Der Kopf des Belegs für die Installation im Verzeichnisbaum konnte nicht veröffentlicht werden
 
-installer-could-not-publish-tree-uninstall-receipt = Der Deinstallationsbeleg des Baums konnte nicht veröffentlicht werden
+installer-could-not-publish-tree-uninstall-receipt = Der Deinstallationsbeleg für den Verzeichnisbaum konnte nicht veröffentlicht werden
 
 installer-could-not-query-package = Paket { $arg1 } konnte nicht abgefragt werden
 
@@ -168,7 +168,7 @@ installer-could-not-record-path-state = der { $arg1 }-Zustand konnte nicht verme
 
 installer-could-not-record-the-pending-journal-install = Die ausstehende Journal-Installation konnte nicht vermerkt werden
 
-installer-could-not-remove-completed-tree-receipt = Der abgeschlossene Baumbeleg konnte nicht entfernt werden
+installer-could-not-remove-completed-tree-receipt = Der abgeschlossene Beleg für die Installation im Verzeichnisbaum konnte nicht entfernt werden
 
 installer-could-not-remove-incomplete-payload-at = { $arg1 }. Die unvollständigen Installationsdateien unter { $arg2 } konnten nicht entfernt werden
 
@@ -220,11 +220,11 @@ installer-could-not-stage-the-pending-journal-receipt = Der ausstehende Journal-
 
 installer-could-not-stage-the-receipt-section = Der { $arg1 }-Belegabschnitt konnte nicht bereitgestellt werden
 
-installer-could-not-stage-the-tree-install-receipt = Der Installationsbeleg des Baums konnte nicht bereitgestellt werden
+installer-could-not-stage-the-tree-install-receipt = Der Installationsbeleg für den Verzeichnisbaum konnte nicht bereitgestellt werden
 
-installer-could-not-stage-the-tree-receipt-header = Der Kopf des Baumbelegs konnte nicht bereitgestellt werden
+installer-could-not-stage-the-tree-receipt-header = Der Kopf des Belegs für die Installation im Verzeichnisbaum konnte nicht bereitgestellt werden
 
-installer-could-not-stage-tree-uninstall-receipt = Der Deinstallationsbeleg des Baums konnte nicht bereitgestellt werden
+installer-could-not-stage-tree-uninstall-receipt = Der Deinstallationsbeleg für den Verzeichnisbaum konnte nicht bereitgestellt werden
 
 installer-could-not-verify-the-installed-files-against = Die installierten Dateien von { $arg1 } konnten nicht anhand des signierten Releases überprüft werden. Installiere ein neueres Release.
 
@@ -370,7 +370,7 @@ installer-https-host-not-approved = { $arg1 }-Host nicht genehmigt: { $arg2 }
 
 installer-injected-failure-before-current-pointer-publication = Injizierter Fehlschlag vor Veröffentlichung des aktuellen Zeigers
 
-installer-injected-tree-uninstall-interruption = Injizierte Unterbrechung der Baumdeinstallation
+installer-injected-tree-uninstall-interruption = Injizierte Unterbrechung der Deinstallation im Verzeichnisbaum
 
 installer-install-directory = Installationsverzeichnis: { $arg1 }
 
@@ -468,7 +468,7 @@ installer-its-install-receipt-has-no-single = der zugehörige Installationsbeleg
 
 installer-its-install-receipt-is-not-a-readable = der zugehörige Installationsbeleg ist keine lesbare Datei
 
-installer-its-install-receipt-is-not-for-a = der zugehörige Installationsbeleg ist nicht für eine Bauminstallation
+installer-its-install-receipt-is-not-for-a = der zugehörige Installationsbeleg ist nicht für eine Installation im Verzeichnisbaum
 
 installer-its-install-receipt-is-too-large = der zugehörige Installationsbeleg ist zu groß
 
@@ -494,7 +494,7 @@ installer-journal-checksum-sidecar-is-missing-required-file = Dem journal-Prüfs
 
 installer-journal-clean-uninstall-failed = saubere journal-Deinstallation ist nicht gelungen
 
-installer-journal-command-does-not-match-its-owned = journal-Befehl stimmt nicht mit dem zugehörigen Baum überein
+installer-journal-command-does-not-match-its-owned = journal-Befehl stimmt nicht mit dem zugehörigen Verzeichnisbaum überein
 
 installer-journal-current-pointer-is-not-owned = der Link auf die aktuelle Journal-Version gehört nicht zur Installation
 
@@ -693,7 +693,7 @@ installer-package-identity-for-is-malformed = Paketidentität für { $arg1 } ist
 
 installer-package-operations-need-sudo-access-run-then = Paketoperationen brauchen { $arg1 }-Zugriff. Führe { $arg2 } aus und versuche es erneut oder verwende --route tree
 
-installer-package-operations-need-sudo-install-it-or = Paketoperationen brauchen { $arg1 }; installiere es oder nutze die Baumroute
+installer-package-operations-need-sudo-install-it-or = Paketoperationen brauchen { $arg1 }; installiere es oder verwende --route tree
 
 installer-package-owned-journal-launcher-is-unavailable = Das von der Paketverwaltung verwaltete Journal-Startprogramm ist nicht verfügbar
 
@@ -717,7 +717,7 @@ installer-package-receipt-is-not-a-readable-regular = Paketbeleg ist keine lesba
 
 installer-package-remains-installed = Paket { $arg1 } bleibt installiert
 
-installer-package-route-requires-install-it-or-use = Paketroute erfordert { $arg1 }; installiere es oder nutze die Baumroute
+installer-package-route-requires-install-it-or-use = die Paketinstallation erfordert { $arg1 }; installiere es oder verwende --route tree
 
 installer-package-state-for-has-no-ownership-receipt = Paketzustand für { $arg1 } hat keinen Zugehörigkeitsbeleg
 
@@ -996,31 +996,31 @@ installer-to-finish-setup-open-your-journal-s = um die Ersteinrichtung abzuschli
 
 installer-to-get-updates-through-your-system-s = um Aktualisierungen über den Updater deines Systems zu erhalten, füge das solstone-Repository hinzu: { $arg1 }
 
-installer-tree-receipt-directory-is-not-writable = Baumbelegverzeichnis { $arg1 } ist nicht beschreibbar
+installer-tree-receipt-directory-is-not-writable = Das Belegverzeichnis { $arg1 } für die Installation im Verzeichnisbaum ist nicht beschreibbar
 
-installer-tree-receipt-for-contains-an-unsafe-executable = Baumbeleg für { $arg1 } enthält einen unsicheren Pfad einer Programmdatei
+installer-tree-receipt-for-contains-an-unsafe-executable = Der Beleg für die Installation von { $arg1 } im Verzeichnisbaum enthält einen unsicheren Pfad einer Programmdatei
 
-installer-tree-receipt-for-contains-an-unsafe-target = Baumbeleg für { $arg1 } enthält ein unsicheres Ziel
+installer-tree-receipt-for-contains-an-unsafe-target = Der Beleg für die Installation von { $arg1 } im Verzeichnisbaum enthält ein unsicheres Ziel
 
-installer-tree-receipt-for-does-not-match-installed = Baumbeleg für { $arg1 } stimmt nicht mit dem installierten Zustand überein
+installer-tree-receipt-for-does-not-match-installed = Der Beleg für die Installation von { $arg1 } im Verzeichnisbaum stimmt nicht mit dem installierten Zustand überein
 
-installer-tree-receipt-for-has-invalid-service-policy = Baumbeleg für { $arg1 } hat eine ungültige Dienstrichtlinie
+installer-tree-receipt-for-has-invalid-service-policy = der Beleg für die Installation von { $arg1 } im Verzeichnisbaum hat eine ungültige Dienstrichtlinie
 
-installer-tree-receipt-for-is-incomplete = Baumbeleg für { $arg1 } ist unvollständig
+installer-tree-receipt-for-is-incomplete = Der Beleg für die Installation von { $arg1 } im Verzeichnisbaum ist unvollständig
 
-installer-tree-receipt-for-is-missing-service-policy = im Baumbeleg für { $arg1 } fehlt die Dienstrichtlinie
+installer-tree-receipt-for-is-missing-service-policy = im Beleg für die Installation von { $arg1 } im Verzeichnisbaum fehlt die Dienstrichtlinie
 
 installer-tree-receipt-for-leaves-its-owned-paths = Der Beleg für die tree-Installation von { $arg1 } verweist auf Pfade außerhalb des verwalteten Bereichs
 
-installer-tree-receipt-path-is-not-a-readable = Baumbelegpfad ist keine lesbare reguläre Datei
+installer-tree-receipt-path-is-not-a-readable = Der Belegpfad für die Installation im Verzeichnisbaum verweist auf keine lesbare reguläre Datei
 
-installer-tree-receipt-path-is-not-a-regular = Baumbelegpfad { $arg1 } ist keine reguläre Datei
+installer-tree-receipt-path-is-not-a-regular = Der Belegpfad { $arg1 } für die Installation im Verzeichnisbaum verweist auf keine reguläre Datei
 
-installer-tree-state-for-changed-before-installation = Baumzustand für { $arg1 } hat sich vor der Installation geändert
+installer-tree-state-for-changed-before-installation = Der Zustand des Verzeichnisbaums für { $arg1 } hat sich vor der Installation geändert
 
-installer-tree-state-for-has-no-ownership-receipt = Baumzustand für { $arg1 } hat keinen Zugehörigkeitsbeleg
+installer-tree-state-for-has-no-ownership-receipt = Der Zustand des Verzeichnisbaums für { $arg1 } hat keinen Zugehörigkeitsbeleg
 
-installer-tree-state-for-is-incomplete = Baumzustand für { $arg1 } ist unvollständig
+installer-tree-state-for-is-incomplete = Der Zustand des Verzeichnisbaums für { $arg1 } ist unvollständig
 
 installer-unconfigured-package-does-not-match-the-pending = unkonfiguriertes Paket { $arg1 } stimmt nicht mit der ausstehenden Installation überein
 
