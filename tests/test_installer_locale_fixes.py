@@ -18,6 +18,7 @@ from tests.install_test_helpers import HermeticInstallerTestCase, setup_test_rel
 from tests.test_install_prerequisites import restricted_path
 
 from solstone_platform.installer_strings import QUALIFIED_LOCALES, read_catalog, read_locale_catalog
+from solstone_platform.packed_text import unpack_text
 from solstone_platform.sign import ephemeral_keypair
 from tools.build_installer import build_installer
 
@@ -96,7 +97,7 @@ def packed_record(script, locale, key):
     marker = f"<<'{token}'\n"
     start = script.index(marker) + len(marker)
     end = script.index(f"\n{token}\n", start)
-    return script[start:end].split("\x1c")[pack_ids(script).index(key)]
+    return unpack_text(script[start:end]).split("\x1c")[pack_ids(script).index(key)]
 
 
 def absent_tools(directory):

@@ -3,6 +3,7 @@
 
 """The production installer picks one qualified language when it runs."""
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 from pathlib import Path
@@ -36,6 +37,8 @@ from solstone_platform.installer_strings import (
     rewrite_runtime_calls,
     update_source_lock,
 )
+from solstone_platform import packed_text
+from solstone_platform.packed_text import unpack_text
 from solstone_platform.refusals import Refusal
 from tools.build_installer import build_installer, install_hint_block
 
@@ -193,6 +196,11 @@ def _message_lines(script: str) -> dict[str, int]:
     start = script.index(marker) + len(marker)
     end = script.index("\nSOLSTONE_PACK_IDS\n", start)
     return {key: number for number, key in enumerate(script[start:end].split("\n"), start=1)}
+
+
+def _packed_languages(script: str) -> dict[str, str]:
+    found = re.findall(r"_sol_pack_load <<'(SOLSTONE_PACK_\w+)'\n(.*?)\n\1\n", script, re.DOTALL)
+    return {name.removeprefix("SOLSTONE_PACK_").replace("_", "-"): body for name, body in found}
 
 
 def _reader_without_payloads(script: str) -> str:
@@ -457,7 +465,7 @@ class TestMessageData(unittest.TestCase):
 
     def test_a_packed_line_cannot_close_the_heredoc(self):
         with self.assertRaisesRegex(Refusal, "heredoc delimiter"):
-            emit_runtime_messages({"installer-example": ["SOLSTONE_PACK_en_US"]}, {})
+            emit_runtime_messages({"installer-example": ["before\nSOLSTONE_PACK_en_US"]}, {})
         with self.assertRaisesRegex(Refusal, "heredoc delimiter"):
             emit_runtime_messages({"installer-example": ["before\nSOLSTONE_PACK_en_US\nafter"]}, {})
 
@@ -877,6 +885,7 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
     def test_production_embeds_every_fresh_language_and_the_english_hint(self):
         prod = self.production.read_bytes()
         text = prod.decode("utf-8")
+        packs = _packed_languages(text)
         for locale in QUALIFIED_LOCALES:
             merged = fresh_locale_messages(REPO_ROOT, locale, self.english)
             literal = None
@@ -890,7 +899,7 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
                 if literal:
                     break
             self.assertIsNotNone(literal, locale)
-            self.assertIn(literal.encode("utf-8"), prod)
+            self.assertIn(literal, unpack_text(packs[locale]))
         rendered = render_installer_strings(
             install_hint_block(REPO_ROOT), self.english, pseudo_locale=False, require_all=False,
         )
@@ -914,6 +923,57 @@ class TestInstallerLanguage(HermeticInstallerTestCase):
             self.assertNotIn(word, reader, word)
         self.assertNotRegex(reader, r"(?m)^[ \t]*\.[ \t]")
         self.assertIn("printf '%s'", reader)
+
+    def test_every_packed_message_prints_as_its_translation(self):
+        text = self.production.read_text(encoding="utf-8")
+        reader = text[text.index("# packed-reader-start\n"):text.index("# packed-reader-end\n")]
+        arguments = ["A*A", "$(false)", "C C", "`false`", "E'E", "F", "G", "H", "I"]
+        jobs = [(["sh"], locale) for locale in ("en-US", *QUALIFIED_LOCALES)]
+        jobs += [
+            (shell, locale)
+            for shell in (["bash", "--posix"], ["busybox", "sh"]) if shutil.which(shell[0])
+            for locale in ("de", "my")
+        ]
+
+        def check(shell, locale):
+            catalog = fresh_locale_messages(REPO_ROOT, locale, self.english)
+            wanted = "".join(speak(catalog[key], *arguments) + "\n--\n" for key in self.lines)
+            script = reader + (
+                f"SOLSTONE_LANG={locale}\nn=1\n"
+                f"while [ $n -le {len(self.lines)} ]; do solstone_msg $n \"$@\"; printf '\\n--\\n'; n=$((n + 1)); done\n"
+            )
+            path = self.work / f"every-message-{shell[0]}-{locale}.sh"
+            path.write_text(script, encoding="utf-8")
+            env = {**os.environ, "LC_ALL": "C.UTF-8"}
+            proc = subprocess.run([*shell, str(path), *arguments], env=env, capture_output=True)
+            return shell, locale, proc.returncode, proc.stderr, proc.stdout.decode("utf-8") == wanted
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for shell, locale, code, stderr, same in pool.map(lambda job: check(*job), jobs):
+                self.assertEqual((code, stderr, same), (0, b"", True), (shell, locale))
+
+    def test_a_shell_that_misreads_accented_letters_shows_english(self):
+        text = self.production.read_text(encoding="utf-8")
+        reader = text[text.index("# packed-reader-start\n"):text.index("# packed-reader-end\n")]
+        key = "installer-preview-complete-no-changes-made"
+        number = list(self.lines).index(key) + 1
+        misread = 'read() { command read -r "$2" || return; eval "[ \\"\\$$2\\" != é ] || $2=broken"; }\n'
+        say = f"SOLSTONE_LANG=de\nsolstone_msg {number}\n"
+        shown = []
+        for script in (reader + say, reader + misread + say):
+            path = self.work / "misread.sh"
+            path.write_text(script, encoding="utf-8")
+            proc = subprocess.run(["sh", str(path)], env={**os.environ, "LC_ALL": "C.UTF-8"}, capture_output=True, text=True)
+            self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+            shown.append(proc.stdout)
+        german = fresh_locale_messages(REPO_ROOT, "de", self.english)
+        self.assertEqual(shown, [speak(german[key]), speak(self.english[key])])
+        self.assertNotEqual(*shown)
+
+    def test_english_is_embedded_as_written(self):
+        packed = _packed_languages(self.production.read_text(encoding="utf-8"))["en-US"]
+        self.assertTrue(packed.startswith("\x1c"))
+        self.assertTrue(packed_text.RESERVED.isdisjoint(packed))
 
     def test_the_production_installer_fits_the_released_updater_and_repeats(self):
         first = self.production.read_bytes()
@@ -1225,8 +1285,9 @@ class TestStaleTranslation(unittest.TestCase):
             self.assertEqual(show("installer-preview-complete-no-changes-made"), "FRESHTE one stays")
             self.assertEqual(show("installer-install-directory", "/opt/x"), "FRESHTE two /opt/x")
             self.assertEqual(show("installer-downloading", "payload"), "downloading payload")
-            self.assertIn(b"FRESHTE one stays", prod.read_bytes())
-            self.assertIn(b"FRESHTE two ", prod.read_bytes())
+            packed = _packed_languages(prod.read_text(encoding="utf-8"))["te"]
+            self.assertIn("FRESHTE one stays", unpack_text(packed))
+            self.assertIn("FRESHTE two ", unpack_text(packed))
 
             english = (root / ENGLISH_CATALOG).read_text(encoding="utf-8")
             old = "installer-install-directory = install directory: { $arg1 }\n"
@@ -1240,9 +1301,10 @@ class TestStaleTranslation(unittest.TestCase):
             self.assertEqual(show("installer-preview-complete-no-changes-made"), "FRESHTE one stays")
             self.assertNotIn("FRESHTE two", show("installer-install-directory", "/opt/x"))
             stale_bytes = prod.read_bytes()
-            self.assertIn(b"FRESHTE one stays", stale_bytes)
-            self.assertNotIn(b"FRESHTE two", stale_bytes)
-            self.assertIn(b"moved now: ", stale_bytes)
+            stale = unpack_text(_packed_languages(prod.read_text(encoding="utf-8"))["te"])
+            self.assertIn("FRESHTE one stays", stale)
+            self.assertNotIn("FRESHTE two", stale)
+            self.assertIn("moved now: ", stale)
 
             te.write_text(
                 "installer-preview-complete-no-changes-made = FRESHTE one stays\n"
@@ -1255,8 +1317,9 @@ class TestStaleTranslation(unittest.TestCase):
             build_installer(root, prod, is_production=True)
             self.assertEqual(prod.read_bytes(), stale_bytes)
             self.assertEqual(show("installer-downloading", "payload"), "downloading payload")
-            self.assertNotIn(b"MISMATCH", prod.read_bytes())
-            self.assertNotIn(b"STALEEDIT", prod.read_bytes())
+            packed = unpack_text(_packed_languages(prod.read_text(encoding="utf-8"))["te"])
+            self.assertNotIn("MISMATCH", packed)
+            self.assertNotIn("STALEEDIT", packed)
 
 
 if __name__ == "__main__":

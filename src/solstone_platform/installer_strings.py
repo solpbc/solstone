@@ -11,6 +11,7 @@ import re
 import sys
 from collections.abc import Callable
 
+from solstone_platform import packed_text
 from solstone_platform.refusals import Refusal
 
 ENGLISH_CATALOG = Path("i18n/catalog/source/en-US.ftl")
@@ -561,7 +562,7 @@ def pack_record(pieces: list[str | int], key: str) -> str:
                 raise invalid(f"{key}: argument index must be positive")
             parts.append(f"{PACK_RS}{piece}")
             continue
-        if PACK_FS in piece or PACK_US in piece or PACK_RS in piece:
+        if not packed_text.RESERVED.isdisjoint(piece) or PACK_FS in piece or PACK_US in piece or PACK_RS in piece:
             raise invalid(f"{key}: unsupported control character")
         parts.append(piece)
     return PACK_US.join(parts)
@@ -620,6 +621,10 @@ def emit_runtime_messages(
         f"_sol_pack_fs='{PACK_FS}'",
         f"_sol_pack_us='{PACK_US}'",
         f"_sol_pack_rs='{PACK_RS}'",
+        f"_sol_pack_gs='{packed_text.WORD}'",
+        f"_sol_pack_em='{packed_text.GROUP}'",
+        f"_sol_pack_leads='{packed_text.LEADS}'",
+        f"_sol_pack_codes='{packed_text.CODES}'",
         "_sol_pack_nl='\n'",
         "_sol_pack_load() {",
         "    _sol_pack_blob=",
@@ -648,7 +653,7 @@ def emit_runtime_messages(
         "    fi",
         "}",
         "_sol_pack_select() {",
-        "    _sol_pack_left=$((_sol_pack_id - 1))",
+        "    _sol_pack_left=$_sol_pack_id",
         '    _sol_pack_tail=$_sol_pack_blob',
         '    while [ "$_sol_pack_left" -gt 0 ]; do',
         '        case "$_sol_pack_tail" in',
@@ -671,10 +676,42 @@ def emit_runtime_messages(
         "            ;;",
         "    esac",
         "}",
+        "# Two characters stand for a repeated piece, which can hold others. Put each one back.",
+        "_sol_pack_spell() {",
+        '    _sol_pack_words=${_sol_pack_blob%%"$_sol_pack_fs"*}',
+        '    [ -n "$_sol_pack_words" ] || return 0',
+        '    _sol_pack_tail=$_sol_pack_rec',
+        "    _sol_pack_rec=",
+        "    while :; do",
+        '        _sol_pack_head=${_sol_pack_tail%%["$_sol_pack_leads"]*}',
+        '        _sol_pack_rec=$_sol_pack_rec$_sol_pack_head',
+        '        _sol_pack_tail=${_sol_pack_tail#"$_sol_pack_head"}',
+        '        [ -n "$_sol_pack_tail" ] || return 0',
+        '        _sol_pack_after=${_sol_pack_tail#??}',
+        '        _sol_pack_code=${_sol_pack_tail%"$_sol_pack_after"}',
+        '        _sol_pack_skip=${_sol_pack_leads%%"${_sol_pack_code%?}"*}',
+        '        _sol_pack_left=${#_sol_pack_skip}',
+        '        _sol_pack_word=$_sol_pack_words',
+        '        while [ "$_sol_pack_left" -gt 0 ]; do',
+        '            _sol_pack_word=${_sol_pack_word#*"$_sol_pack_em"}',
+        "            _sol_pack_left=$((_sol_pack_left - 1))",
+        "        done",
+        '        _sol_pack_word=${_sol_pack_word%%"$_sol_pack_em"*}',
+        '        _sol_pack_skip=${_sol_pack_codes%%"${_sol_pack_code#?}"*}',
+        '        _sol_pack_left=${#_sol_pack_skip}',
+        '        while [ "$_sol_pack_left" -gt 0 ]; do',
+        '            _sol_pack_word=${_sol_pack_word#*"$_sol_pack_gs"}',
+        "            _sol_pack_left=$((_sol_pack_left - 1))",
+        "        done",
+        '        _sol_pack_tail=${_sol_pack_word%%"$_sol_pack_gs"*}$_sol_pack_after',
+        "    done",
+        "}",
     ]
     for locale in languages:
         catalog = english if locale == "en-US" else locales.get(locale, english)
         body = pack_language(keys, catalog, english)
+        # English stays as written, so the script can be read before it is run.
+        body = PACK_FS + body if locale == "en-US" else packed_text.pack_text(body)
         parts.append(f"{_load_name(locale)}() {{")
         parts.append(_quoted_heredoc("    _sol_pack_load", _pack_token(locale), body).rstrip("\n"))
         parts.append("}")
@@ -700,12 +737,18 @@ def emit_runtime_messages(
         "        *) _sol_pack_want=en-US ;;",
         "    esac",
         '    if [ "${_sol_pack_loaded:-}" != "$_sol_pack_want" ]; then',
+        "        # dash 0.5.13.1 and 0.5.13.2 misread accented letters, so they show English.",
+        "        IFS= read -r _sol_pack_line <<'SOLSTONE_READ_CHECK'",
+        "é",
+        "SOLSTONE_READ_CHECK",
+        """        [ "$_sol_pack_line" = 'é' ] || _sol_pack_want=en-US""",
         '        case "$_sol_pack_want" in',
         select_arms,
         "        esac",
         '        _sol_pack_loaded=$_sol_pack_want',
         "    fi",
         "    _sol_pack_select",
+        "    _sol_pack_spell",
         '    _sol_pack_tail=$_sol_pack_rec',
         "    while :; do",
         '        case "$_sol_pack_tail" in',

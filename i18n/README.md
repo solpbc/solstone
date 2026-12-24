@@ -6,6 +6,8 @@ Keep the message ID when editing its wording. Each `argN` is bound by the messag
 
 The production builder embeds en-US and every fresh qualified translation. The script picks one language at runtime. A missing or stale translation stays English, including when a neighbor in the same language is fresh. `--locale` builds a separate one-language preview, and omitted entries in that preview fall back to English. `--pseudo-locale` stays a preview. The production builder refuses both flags.
 
+Released Linux updaters refuse an installer over 1,048,576 bytes, and every language adds to it. So the builder stores once each piece of text a translation repeats, with two characters standing for it in each message ([packed_text.py](../src/solstone_platform/packed_text.py)). The script puts the pieces back using shell string operations only. English is stored as written, so you can read the script before you run it.
+
 The shared install hint, JSON output, and parser diagnostics stay English. The caller chooses was-found or was-not-found. The prerequisite subject does not have to start with Neither.
 
 For a local preview of expanded text, build a separate script with `PYTHONPATH=src:tools python3 tools/build_installer.py --pseudo-locale -o /var/tmp/install-en-XA.sh`.
