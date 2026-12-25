@@ -69,7 +69,7 @@ class TestInstallerStrings(unittest.TestCase):
     def test_production_refuses_draft_locale(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
             path = Path(tmp) / "install.sh"
-            for loc in ("es-419", "de", "it", "te", "th", "my", "hi", "zh-Hans", "fr", "pt-BR", "id"):
+            for loc in ("es-419", "de", "it", "te", "th", "my", "hi", "zh-Hans", "fr", "pt-BR", "id", "ja", "ko"):
                 with self.assertRaisesRegex(Refusal, "production installer must use en-US"):
                     build_installer(REPO_ROOT, path, is_production=True, locale=loc)
                 self.assertFalse(path.exists())
@@ -93,6 +93,8 @@ class TestInstallerStrings(unittest.TestCase):
                 ("fr", "solstone\u00a0: texte témoin\u202f!"),
                 ("pt-BR", "solstone no celular."),
                 ("id", "solstone di ponsel."),
+                ("ja", "スマートフォンでsolstoneを開きます。"),
+                ("ko", "휴대전화에서 solstone을 엽니다."),
             ):
                 with self.subTest(locale=locale):
                     (translations / f"{locale}.ftl").write_text(
