@@ -252,16 +252,15 @@ native_recovery() {
 }
 
 is_headless_session() {
-    [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] || return 1
-    if ! command -v loginctl >/dev/null 2>&1; then
-        return 0
+    if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        return 1
     fi
-    disp_val=$(loginctl show-user "$(id -un)" -p Display --value 2>/dev/null)
-    ret=$?
-    if [ "$ret" -ne 0 ] || [ -z "$disp_val" ]; then
-        return 0
+    # Over SSH, logind describes the SSH login, so ask whether this computer runs
+    # a graphical login screen.
+    if systemctl is-active --quiet display-manager.service 2>/dev/null; then
+        return 1
     fi
-    return 1
+    return 0
 }
 
 print_tmux_remedy() {

@@ -95,7 +95,8 @@ class TestInstallTmuxMove(HermeticInstallerTestCase):
         self.bin_dir = self.work_dir / "bin"
         self.bin_dir.mkdir(parents=True, exist_ok=True)
         setup_fake_sudo(self.bin_dir)
-        # The user manager's environment comes from SOLSTONE_TEST_MANAGER_ENV;
+        # The user manager's environment comes from SOLSTONE_TEST_MANAGER_ENV, and
+        # SOLSTONE_TEST_LOGIN_SCREEN says a graphical login screen is running;
         # every other systemctl call still reaches the hermetic guard.
         guard = shutil.which("systemctl", path=os.environ["PATH"])
         write_path_stub(
@@ -103,6 +104,10 @@ class TestInstallTmuxMove(HermeticInstallerTestCase):
             "systemctl",
             "if [ \"$*\" = \"--user show-environment\" ]; then\n"
             "  [ -z \"${SOLSTONE_TEST_MANAGER_ENV:-}\" ] || printf '%s\\n' \"$SOLSTONE_TEST_MANAGER_ENV\"\n"
+            "  exit 0\n"
+            "fi\n"
+            "if [ \"$*\" = \"is-active --quiet display-manager.service\" ]; then\n"
+            "  [ -n \"${SOLSTONE_TEST_LOGIN_SCREEN:-}\" ] || exit 3\n"
             "  exit 0\n"
             "fi\n"
             f"exec {shlex.quote(str(guard))} \"$@\"\n",
@@ -1027,8 +1032,6 @@ class TestInstallTmuxMove(HermeticInstallerTestCase):
                 test_env = self.env.copy()
                 test_env.pop("DISPLAY", None)
                 test_env.pop("WAYLAND_DISPLAY", None)
-                write_path_stub(self.bin_dir, "loginctl", "exit 1\n")
-
                 # Confirm path
                 self.seed_package_tmux(version="0.1.0", lane="staging")
                 proc_conf = subprocess.run(
@@ -1071,8 +1074,10 @@ class TestInstallTmuxMove(HermeticInstallerTestCase):
             server, installer = self.build_release(sec, pub, pin, min_installer_revision=20)
             try:
                 test_env = self.env.copy()
-                test_env["DISPLAY"] = ":1"
-                write_path_stub(self.bin_dir, "loginctl", 'printf ":1\\n"\nexit 0\n')
+                # Over SSH, on a computer whose login screen is running.
+                test_env.pop("DISPLAY", None)
+                test_env.pop("WAYLAND_DISPLAY", None)
+                test_env["SOLSTONE_TEST_LOGIN_SCREEN"] = "1"
 
                 # Confirm path
                 self.seed_package_tmux(version="0.1.0", lane="staging")

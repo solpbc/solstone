@@ -4,6 +4,7 @@
 
 ### changed
 
+- on linux, when you move solstone for tmux to the solstone app over SSH on a computer with no desktop, the installer no longer installs desktop packages the app doesn't need there, or mentions an app menu.
 - the installer is about a third smaller, and in languages other than English its messages appear sooner.
 - the installer now speaks Brazilian Portuguese when your terminal is set to Portuguese. on linux, some messages while your journal installs are still in English.
 - in installer revision 27, failed curl downloads no longer print raw `HTTP 000` (or code `000`). they say the download failed and suggest checking any error above and trying again.
