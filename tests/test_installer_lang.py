@@ -112,6 +112,14 @@ MATCHES = {
     "pt_BR.UTF-8": "pt-BR",
     "pt_PT.UTF-8": "pt-BR",
     "pt-Cyrl": "en-US",
+    "id": "id",
+    "id-ID": "id",
+    "id-Latn-ID": "id",
+    "id_ID.UTF-8": "id",
+    "in": "id",
+    "in_ID": "id",
+    "id-Arab": "en-US",
+    "ms_MY.UTF-8": "en-US",
     "ja": "en-US",
 }
 
