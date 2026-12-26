@@ -302,6 +302,43 @@ class TestInstallTransport(HermeticInstallerTestCase):
                 curl_args = curl_log.read_text(encoding="utf-8")
                 for flag in ("-q", "--connect-timeout 10", "--speed-limit 1", "--speed-time 120", "--retry 2", "--max-redirs 0"):
                     self.assertIn(flag, curl_args)
+                help_out = subprocess.run(
+                    ["/usr/bin/curl", "-q", "--help", "all"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout
+                if "--retry-all-errors" in help_out:
+                    self.assertIn("--retry-all-errors", curl_args)
+
+                # Older curl without --retry-all-errors must omit the flag cleanly.
+                legacy_dir = self.work_dir / "legacy-curl-bin"
+                legacy_dir.mkdir(exist_ok=True)
+                legacy_log = self.work_dir / "legacy-curl.log"
+                legacy_wrapper = legacy_dir / "curl"
+                legacy_wrapper.write_text(
+                    "#!/bin/sh\n"
+                    "for arg in \"$@\"; do\n"
+                    "  if [ \"$arg\" = \"--help\" ]; then printf 'Usage: curl --retry <num>\\n'; exit 0; fi\n"
+                    "  if [ \"$arg\" = \"--retry-all-errors\" ]; then exit 2; fi\n"
+                    "done\n"
+                    "printf '%s\\n' \"$*\" >> \"$TRANSPORT_LOG\"\n"
+                    "exec /usr/bin/curl \"$@\"\n",
+                    encoding="utf-8",
+                )
+                legacy_wrapper.chmod(0o755)
+                legacy_env = os.environ.copy()
+                legacy_env["PATH"] = f"{legacy_dir}:{legacy_env['PATH']}"
+                legacy_env["TRANSPORT_LOG"] = str(legacy_log)
+                legacy_run = self._run(
+                    installer,
+                    "--version",
+                    "2.0.0",
+                    "--list",
+                    env=legacy_env,
+                )
+                self.assertEqual(json.loads(legacy_run.stdout)["root_code"], "response-too-large")
+                self.assertNotIn("--retry-all-errors", legacy_log.read_text(encoding="utf-8"))
 
                 manifest.write_bytes(valid_manifest)
                 signature.write_bytes(b"s" * 16384)
@@ -453,6 +490,7 @@ class TestInstallTransport(HermeticInstallerTestCase):
             wrapper = bin_dir / "curl"
             wrapper.write_text(
                 "#!/bin/sh\n"
+                "case \" $* \" in *\" --help \"*) exit 0 ;; esac\n"
                 "printf 'call\\n' >> \"$TRANSPORT_LOG\"\n"
                 "header=''\n"
                 "dest=''\n"

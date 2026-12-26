@@ -134,6 +134,8 @@ RESOLVED_VERSION=""
 HOST_ARCH=""
 HOST_OS=""
 FETCH_TOOL=""
+CURL_RETRY_ALL_ERRORS=""
+CURL_RETRY_ALL_ERRORS_CHECKED=0
 TREE_FD=8
 PKG_FD=9
 PACKAGE_HELPER_READY=0
@@ -831,6 +833,15 @@ refuse_missing_prerequisite() {
     report_exit "refusal" "$rmp_code" "@{installer-and-nothing-was-changed-to-fix-then:d ["$rmp_missing", "$rmp_found", "$rmp_purpose", "$(install_hint \"$rmp_package\" \"$(os_release_path)\")"]}@"
 }
 
+detect_curl_retry_all_errors() {
+    [ "$CURL_RETRY_ALL_ERRORS_CHECKED" -eq 1 ] && return 0
+    CURL_RETRY_ALL_ERRORS_CHECKED=1
+    CURL_RETRY_ALL_ERRORS=""
+    case "$(curl -q --help all 2>/dev/null || curl -q --help 2>/dev/null)" in
+        *--retry-all-errors*) CURL_RETRY_ALL_ERRORS="--retry-all-errors" ;;
+    esac
+}
+
 detect_fetch_tool() {
     if command -v curl >/dev/null 2>&1; then
         FETCH_TOOL="curl"
@@ -1011,6 +1022,7 @@ macos_fetch_dmg() {
     log_info "@{installer-downloading:d ["$MAC_COMPONENT_NAME"]}@"
     command -v curl >/dev/null 2>&1 \
         || macos_refuse missing-fetch-tool "@{installer-curl-is-required-to-install-the-mac:d ["curl"]}@"
+    detect_curl_retry_all_errors
     mfd_code=$(curl -q -s -S --connect-timeout 10 --max-time 120 --retry 0 --max-redirs 0 \
         -w "%{http_code}" -D "$mfd_headers" -o /dev/null "$mfd_url") || mfd_code="000"
     if [ "$mfd_code" = "000" ]; then
@@ -1031,7 +1043,7 @@ macos_fetch_dmg() {
         esac
     fi
     case "$mfd_location" in *'?'*|*'#'*|*'@'*) macos_refuse redirect-refused "@{installer-the-mac-download-redirect-is-malformed:d}@" ;; esac
-    mfd_code=$(curl -q -s -S --connect-timeout 10 --speed-limit 1 --speed-time 120 --retry 1 --max-redirs 0 \
+    mfd_code=$(curl -q -s -S --connect-timeout 10 --speed-limit 1 --speed-time 120 --retry 1 $CURL_RETRY_ALL_ERRORS --max-redirs 0 \
         -w "%{http_code}" -o "$mfd_dest" "$mfd_location") || mfd_code="000"
     if [ "$mfd_code" = "000" ]; then
         macos_refuse fetch-failed "@{installer-download-failed-for:d ["$MAC_COMPONENT_NAME"]}@"
@@ -1530,9 +1542,10 @@ fetch_file_with_redirect_check() {
     rm -f "$hdr_file"
 
     if [ "$FETCH_TOOL" = "curl" ]; then
+        detect_curl_retry_all_errors
         # A stalled transfer times out, not a long one: journal packages are
         # hundreds of megabytes, so a whole-transfer cap fails slower links.
-        http_code=$(curl -q -s -S --connect-timeout 10 --speed-limit 1 --speed-time 120 --retry 2 --retry-delay 1 --max-redirs 0 -w "%{http_code}" -D "$hdr_file" -o "$dest_path" "$src_url") || http_code="000"
+        http_code=$(curl -q -s -S --connect-timeout 10 --speed-limit 1 --speed-time 120 --retry 2 --retry-delay 1 $CURL_RETRY_ALL_ERRORS --max-redirs 0 -w "%{http_code}" -D "$hdr_file" -o "$dest_path" "$src_url") || http_code="000"
         if [ "$http_code" = "200" ]; then
             rm -f "$hdr_file"
             if [ -n "$max_bytes" ]; then
@@ -1557,7 +1570,7 @@ fetch_file_with_redirect_check() {
                 report_exit "refusal" "redirect-refused" "@{installer-redirect-scheme-or-authority-change-forbidden:d}@"
             fi
 
-            hop2_code=$(curl -q -s -S --connect-timeout 10 --speed-limit 1 --speed-time 120 --retry 2 --retry-delay 1 --max-redirs 0 -w "%{http_code}" -D "$hdr_file" -o "$dest_path" "$loc") || hop2_code="000"
+            hop2_code=$(curl -q -s -S --connect-timeout 10 --speed-limit 1 --speed-time 120 --retry 2 --retry-delay 1 $CURL_RETRY_ALL_ERRORS --max-redirs 0 -w "%{http_code}" -D "$hdr_file" -o "$dest_path" "$loc") || hop2_code="000"
             rm -f "$hdr_file"
             if [ "$hop2_code" = "200" ]; then
                 if [ -n "$max_bytes" ]; then
