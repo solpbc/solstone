@@ -67,11 +67,15 @@ verify the tools you selected with `solstone journal --version` or `solstone-lin
 
 the desktop app opens your journal in its own window. it includes WebKit and uses your computer's GTK, graphics drivers and GStreamer media plugins. keep recommended packages enabled for a graphical install. a portable install uses the libraries on your computer. if the window cannot open, your journal opens in your browser.
 
-on ubuntu systems that restrict user namespaces, use the system package for the journal window. the platform package installer activates its AppArmor profile. after installing directly with apt, enable the profile with these commands.
+on ubuntu systems that restrict user namespaces, use the system package for the journal window and tiles. the solstone installer's `--route package` activates an AppArmor profile for each. after installing directly with apt, enable both profiles with these commands. a different profile already in `/etc/apparmor.d` under either name stays as it is.
 
 ```sh
-sudo ln -s /usr/share/solstone-linux/apparmor/solstone-linux-journal /etc/apparmor.d/solstone-linux-journal
-sudo apparmor_parser -r /etc/apparmor.d/solstone-linux-journal
+for name in solstone-linux-journal solstone-linux-tile; do
+  profile=/usr/share/solstone-linux/apparmor/$name
+  active=/etc/apparmor.d/$name
+  [ -e "$active" ] || [ -L "$active" ] || sudo ln -s "$profile" "$active"
+  [ "$(readlink "$active")" != "$profile" ] || sudo apparmor_parser -r "$active"
+done
 ```
 
 ### update or remove
