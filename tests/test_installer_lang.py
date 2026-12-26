@@ -120,7 +120,17 @@ MATCHES = {
     "in_ID": "id",
     "id-Arab": "en-US",
     "ms_MY.UTF-8": "en-US",
-    "ja": "en-US",
+    "ja": "ja",
+    "ja-JP": "ja",
+    "ja-Jpan-JP": "ja",
+    "ja_JP.UTF-8": "ja",
+    "ja-Latn": "en-US",
+    "ko": "ko",
+    "ko-KR": "ko",
+    "ko-Kore-KR": "ko",
+    "ko_KR.UTF-8": "ko",
+    "ko-Latn": "en-US",
+    "vi": "en-US",
 }
 
 

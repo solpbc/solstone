@@ -8187,7 +8187,7 @@ solstone_match_tag() {
         es-419) printf '%s\n' es-419; return ;;
         zh-hans) printf '%s\n' zh-Hans; return ;;
         pt-br) printf '%s\n' pt-BR; return ;;
-        de|it|te|th|hi|my|fr|id) printf '%s\n' "$_sol_tag"; return ;;
+        de|it|te|th|hi|my|fr|id|ja|ko) printf '%s\n' "$_sol_tag"; return ;;
     esac
     _sol_lang=${_sol_tag%%-*}
     case $_sol_lang in
@@ -8254,6 +8254,8 @@ solstone_match_tag() {
             te) _sol_max=telu ;;
             th) _sol_max=thai ;;
             my) _sol_max=mymr ;;
+            ja) _sol_max=jpan ;;
+            ko) _sol_max=kore ;;
             *) printf '%s\n' en-US; return ;;
         esac
     fi
@@ -8288,6 +8290,8 @@ solstone_match_tag() {
         pt) if [ "$_sol_max" = latn ]; then printf '%s\n' pt-BR; return; fi ;;
         # "in" is the older code for Indonesian.
         id|in) if [ "$_sol_max" = latn ]; then printf '%s\n' id; return; fi ;;
+        ja) if [ "$_sol_max" = jpan ]; then printf '%s\n' ja; return; fi ;;
+        ko) if [ "$_sol_max" = kore ]; then printf '%s\n' ko; return; fi ;;
     esac
     case $_sol_tag in
         es|es-es|es-latn|es-latn-es) printf '%s\n' es-419; return ;;

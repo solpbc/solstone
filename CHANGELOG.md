@@ -4,6 +4,7 @@
 
 ### changed
 
+- the installer now speaks Japanese and Korean when your terminal is set to Japanese or Korean.
 - the installer now speaks Indonesian when your terminal is set to Indonesian.
 - on linux, when you move solstone for tmux to the solstone app over SSH on a computer with no desktop, the installer no longer installs desktop packages the app doesn't need there, or mentions an app menu.
 - the installer is about a third smaller, and in languages other than English its messages appear sooner.
