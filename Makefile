@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 sol pbc
 
-.PHONY: all agent-setup build build-installer build-installer-dev check-installer-catalog check-installer-revision pseudo-locale test qualify lint format ci
+.PHONY: all agent-setup build build-installer build-installer-dev check-installer-catalog check-installer-revision pseudo-locale test qualify qualify-service-rollback lint format ci
 
 LOCALE ?= es-419
 
@@ -28,6 +28,9 @@ test: build-installer
 
 qualify:
 	PYTHONPATH=src:. python3 qualify/catalogue_revision.py -v
+
+qualify-service-rollback:
+	PYTHONPATH=src:tools:. python3 -m unittest -v qualify.service_rollback
 
 lint:
 	python3 -m py_compile src/solstone_platform/*.py tools/*.py tests/*.py qualify/*.py

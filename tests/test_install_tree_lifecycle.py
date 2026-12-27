@@ -26,7 +26,7 @@ from tools.build_installer import build_installer
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-class TestInstallTreeLifecycle(HermeticInstallerTestCase):
+class TreeInstallerCase(HermeticInstallerTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir="/var/tmp")
         self.work_dir = Path(self.tmp.name)
@@ -120,6 +120,8 @@ class TestInstallTreeLifecycle(HermeticInstallerTestCase):
             args.extend(extra)
         return subprocess.run(args, capture_output=True, text=True, env=env or self.env)
 
+
+class TestInstallTreeLifecycle(TreeInstallerCase):
     def test_unknown_downgrade_refuses_before_any_component_or_receipt_changes(self):
         with ephemeral_keypair("downgrade preflight") as (sec, pub, pin):
             old, installer = self.build_release("downgrade-old", sec, pub, pin, "2.0.0", "2.0.3")

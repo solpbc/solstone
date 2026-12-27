@@ -88,5 +88,10 @@ if [ "$ROLE" = desktop ]; then
 fi
 
 if [ "$NO_START" -eq 0 ]; then
+    # PATH or launcher setup can fail before this service needs rollback.
+    if [ -n "${SOLSTONE_SERVICE_ROLLBACK:-}" ]; then
+        mv -Tf -- "$SOLSTONE_SERVICE_ROLLBACK/prepared-$ROLE" "$SOLSTONE_SERVICE_ROLLBACK/attempted-$ROLE"
+        unset SOLSTONE_SERVICE_ROLLBACK
+    fi
     "$BINARY" install-service >&2
 fi

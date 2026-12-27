@@ -4,7 +4,8 @@
 
 ### changed
 
-- on linux, if the solstone app can't open glow, tiles or the journal window, the installer now ends with the reason, when it can tell, and usually a command that fixes it. on ubuntu 24.04 and later, and on linux mint 27, the command changes an install in your home folder to the system package. before, on ubuntu 24.04, the installer told you to use that package and then refused to install it.
+- on linux, an update that stopped before it reached the app's service could still restart the app. now it leaves the app running.
+- on linux, the installer now shows what kept glow, tiles or the journal window from opening when the app can tell.
 - on a new debian or ubuntu computer, a package install could leave out things that glow, tiles and the journal window need. now the installer refreshes apt's package list first.
 - on linux, `solstone update` could refuse to run after you installed the solstone app as a system package next to an older journal in your home folder. now it updates both. if yours still refuses, run the installer again with `--upgrade`.
 - the installer now speaks Japanese and Korean when your terminal is set to Japanese or Korean.

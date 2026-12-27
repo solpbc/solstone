@@ -67,11 +67,11 @@ verify the tools you selected with `solstone journal --version` or `solstone-lin
 
 the desktop app opens your journal in its own window. it includes WebKit and uses your computer's GTK, graphics drivers and GStreamer media plugins. keep recommended packages enabled for a graphical install. a portable install uses the libraries on your computer. if the window cannot open, your journal opens in your browser.
 
-on ubuntu 24.04 and later, and on linux mint 27, glow, tiles and the journal window need the solstone app installed as a system package, with its AppArmor rules turned on. `--components desktop --route package` does both. if you installed the package with apt yourself, `solstone-linux doctor` gives you the command that turns the rules on. if you installed the app in your home folder, it gives you the command that changes it to the package.
+if glow, tiles or the journal window can't open, run `solstone-linux doctor`. it checks the journal window separately from glow and tiles. if a library is missing, it names the library and gives you an install command when it knows which package to use.
+
+on some ubuntu and linux mint systems, the app can't start the sandbox that keeps web content separate from the rest of the app. keep your current installation. you can still use your journal in your browser. for help, visit [support.solstone.app](https://support.solstone.app). without `--json`, the installer also shows problems the app can identify.
 
 new versions of the packaged app come from your system's updater, once you [add the solstone repository](https://solstone.app/install#linux-packages). with the packaged app on the same computer, a journal installed in your home folder stops installing new versions by itself. `solstone update` installs them.
-
-if glow, tiles or the journal window can't open, run `solstone-linux doctor`. it says why when it can, and usually gives you a command that fixes it. without `--json`, the installer shows the same when it finishes.
 
 ### update or remove
 

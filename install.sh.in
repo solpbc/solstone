@@ -5173,6 +5173,9 @@ rollback_tree_handlers() {
     restore_handler_path_state || rth_failed=1
     for rth_component in desktop tmux; do
         rth_prior="${SCRATCH_DIR}/handler-rollback/prior-${rth_component}"
+        # Before a service attempt, even a refusal must leave the active
+        # process alone. Reinstalling its unit would restart the desktop.
+        [ -f "${SCRATCH_DIR}/handler-rollback/attempted-${rth_component}" ] || continue
         [ -f "$rth_prior" ] || continue
         [ "$(cat "$rth_prior")" = "0" ] || continue
         case "$rth_component" in desktop) rth_name="solstone-linux" ;; tmux) rth_name="solstone-tmux" ;; esac
@@ -6839,12 +6842,12 @@ run_tree_component() {
                 [ "$cv_no_start" -eq 0 ] || set -- "$@" --no-start
                 [ "$OPT_NO_PATH" -eq 0 ] || set -- "$@" --no-path
                 if [ "$cv_no_start" -eq 0 ]; then
-                    printf '%s\n' "$symlink_target" > "${SCRATCH_DIR}/handler-rollback/attempted-${comp}" \
+                    printf '%s\n' "$symlink_target" > "${SCRATCH_DIR}/handler-rollback/prepared-${comp}" \
                         || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
                 fi
                 mark_mutation_started
-                # shellcheck disable=SC2086
-                "$handler_bin" "$@" >&2 \
+                SOLSTONE_SERVICE_ROLLBACK="${SCRATCH_DIR}/handler-rollback" \
+                    "$handler_bin" "$@" >&2 \
                     || tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
                 UNCHANGED_COMPONENTS="${UNCHANGED_COMPONENTS}${UNCHANGED_COMPONENTS:+ }${comp}"
                 continue
@@ -6979,12 +6982,12 @@ run_tree_component() {
             [ "$OPT_NO_START" -eq 0 ] || set -- "$@" --no-start
             [ "$OPT_NO_PATH" -eq 0 ] || set -- "$@" --no-path
             if [ "$OPT_NO_START" -eq 0 ]; then
-                printf '%s\n' "$exec_path" > "${SCRATCH_DIR}/handler-rollback/attempted-${comp}" \
+                printf '%s\n' "$exec_path" > "${SCRATCH_DIR}/handler-rollback/prepared-${comp}" \
                     || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
             fi
             mark_mutation_started
-            # shellcheck disable=SC2086
-            if ! "$handler_bin" "$@" >&2; then
+            if ! SOLSTONE_SERVICE_ROLLBACK="${SCRATCH_DIR}/handler-rollback" \
+                "$handler_bin" "$@" >&2; then
                 tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
             fi
 
