@@ -75,7 +75,7 @@ PYTHONPATH=src python3 -m solstone_platform.cli --help
 
 `python3 -m solstone_platform` now returns the same exit status as
 `python3 -m solstone_platform.cli` for every command. both exit with 0 on
-success, 1 on a refusal and 2 on invalid arguments or other handled errors.
+success, 1 on a refusal and 2 on argument parsing errors or other handled errors.
 older versions of the short command returned 0 even after printing a refusal
 or a file error.
 
