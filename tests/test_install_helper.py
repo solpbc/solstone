@@ -481,7 +481,7 @@ class TestInstallHelper(HermeticInstallerTestCase):
         self.assertTrue(staged_path.startswith(f"{self.stage_dir}/pkg."), staged_path)
         self.assertTrue(staged_path.endswith(f"/{archive.name}"), staged_path)
         self.assertTrue(Path(staged_path).is_file())
-        expected_plan = f"PLAN deb reinstall {staged_path} DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-remove {staged_path}\n"
+        expected_plan = f"PLAN deb reinstall {staged_path} apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-remove {staged_path}\n"
         self.assertEqual(plan.stdout, expected_plan)
         self.assertFalse(spy_log.exists(), "apt-get ran during PLAN_PKG")
 
@@ -493,8 +493,8 @@ class TestInstallHelper(HermeticInstallerTestCase):
         self.assertIn("apt-get stderr message", applied.stderr)
         self.assertTrue(spy_log.exists())
         self.assertEqual(
-            spy_log.read_text(encoding="utf-8").strip(),
-            f"env=noninteractive argv=install -y --reinstall --no-remove {staged_path}",
+            spy_log.read_text(encoding="utf-8").splitlines(),
+            ["env= argv=update", f"env=noninteractive argv=install -y --reinstall --no-remove {staged_path}"],
         )
         self.assertFalse(Path(staged_path).exists())
 

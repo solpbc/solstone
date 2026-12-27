@@ -1145,7 +1145,7 @@ class TestInstallTmuxMove(HermeticInstallerTestCase):
                 self.assertEqual(proc.returncode, 0, f"Failed: {proc.stderr}\n{proc.stdout}")
                 plan_line = plan_log.read_text(encoding="utf-8").strip()
                 fields = plan_line.split()
-                self.assertEqual(len(fields), 11, f"Expected 11 fields, got {len(fields)}: {fields}")
+                self.assertEqual(len(fields), 13, f"Expected 13 fields, got {len(fields)}: {fields}")
                 self.assertTrue(fields[-1].endswith(".deb"))
                 self.assertNotIn("--no-install-recommends", fields)
             finally:

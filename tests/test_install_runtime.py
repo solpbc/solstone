@@ -250,6 +250,58 @@ class TestInstallRuntime(HermeticInstallerTestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(flag.read_text().strip(), expected)
 
+    def test_the_app_says_what_keeps_its_windows_from_opening(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+            root = Path(tmp)
+            script = build_installer(REPO_ROOT, root / "install.sh", is_production=True)
+            script.write_text(script.read_text().replace(
+                'main "$@"',
+                'HOST_OS=linux; OPT_PREFIX="$1"; SELECTED_COMPONENTS="$2"; desktop_windows_hint'))
+            app = root / "bin" / "solstone-linux"
+            app.parent.mkdir()
+            knows = '[ "$*" = "doctor --windows" ] && printf "a is missing\\nrun b\\n"'
+            too_old = 'echo usage; echo "unexpected argument" >&2; exit 2'
+            for body, components, display, said in (
+                (knows, "journal desktop", ":1", "\na is missing\nrun b\n"),
+                (knows, "desktop", "", ""),
+                (knows, "journal", ":1", ""),
+                ("exit 0", "desktop", ":1", ""),
+                (too_old, "desktop", ":1", ""),
+            ):
+                with self.subTest(body=body, components=components, display=display):
+                    app.write_text(f"#!/bin/sh\n{body}\n")
+                    app.chmod(0o755)
+                    result = subprocess.run(
+                        [str(script), str(root), components],
+                        env={**os.environ, "DISPLAY": display, "WAYLAND_DISPLAY": ""},
+                        capture_output=True, text=True, timeout=10)
+                    self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", said))
+
+    def test_the_windows_hint_asks_the_app_that_was_just_installed(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
+            root = Path(tmp)
+            script = build_installer(REPO_ROOT, root / "install.sh", is_production=True)
+            script.write_text(script.read_text().replace(
+                'main "$@"',
+                'HOST_OS=linux; TEST_SEAM=1; OPT_PREFIX="$1/tree"; SELECTED_COMPONENTS="$2"; '
+                'PACKAGE_SELECTED_COMPONENTS="$3"; MOVE_DESKTOP_BIN="$4"; desktop_windows_hint'))
+            for place in ("tree/bin", "fake/usr/bin", "moved/bin"):
+                app = root / place / "solstone-linux"
+                app.parent.mkdir(parents=True)
+                app.write_text(f"#!/bin/sh\necho {place}\n")
+                app.chmod(0o755)
+            for components, packages, moved, asked in (
+                ("desktop", "", "", "tree/bin"),
+                ("desktop", "desktop", "", "fake/usr/bin"),
+                ("tmux", "", str(root / "moved/bin/solstone-linux"), "moved/bin"),
+            ):
+                with self.subTest(asked=asked):
+                    result = subprocess.run(
+                        [str(script), str(root), components, packages, moved],
+                        env={**os.environ, "DISPLAY": ":1", "SOLSTONE_FAKE_ROOT": str(root / "fake")},
+                        capture_output=True, text=True, timeout=10)
+                    self.assertEqual((result.returncode, result.stderr), (0, f"\n{asked}\n"))
+
     def test_current_and_historical_journal_invocations_preserve_argv_and_exit(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp") as tmp:
             root = Path(tmp)

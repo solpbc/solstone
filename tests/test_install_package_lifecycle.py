@@ -3,6 +3,7 @@
 
 """Package-route identity, ownership, phase, and launcher lifecycle coverage."""
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -654,6 +655,71 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
             finally:
                 server.stop()
 
+    def test_a_package_beside_an_older_tree_leaves_both_receipts_on_one_release(self):
+        with ephemeral_keypair("mixed route receipts") as (sec, pub, pin):
+            server, installer = self.build_release(sec, pub, pin)
+            try:
+                prefix = self.work_dir / "beside-prefix"
+                data_home = self.work_dir / "beside-data"
+                env = {**self.env, "XDG_DATA_HOME": str(data_home)}
+
+                def install(route, component):
+                    result = subprocess.run(
+                        [str(installer), "--route", route, "--components", component,
+                         "--prefix", str(prefix), "--no-start", "--json"],
+                        capture_output=True, text=True, env=env,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+
+                def release(receipt):
+                    header = receipt_section(receipt.read_bytes(), "solstone")
+                    return next(line for line in header.splitlines() if line.startswith(b"platform_version="))
+
+                install("tree", "desktop")
+                tree_receipt = data_home / "solstone" / "install.conf"
+                current = release(tree_receipt)
+                older = tree_receipt.read_bytes().replace(current, b"platform_version=1.9.9")
+                tree_receipt.write_bytes(older)
+
+                install("deb", "tmux")
+                self.assertEqual(release(tree_receipt), current)
+                self.assertEqual(release(self.receipt), current)
+                # What is recorded about the older app itself stays.
+                self.assertEqual(
+                    receipt_section(tree_receipt.read_bytes(), "component:desktop"),
+                    receipt_section(older, "component:desktop"),
+                )
+
+                # The older release stays where it is the only sign that something is owed.
+                stays = b"platform_version=1.9.9"
+                for journal, status, phase, lane, expected in (
+                    ("2.0.82", "installed", "complete", b"release", current),
+                    ("2.0.81", "installed", "complete", b"release", stays),
+                    ("2.0.82", "pending", "complete", b"release", stays),
+                    ("2.0.82", "installed", "pending", b"release", stays),
+                    ("2.0.82", "installed", "complete", b"staging", stays),
+                ):
+                    with self.subTest(journal=journal, status=status, phase=phase, lane=lane):
+                        header, rest = older.split(b"[component:desktop]", 1)
+                        section = f"[component:journal]\nrole=journal\nversion={journal}\nstatus={status}\n"
+                        tree_receipt.write_bytes(
+                            header.replace(b"phase=complete", b"phase=" + phase.encode())
+                            .replace(b"lane=release", b"lane=" + lane)
+                            + b"[component:desktop]" + rest + section.encode()
+                        )
+                        install("deb", "tmux")
+                        self.assertEqual(release(tree_receipt), expected)
+                        self.assertIn(b"lane=" + lane, receipt_section(tree_receipt.read_bytes(), "solstone"))
+
+                # Another run that holds the lock writes this receipt itself.
+                tree_receipt.write_bytes(older)
+                with open(prefix / ".solstone-platform.lock", "a") as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    install("deb", "tmux")
+                self.assertEqual(release(tree_receipt), stays)
+            finally:
+                server.stop()
+
     def test_mixed_route_upgrade_dispatches_each_recorded_owner(self):
         with ephemeral_keypair("mixed route upgrade") as (sec, pub, pin):
             server, installer = self.build_release(sec, pub, pin)
@@ -714,6 +780,8 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
         write_path_stub(
             bin_dir,
             "apt-get",
+            # A source that doesn't answer fails the refresh, and the install goes on.
+            f'[ "$1" != update ] || {{ printf "apt-get update; " >> "{spy_log}"; exit 100; }}\n'
             f'printf "DEBIAN_FRONTEND=%s apt-get %s\\n" "$DEBIAN_FRONTEND" "$*" >> "{spy_log}"\n'
             'for arg do deb_path="$arg"; done\n'
             f'{apt_action}',
@@ -866,7 +934,7 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
                 self.assertEqual(deb_json["components"]["desktop"]["phase"], "complete")
                 self.assertIn(b"phase=complete", receipt_section(self.receipt.read_bytes(), "component:desktop"))
                 deb_spy = deb_spy_log.read_text(encoding="utf-8").strip()
-                deb_stderr_lines = [l for l in deb_proc.stderr.splitlines() if l.startswith("DEBIAN_FRONTEND=")]
+                deb_stderr_lines = [l for l in deb_proc.stderr.splitlines() if l.startswith("apt-get update; ")]
                 self.assertTrue(deb_stderr_lines, "DEB command display missing from stderr")
                 self.assertEqual(deb_spy, deb_stderr_lines[0])
 
@@ -1164,6 +1232,17 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
                 server.stop()
 
     def test_confirm_package_command_malformed_plan_refused(self):
+        for edit in (
+            "s#^PLAN deb reinstall [^ ]*#PLAN deb reinstall /var/tmp/corrupted-archive.deb#",
+            "s/apt-get update; //",
+            "s/ DEBIAN_FRONTEND=.*//",
+        ):
+            with self.subTest(edit=edit):
+                self.answer_edited_plan(edit, accepted=False)
+        # The plan as the helper gives it: the edits above are what is refused.
+        self.answer_edited_plan("", accepted=True)
+
+    def answer_edited_plan(self, edit: str, *, accepted: bool):
         with ephemeral_keypair("plan invalid refused") as (sec, pub, pin):
             server, installer = self.build_release(sec, pub, pin)
             try:
@@ -1178,7 +1257,7 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
                     'if IFS= read -r line; then\n'
                     '  case "$line" in\n'
                     '    PLAN_PKG*)\n'
-                    '      echo "PLAN deb reinstall /var/tmp/corrupted-archive.deb DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-remove /var/tmp/corrupted-archive.deb"\n'
+                    f'      {{ printf "%s\\n" "$line"; cat; }} | "{HELPER_SCRIPT}" "$@" | sed "{edit}"\n'
                     '      exit 0\n'
                     '      ;;\n'
                     '  esac\n'
@@ -1208,8 +1287,12 @@ class TestInstallPackageLifecycle(HermeticInstallerTestCase):
                     env=env,
                     timeout=30,
                 )
-                self.assertNotEqual(proc.returncode, 0)
                 res = json.loads(proc.stdout.strip())
+                if accepted:
+                    self.assertEqual((proc.returncode, res["status"]), (0, "success"), proc.stderr)
+                    self.assertTrue(spy_log.exists())
+                    return
+                self.assertNotEqual(proc.returncode, 0)
                 self.assertEqual(res["status"], "refusal")
                 self.assertEqual(res["root_code"], "plan-invalid")
                 self.assertFalse(spy_log.exists())

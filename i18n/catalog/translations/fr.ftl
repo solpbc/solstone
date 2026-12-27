@@ -1088,9 +1088,7 @@ installer-your-journal-was-updated-where-it-is = { $arg1 }. Ton journal a été 
 
 installer-your-package-manager = ton gestionnaire de paquets
 
-installer-journal-viewer-dependencies = ton journal s’ouvrira dans ton navigateur. pour installer les bibliothèques de bureau dont sa fenêtre a besoin, exécute { $arg1 }.
 
-installer-journal-viewer-system-package = ton journal s’ouvrira dans ton navigateur. pour utiliser la fenêtre du journal sur cet ordinateur, installe le paquet système solstone desktop avec son profil AppArmor.
 
 installer-could-not-download-from = impossible de télécharger depuis { $arg1 } ; vérifie toute erreur ci-dessus et réessaie
 installer-download-failed-for = échec du téléchargement de { $arg1 } ; vérifie toute erreur ci-dessus et réessaie

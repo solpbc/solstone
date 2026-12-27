@@ -542,8 +542,6 @@ installer-your-journal-now-updates-with-this-installer = ตอนนี้อ�
 installer-your-journal-updates-itself-once-a-day = journal ของคุณอัปเดตเอง โดยตรวจสอบเวอร์ชันใหม่วันละครั้งและติดตั้งเบื้องหลัง เวอร์ชันใหม่จะเริ่มทำงานเมื่อ journal เริ่มทำงานครั้งถัดไป หากต้องการปิด: { $arg1 }
 installer-your-journal-was-updated-where-it-is = { $arg1 } อัปเดต journal ของคุณที่ตำแหน่งเดิมใน { $arg2 } แล้ว แต่ตัวติดตั้งนี้ไม่ได้รับช่วงการจัดการ เมื่อแก้ปัญหาข้างต้นแล้ว ให้รันคำสั่ง { $arg3 } เดิมอีกครั้ง
 installer-your-package-manager = ตัวจัดการแพ็กเกจของคุณ
-installer-journal-viewer-dependencies = journal ของคุณจะเปิดในเบราว์เซอร์ หากต้องการติดตั้งไลบรารีเดสก์ท็อปเพื่อให้ journal เปิดในหน้าต่างของตัวเอง ให้รัน { $arg1 }
-installer-journal-viewer-system-package = journal ของคุณจะเปิดในเบราว์เซอร์ หากต้องการใช้หน้าต่าง journal บนเครื่องนี้ ให้ติดตั้งแพ็กเกจระบบ solstone desktop พร้อมโปรไฟล์ AppArmor ของแพ็กเกจ
 
 installer-could-not-download-from = ดาวน์โหลดจาก { $arg1 } ไม่ได้ ตรวจสอบข้อผิดพลาดด้านบนแล้วลองอีกครั้ง
 installer-download-failed-for = ดาวน์โหลด { $arg1 } ไม่สำเร็จ ตรวจสอบข้อผิดพลาดด้านบนแล้วลองอีกครั้ง

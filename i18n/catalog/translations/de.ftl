@@ -552,9 +552,7 @@ installer-journal-setup-did-not-finish-see-its = journal-Ersteinrichtung wurde n
 
 installer-journal-solstone-journal-role-journal-cli-version = { "  - journal: solstone-Journal (Rolle: journal/cli, Version: " }{ $arg1 }{ ")\u000a" }
 
-installer-journal-viewer-dependencies = dein Journal öffnet sich im Browser. um die Desktop-Bibliotheken für sein eigenes Fenster zu installieren, führe { $arg1 } aus.
 
-installer-journal-viewer-system-package = dein Journal öffnet sich im Browser. um das Journalfenster auf diesem Computer zu nutzen, installiere das Systempaket der solstone-Desktop-App mit seinem AppArmor-Profil.
 
 installer-latest-platform-version-is-invalid = Neueste Plattformversion ist ungültig
 

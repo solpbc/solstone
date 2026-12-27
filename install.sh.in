@@ -549,6 +549,33 @@ finish_desktop_install() {
     log_info "@{installer-next-open-solstone-from-your-app-menu:d}@"
 }
 
+# The solstone app knows what keeps its windows from opening here and the command
+# that fixes it. Older apps don't, and say nothing.
+desktop_windows_hint() {
+    [ "$HOST_OS" = linux ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || return 0
+    # A move from the tmux app installs this one too, sometimes elsewhere.
+    dwh_app="${MOVE_DESKTOP_BIN:-}"
+    if [ -z "$dwh_app" ]; then
+        case " ${REPORT_COMPONENTS:-$SELECTED_COMPONENTS} " in
+            *" desktop "*) ;;
+            *) return 0 ;;
+        esac
+        dwh_app="${OPT_PREFIX}/bin/solstone-linux"
+        case " $PACKAGE_SELECTED_COMPONENTS " in
+            *" desktop "*)
+                dwh_app=/usr/bin/solstone-linux
+                if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_FAKE_ROOT:-}" ]; then
+                    dwh_app="${SOLSTONE_FAKE_ROOT}/usr/bin/solstone-linux"
+                fi
+                ;;
+        esac
+    fi
+    [ -x "$dwh_app" ] || return 0
+    dwh_said=$("$dwh_app" doctor --windows 2>/dev/null </dev/null) || return 0
+    [ -z "$dwh_said" ] || log_info "
+$dwh_said"
+}
+
 report_exit() {
     status="$1"
     code="$2"
@@ -743,6 +770,7 @@ report_exit() {
                 fi
                 finish_journal_install
                 finish_desktop_install
+                desktop_windows_hint
                 point_package_route_at_repository
             fi
         else
@@ -4579,19 +4607,21 @@ package_fetch_install() {
     case "$PKG_VARIANT" in
         deb)
             [ "${3:-}" = "reinstall" ] || plan_valid=0
-            [ "${5:-}" = "DEBIAN_FRONTEND=noninteractive" ] || plan_valid=0
-            [ "${6:-}" = "apt-get" ] || plan_valid=0
-            [ "${7:-}" = "install" ] || plan_valid=0
-            [ "${8:-}" = "-y" ] || plan_valid=0
-            [ "${9:-}" = "--reinstall" ] || plan_valid=0
-            [ "${10:-}" = "--no-remove" ] || plan_valid=0
+            [ "${5:-}" = "apt-get" ] || plan_valid=0
+            [ "${6:-}" = "update;" ] || plan_valid=0
+            [ "${7:-}" = "DEBIAN_FRONTEND=noninteractive" ] || plan_valid=0
+            [ "${8:-}" = "apt-get" ] || plan_valid=0
+            [ "${9:-}" = "install" ] || plan_valid=0
+            [ "${10:-}" = "-y" ] || plan_valid=0
+            [ "${11:-}" = "--reinstall" ] || plan_valid=0
+            [ "${12:-}" = "--no-remove" ] || plan_valid=0
             if [ "${PKG_EXTRA_OPT:-}" = "no-weak-deps" ]; then
-                [ "$#" -eq 12 ] || plan_valid=0
-                [ "${11:-}" = "--no-install-recommends" ] || plan_valid=0
-                [ "${12:-}" = "$plan_staged" ] || plan_valid=0
+                [ "$#" -eq 14 ] || plan_valid=0
+                [ "${13:-}" = "--no-install-recommends" ] || plan_valid=0
+                [ "${14:-}" = "$plan_staged" ] || plan_valid=0
             else
-                [ "$#" -eq 11 ] || plan_valid=0
-                [ "${11:-}" = "$plan_staged" ] || plan_valid=0
+                [ "$#" -eq 13 ] || plan_valid=0
+                [ "${13:-}" = "$plan_staged" ] || plan_valid=0
             fi
             ;;
         rpm)
@@ -6643,35 +6673,6 @@ refuse_unloadable_desktop() {
     report_exit "refusal" "runtime-libraries-missing" "@{installer-the-solstone-app-can-t-start-on:d ["${rud_missing:+: $rud_missing}", "$rud_how"]}@"
 }
 
-# A desktop upgrade can add a private viewer to an existing capture install.
-# Report optional host dependencies after inspecting this exact signed tree.
-journal_viewer_install_hint() {
-    jvi_exec=$1
-    [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || return 0
-    [ -x "$jvi_exec" ] || return 0
-    jvi_status=0
-    "$jvi_exec" --check >/dev/null 2>&1 || jvi_status=$?
-    case "$jvi_status" in
-        0) return 0 ;;
-        3) printf '%s\n' "@{installer-journal-viewer-system-package:d}@" >&2; return 0 ;;
-    esac
-    if command -v apt-get >/dev/null 2>&1; then
-        jvi_command="sudo apt install bubblewrap xdg-dbus-proxy libgtk-4-1 libsoup-3.0-0 libenchant-2-2 libhyphen0 libsecret-1-0 libharfbuzz-icu0 libwebpmux3 libwebpdemux2 libxslt1.1 libevdev2 libgudev-1.0-0 libgles2 libegl1 libatomic1 libwayland-server0 gstreamer1.0-gl gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
-    elif command -v zypper >/dev/null 2>&1; then
-        jvi_command="sudo zypper install bubblewrap xdg-dbus-proxy gstreamer-plugins-good gstreamer-plugins-bad 'libgtk-4.so.1()(64bit)' 'libsoup-3.0.so.0()(64bit)' 'libharfbuzz-icu.so.0()(64bit)' 'libwebpdemux.so.2()(64bit)' 'libwebpmux.so.3()(64bit)' 'libenchant-2.so.2()(64bit)' 'libhyphen.so.0()(64bit)' 'libsecret-1.so.0()(64bit)' 'libxslt.so.1()(64bit)' 'libEGL.so.1()(64bit)' 'libGLESv2.so.2()(64bit)' 'libevdev.so.2()(64bit)' 'libgudev-1.0.so.0()(64bit)' 'libgstgl-1.0.so.0()(64bit)' 'libwayland-server.so.0()(64bit)' 'libatomic.so.1()(64bit)'"
-    elif command -v dnf >/dev/null 2>&1; then
-        jvi_command="sudo dnf install bubblewrap xdg-dbus-proxy gstreamer1-plugins-good gstreamer1-plugins-bad-free 'libgtk-4.so.1()(64bit)' 'libsoup-3.0.so.0()(64bit)' 'libharfbuzz-icu.so.0()(64bit)' 'libwebpdemux.so.2()(64bit)' 'libwebpmux.so.3()(64bit)' 'libenchant-2.so.2()(64bit)' 'libhyphen.so.0()(64bit)' 'libsecret-1.so.0()(64bit)' 'libxslt.so.1()(64bit)' 'libEGL.so.1()(64bit)' 'libGLESv2.so.2()(64bit)' 'libevdev.so.2()(64bit)' 'libgudev-1.0.so.0()(64bit)' 'libgstgl-1.0.so.0()(64bit)' 'libwayland-server.so.0()(64bit)' 'libatomic.so.1()(64bit)'"
-        if [ -f /etc/fedora-release ]; then
-            jvi_command="$jvi_command gstreamer1-plugin-openh264"
-        fi
-    elif command -v pacman >/dev/null 2>&1; then
-        jvi_command="sudo pacman -S --needed gtk4 libsoup3 libwebp libxslt harfbuzz-icu enchant hyphen libsecret libglvnd mesa bubblewrap xdg-dbus-proxy libgudev libevdev gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav"
-    else
-        return 0
-    fi
-    printf '%s\n' "@{installer-journal-viewer-dependencies:d ["$jvi_command"]}@" >&2
-}
-
 run_tree_component() {
     manifest_dir="${SCRATCH_DIR}/manifest"
     for rti_component in $SELECTED_COMPONENTS; do
@@ -6952,7 +6953,6 @@ run_tree_component() {
             chmod 0755 "$exec_path" || report_exit "refusal" "target-write-failed" "@{installer-could-not-make-executable:d ["$comp_exec_name"]}@"
             if [ "$comp" = desktop ]; then
                 refuse_unloadable_desktop "$exec_path" "$comp_dest"
-                journal_viewer_install_hint "${exec_path%/*}/solstone-linux-journal"
             fi
 
             exec_relpath=${exec_path#"${comp_dest}/"}
@@ -7634,6 +7634,11 @@ settle_empty_package_receipt() {
 # whose only component is a tmux the run kept is otherwise never rewritten,
 # and the tree and package receipts must agree on lane and platform_version.
 refresh_receipt_headers() {
+    refresh_tree_receipt_header
+    refresh_package_receipt_header
+}
+
+refresh_tree_receipt_header() {
     rrh_verification=$(current_receipt_verification)
     rrh_tree=$(tree_receipt_path)
     if [ -f "$rrh_tree" ] && [ ! -L "$rrh_tree" ] && [ -s "$rrh_tree" ]; then
@@ -7667,6 +7672,40 @@ refresh_receipt_headers() {
             report_exit "refusal" "receipt-write-failed" "@{installer-could-not-publish-the-tree-receipt-header:d}@"
         fi
     fi
+}
+
+# After a package was installed beside a journal in the home folder: updates
+# refuse when the two receipts name different releases, so the older journal is
+# recorded as it is, under this run's. A run that holds the tree lock writes
+# this receipt itself.
+align_tree_receipt_with_package() {
+    atr_prefix=$(receipt_value "$(tree_receipt_path)" solstone prefix 2>/dev/null) || return 0
+    [ -n "$atr_prefix" ] && ( : >> "${atr_prefix}/.solstone-platform.lock" ) 2>/dev/null || return 0
+    exec 7>>"${atr_prefix}/.solstone-platform.lock"
+    if flock -n 7 && tree_receipt_can_take_this_release; then
+        refresh_tree_receipt_header
+    fi
+    exec 7>&-
+}
+
+# Where the older release is the only sign of unfinished work, it stays, and
+# so does the refusal, which names the installer. Before 2.0.82 a journal
+# compares only the release, and would call itself up to date.
+tree_receipt_can_take_this_release() {
+    trc_tree=$(tree_receipt_path)
+    [ "$(receipt_value "$trc_tree" solstone lane 2>/dev/null)" = "$OPT_LANE" ] \
+        && [ "$(receipt_value "$trc_tree" solstone phase 2>/dev/null)" = complete ] || return 1
+    for trc_component in journal cli desktop tmux; do
+        receipt_value "$trc_tree" "component:${trc_component}" role >/dev/null 2>&1 || continue
+        [ "$(receipt_value "$trc_tree" "component:${trc_component}" status 2>/dev/null)" = installed ] || return 1
+        case "$trc_component" in
+            journal|cli) semver_is_older "$(receipt_value "$trc_tree" "component:${trc_component}" version 2>/dev/null)" 2.0.82 && return 1 ;;
+        esac
+    done
+    return 0
+}
+
+refresh_package_receipt_header() {
     rrh_package=$(package_receipt_path)
     if [ -f "$rrh_package" ] && [ ! -L "$rrh_package" ] && ! package_receipt_records_nothing "$rrh_package"; then
         init_package_helper
@@ -8801,6 +8840,9 @@ main() {
     fi
     if [ -n "$TREE_SELECTED_COMPONENTS" ] && [ -n "$PACKAGE_SELECTED_COMPONENTS" ]; then
         finalize_tree_receipt_complete
+    fi
+    if [ -n "$PACKAGE_SELECTED_COMPONENTS" ] && [ -z "$TREE_SELECTED_COMPONENTS" ]; then
+        align_tree_receipt_with_package
     fi
     SELECTED_COMPONENTS="$requested_components"
 

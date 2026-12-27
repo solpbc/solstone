@@ -1088,9 +1088,7 @@ installer-your-journal-was-updated-where-it-is = { $arg1 }။ ဂျာနယ်
 
 installer-your-package-manager = သုံးနေသည့် ပက်ကေ့ချ် စီမံကိရိယာ
 
-installer-journal-viewer-dependencies = ဂျာနယ်က ဘရောက်ဇာထဲတွင် ဖွင့်မည်။ သီးခြားဝင်းဒိုးအတွက် ဒက်စတော့ လိုင်ဘရီများ ထည့်သွင်းရန် { $arg1 } ကို သုံးပါ။
 
-installer-journal-viewer-system-package = ဂျာနယ်က ဘရောက်ဇာထဲတွင် ဖွင့်မည်။ ဤကွန်ပျူတာတွင် ဂျာနယ်ဝင်းဒိုး သုံးရန် AppArmor ပရိုဖိုင်ပါသည့် solstone ဒက်စတော့ စနစ်ပက်ကေ့ချ်ကို ထည့်သွင်းပါ။
 
 installer-could-not-download-from = { $arg1 } မှ ဒေါင်းလုဒ်လုပ်မရပါ။ အထက်ပါ အမှားကို စစ်ဆေးပြီး ထပ်စမ်းပါ။
 installer-download-failed-for = { $arg1 } ဒေါင်းလုဒ် မအောင်မြင်ပါ။ အထက်ပါ အမှားကို စစ်ဆေးပြီး ထပ်စမ်းပါ။

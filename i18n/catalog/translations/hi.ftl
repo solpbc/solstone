@@ -1088,9 +1088,7 @@ installer-your-journal-was-updated-where-it-is = { $arg1 }। आपका ज�
 
 installer-your-package-manager = आपका पैकेज मैनेजर
 
-installer-journal-viewer-dependencies = आपका जर्नल आपके ब्राउज़र में खुलेगा। उसकी अपनी विंडो के लिए डेस्कटॉप लाइब्रेरी इंस्टॉल करने के लिए { $arg1 } चलाएँ।
 
-installer-journal-viewer-system-package = आपका जर्नल आपके ब्राउज़र में खुलेगा। इस कंप्यूटर पर जर्नल विंडो इस्तेमाल करने के लिए solstone डेस्कटॉप का सिस्टम पैकेज उसके AppArmor प्रोफ़ाइल के साथ इंस्टॉल करें।
 
 installer-could-not-download-from = { $arg1 } से डाउनलोड नहीं हो सका; ऊपर दिखी किसी भी त्रुटि को जाँचें और फिर कोशिश करें
 installer-download-failed-for = { $arg1 } डाउनलोड नहीं हो सका; ऊपर दिखी किसी भी त्रुटि को जाँचें और फिर कोशिश करें

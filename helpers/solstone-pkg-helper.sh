@@ -643,6 +643,14 @@ resolve_rpm_action() {
     return 0
 }
 
+# A new system has no package index yet, and apt then leaves out recommended
+# packages without saying so. An old index still helps when a source doesn't
+# answer, so neither a failure nor a long wait is a reason to stop.
+refresh_package_index() {
+    [ "$1" = deb ] || return 0
+    timeout 180 apt-get update >&2 || echo "solstone-pkg-helper: apt-get update did not finish" >&2
+}
+
 package_manager_command() {
     pmc_mode="$1"
     pmc_type="$2"
@@ -661,7 +669,8 @@ package_manager_command() {
                 set -- apt-get install -y --reinstall --no-remove "$pmc_path"
             fi
             if [ "$pmc_mode" = "plan" ]; then
-                printf 'DEBIAN_FRONTEND=noninteractive'
+                # The refresh runs before the last check of the package.
+                printf 'apt-get update; DEBIAN_FRONTEND=noninteractive'
                 for arg in "$@"; do
                     printf ' %s' "$arg"
                 done
@@ -963,12 +972,16 @@ handle_plan_pkg() {
 
 # The profiles use AppArmor 4 syntax. Keep older parsers outside this path.
 # Prints nothing and returns 0 when this profile isn't ours to load here.
+# Ubuntu blocks these windows with a setting, and with a rule for bwrap that
+# systems made from it can have without the setting. That file stays when AppArmor
+# is off, and nothing can be loaded then.
 activate_app_profile() {
     profile=/usr/share/solstone-linux/apparmor/$1
     active=/etc/apparmor.d/$1
     [ -f "$profile" ] && [ -x /usr/sbin/apparmor_parser ] &&
-        [ -f /etc/apparmor.d/abi/4.0 ] &&
-        [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] || return 0
+        [ -f /etc/apparmor.d/abi/4.0 ] && /usr/bin/aa-enabled --quiet 2>/dev/null &&
+        { [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] ||
+            [ -e /etc/apparmor.d/bwrap-userns-restrict ]; } || return 0
     # Respect an administrator's existing profile. An existing link must name
     # the precise file installed by this package.
     if [ -L "$active" ]; then
@@ -1065,6 +1078,10 @@ verify_and_apply_staged_slot() {
         cleanup_apply_slot
         echo "ERROR:digest-mismatch"
         return 1
+    fi
+
+    if [ "$ALLOW_TEST_FLAGS" -ne 1 ] || [ "$HELPER_UID" -eq 0 ] || [ ! -d "$FAKE_PKG_DB" ]; then
+        refresh_package_index "$vas_type"
     fi
 
     # Set package-manager-time permissions strictly right before final hash & exec.

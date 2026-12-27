@@ -568,9 +568,7 @@ installer-journal-setup-did-not-finish-see-its = O journal setup não terminou; 
 
 installer-journal-solstone-journal-role-journal-cli-version = { "  - journal: solstone Journal (papel: journal/cli, versão: " }{ $arg1 }{ ")\u000a" }
 
-installer-journal-viewer-dependencies = o seu diário vai abrir no navegador. para instalar as bibliotecas de desktop da janela dele, execute { $arg1 }.
 
-installer-journal-viewer-system-package = o seu diário vai abrir no navegador. para usar a janela do diário neste computador, instale o pacote de sistema do desktop solstone com o perfil AppArmor dele.
 
 installer-latest-platform-version-is-invalid = A versão mais recente da plataforma é inválida
 

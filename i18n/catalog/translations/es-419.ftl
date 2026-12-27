@@ -1088,9 +1088,7 @@ installer-your-journal-was-updated-where-it-is = { $arg1 }. Tu diario se actuali
 
 installer-your-package-manager = tu administrador de paquetes
 
-installer-journal-viewer-dependencies = tu diario se abrirá en tu navegador. para instalar las bibliotecas de escritorio para su propia ventana, ejecuta { $arg1 }.
 
-installer-journal-viewer-system-package = tu diario se abrirá en tu navegador. para usar la ventana del diario en esta computadora, instala el paquete de sistema de la app de escritorio de solstone con su perfil de AppArmor.
 
 installer-could-not-download-from = no se pudo descargar desde { $arg1 }; revisa los errores anteriores y vuelve a intentarlo
 installer-download-failed-for = falló la descarga de { $arg1 }; revisa los errores anteriores y vuelve a intentarlo
