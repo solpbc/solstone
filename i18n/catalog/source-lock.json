@@ -7851,7 +7851,7 @@
       }
     },
     "installer-the-downloaded-app-has-an-invalid-code-signature": {
-      "source": "cff7d85a4572dc0613b9b57441430de432a6ec3ad2c858bcd364c5052e4f5b2e",
+      "source": "a464f70a3196ae03b2e9f3fcaf69bf2f8ce8df8d1ba073f2bc526c74d1ce53b0",
       "translations": {
         "de": "cff7d85a4572dc0613b9b57441430de432a6ec3ad2c858bcd364c5052e4f5b2e",
         "es-419": "cff7d85a4572dc0613b9b57441430de432a6ec3ad2c858bcd364c5052e4f5b2e",
@@ -7869,7 +7869,7 @@
       }
     },
     "installer-the-downloaded-app-has-the-wrong-bundle-identifier": {
-      "source": "481621feda3d52ac18321b3343ed6222c6839d9daa79c88c914f93da0d2847b5",
+      "source": "4b3b5dc073be8ee87b8a8c86fe3a1cbdb49acd46cb1df504ed3ab8421e99c0a4",
       "translations": {
         "de": "481621feda3d52ac18321b3343ed6222c6839d9daa79c88c914f93da0d2847b5",
         "es-419": "481621feda3d52ac18321b3343ed6222c6839d9daa79c88c914f93da0d2847b5",
@@ -7887,7 +7887,7 @@
       }
     },
     "installer-the-downloaded-app-has-the-wrong-signing-team": {
-      "source": "d6c4a348c154a0ef328938a024136c12d843c4184610c5732b314565d8f0ee40",
+      "source": "ef127939527d92a1182aba1dc4cc1692c5d58f2023fd54da7156cb52c22d32b7",
       "translations": {
         "de": "d6c4a348c154a0ef328938a024136c12d843c4184610c5732b314565d8f0ee40",
         "es-419": "d6c4a348c154a0ef328938a024136c12d843c4184610c5732b314565d8f0ee40",
@@ -7905,7 +7905,7 @@
       }
     },
     "installer-the-downloaded-app-signing-identity-could-not-be-read": {
-      "source": "ad9526b9b369ac062fe7288b363ecfc2dd007011da198aa756813f16fcc74183",
+      "source": "4d71d422f9c091f83574a0a82baeccfb57d5c41bc6db36f8312b206ffedc6d66",
       "translations": {
         "de": "ad9526b9b369ac062fe7288b363ecfc2dd007011da198aa756813f16fcc74183",
         "es-419": "ad9526b9b369ac062fe7288b363ecfc2dd007011da198aa756813f16fcc74183",
@@ -7959,7 +7959,7 @@
       }
     },
     "installer-the-installed-app-has-an-invalid-code-signature": {
-      "source": "ab89ccb209c352daf8139c57b00b943e30bfe760accadd4dabd364ea8f75e102",
+      "source": "a6e74be31546ad8505adb1247d3cbc0504d2a4fe0045bb606c10a3ba3c0edb67",
       "translations": {
         "de": "ab89ccb209c352daf8139c57b00b943e30bfe760accadd4dabd364ea8f75e102",
         "es-419": "ab89ccb209c352daf8139c57b00b943e30bfe760accadd4dabd364ea8f75e102",
@@ -7977,7 +7977,7 @@
       }
     },
     "installer-the-installed-app-has-the-wrong-bundle-identifier": {
-      "source": "8faaf25e221d7c1c96edee2d8a5df92896de23e7f814a55fc056863dd9ccc575",
+      "source": "fae05fc0d26956bbcc8ef30e35569db36782c44b52fb44c1201dabe1d311c823",
       "translations": {
         "de": "8faaf25e221d7c1c96edee2d8a5df92896de23e7f814a55fc056863dd9ccc575",
         "es-419": "8faaf25e221d7c1c96edee2d8a5df92896de23e7f814a55fc056863dd9ccc575",
@@ -7995,7 +7995,7 @@
       }
     },
     "installer-the-installed-app-has-the-wrong-signing-team": {
-      "source": "5cb59444c63887e5e7a8a17ebb9507d0d20ff358be3a3fc58300187e1c9aab92",
+      "source": "b03c6699856916373e1213b9a3be5e96bbf668ea057d3ddeab09b5cc1e57b59d",
       "translations": {
         "de": "5cb59444c63887e5e7a8a17ebb9507d0d20ff358be3a3fc58300187e1c9aab92",
         "es-419": "5cb59444c63887e5e7a8a17ebb9507d0d20ff358be3a3fc58300187e1c9aab92",
@@ -8013,7 +8013,7 @@
       }
     },
     "installer-the-installed-app-signing-identity-could-not-be-read": {
-      "source": "4baf509772849ae35a9371e0561e662919749d54f64b21db886e7cde496d1104",
+      "source": "f9d86b2b2822083c240b3c643be533f41a267de405e13dd4b66f55092f134e23",
       "translations": {
         "de": "4baf509772849ae35a9371e0561e662919749d54f64b21db886e7cde496d1104",
         "es-419": "4baf509772849ae35a9371e0561e662919749d54f64b21db886e7cde496d1104",

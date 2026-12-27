@@ -183,6 +183,7 @@ INSTALL_NEXT_STEP_PHRASES = (
 # Known English-only helper diagnostic (runs as standalone privileged script, not through solstone_msg).
 KNOWN_HELPER_ENGLISH_DIAGNOSTICS = (
     "solstone-pkg-helper: the tile window profile did not load",
+    "solstone-pkg-helper: apt-get update did not finish",
 )
 # ASCII words allowed strictly inside pseudo-localized spans (fixed marks + intentional tokens).
 FIXED_SPAN_TOKENS = ("sol pbc", "solstone.me", "solstone", "vit")
