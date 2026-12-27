@@ -49,6 +49,7 @@ TREE_MORE_PENDING=0
 OPT_NO_PATH=0
 OPT_NO_AUTO_UPDATE=0
 AUTO_UPDATE_FRESH=0
+DESKTOP_AUTO=none
 OPT_LIST=0
 OPT_JSON=0
 OPT_UNINSTALL=0
@@ -61,6 +62,12 @@ OPT_PQ_TRUST=""
 OPT_PQ_OFFER=""
 OPT_PQ_STATE_DIR=""
 PQ_ACTIVE=0
+PQ_DESKTOP=""
+PQ_DESKTOP_PENDING=""
+RESUME_NATIVE_REMOVAL=0
+PQ_RECOVERED=""
+PQ_RECOVERY_FILE=""
+PQ_RECOVERY_DIGEST=""
 PQ_VERIFIER=""
 PQ_TRUST=""
 PQ_OFFER=""
@@ -503,9 +510,190 @@ prune_app_versions() {
     IFS=$pav_oldifs
 }
 
+# The timer belongs to one installation. Keep the saved choice and pause
+# intact when moving it between the app and a local journal.
+prepare_desktop_updates() {
+    [ "$HOST_OS" = linux ] && [ -z "$PACKAGE_SELECTED_COMPONENTS" ] && [ "$OPT_LANE" = release ] \
+        && [ "$OPT_ORIGIN" = "$DEFAULT_ORIGIN" ] && [ "$(id -u)" -gt 0 ] || return 0
+    pdu_receipt=$(tree_receipt_path)
+    pdu_choice="${pdu_receipt%/*}/automatic-update"
+    pdu_enabled=0
+    if [ -f "$pdu_choice" ] && [ ! -L "$pdu_choice" ] && [ "$(cat "$pdu_choice")" = on ]; then
+        pdu_enabled=1
+    fi
+    if [ "$TREE_SELECTED_COMPONENTS" = desktop ] && [ ! -e "$pdu_receipt" ] && [ ! -L "$pdu_receipt" ] \
+        && [ "$STANDALONE_MOVE" -eq 0 ] && [ "$OPT_UPGRADE" -eq 0 ] && [ "$OPT_UNINSTALL" -eq 0 ] \
+        && [ "$OPT_NO_AUTO_UPDATE" -eq 0 ] && [ "$(component_no_start desktop)" -eq 0 ] \
+        && [ ! -e "$OPT_PREFIX/bin/solstone-linux" ] && [ ! -L "$OPT_PREFIX/bin/solstone-linux" ] \
+        && [ ! -e "$OPT_PREFIX/opt/solstone/desktop" ] && [ ! -L "$OPT_PREFIX/opt/solstone/desktop" ]; then
+        if [ "$pdu_enabled" -eq 1 ]; then
+            DESKTOP_AUTO=restore
+        elif [ ! -e "$pdu_choice" ] && [ ! -L "$pdu_choice" ]; then
+            DESKTOP_AUTO=fresh
+        fi
+        return 0
+    fi
+    [ -f "$pdu_receipt" ] && [ "$(receipt_value "$pdu_receipt" component:desktop status 2>/dev/null || true)" = installed ] || return 0
+    pdu_revision=$(receipt_value "$pdu_receipt" component:desktop installer_revision 2>/dev/null || true)
+    if ! pq_int_ge "$pdu_revision" 37; then
+        # An earlier app install never implied consent to daily checks.
+        if [ "$OPT_UNINSTALL" -eq 0 ]; then DESKTOP_AUTO=existing; fi
+        return 0
+    fi
+    if [ "$OPT_UNINSTALL" -eq 1 ]; then
+        for pdu_native in journal cli; do
+            case " $TREE_SELECTED_COMPONENTS " in
+                *" $pdu_native "*) ;;
+                *) continue ;;
+            esac
+            [ "$(receipt_value "$pdu_receipt" "component:$pdu_native" status 2>/dev/null || true)" = installed ] || continue
+            DESKTOP_AUTO=detach-native
+            case " $TREE_SELECTED_COMPONENTS " in
+                *" desktop "*) DESKTOP_AUTO=detach-both ;;
+                *) if [ "$pdu_enabled" -eq 1 ]; then DESKTOP_AUTO=restore; fi ;;
+            esac
+            return 0
+        done
+        case " $TREE_SELECTED_COMPONENTS " in
+            *" desktop "*) if [ "$ipm_tree_records_journal" -eq 0 ]; then DESKTOP_AUTO=detach; fi ;;
+        esac
+        return 0
+    fi
+    case " $TREE_SELECTED_COMPONENTS " in
+        *" journal "*|*" cli "*)
+            pdu_service="$HOME/.config/systemd/user/solstone-update.service"
+            if [ "$pdu_enabled" -eq 1 ] && { service_matches desktop "$pdu_service" || service_matches journal "$pdu_service"; }; then
+                DESKTOP_AUTO=transfer
+            elif [ "$(receipt_value "$pdu_receipt" component:journal status 2>/dev/null || true)" != installed ] \
+                && [ "$(receipt_value "$pdu_receipt" component:cli status 2>/dev/null || true)" != installed ]; then
+                DESKTOP_AUTO=existing
+                if [ "$pdu_enabled" -eq 1 ]; then DESKTOP_AUTO=transfer; fi
+            fi
+            ;;
+    esac
+}
+
+# Match the complete units written by the shared updater. A journal that
+# wrote its own service has no explicit data directory.
+timer_matches() {
+    [ -f "$1" ] && [ ! -L "$1" ] && cmp -s "$1" - <<'TIMER'
+[Unit]
+Description=solstone daily update check
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=4h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+TIMER
+}
+
+render_update_service() {
+    rus_prefix=$(printf '%s' "$OPT_PREFIX" | sed 's/%/%%/g; s/\$/$$/g') || return 1
+    rus_root=$(printf '%s' "${ipm_data_dir%/solstone}" | sed 's/%/%%/g') || return 1
+    case "$rus_prefix$rus_root" in *'"'*|*"\\"*) return 1 ;; esac
+    case "$1" in
+        desktop) rus_exe="$rus_prefix/bin/solstone-linux" ;;
+        journal|legacy) rus_exe="$rus_prefix/current/bin/solstone" ;;
+        *) return 1 ;;
+    esac
+    cat <<SERVICE
+[Unit]
+Description=solstone automatic update
+
+[Service]
+Type=oneshot
+ExecStart="$rus_exe" update --unattended
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+SERVICE
+    if [ "$1" != legacy ]; then printf 'Environment="XDG_DATA_HOME=%s"\n' "$rus_root"; fi
+}
+
+service_matches() {
+    [ -f "$2" ] && [ ! -L "$2" ] || return 1
+    render_update_service "$1" >"$SCRATCH_DIR/update-unit" && cmp -s "$2" "$SCRATCH_DIR/update-unit"
+}
+
+transfer_desktop_timer() (
+    tdt_dir="$HOME/.config/systemd/user"
+    tdt_service="$tdt_dir/solstone-update.service"
+    exec 9<"$tdt_dir"
+    flock -n 9 || return 1
+    [ "$(cat "$pdu_choice" 2>/dev/null)" = on ] || return 1
+    timer_matches "$tdt_dir/solstone-update.timer" || return 1
+    if ! service_matches journal "$tdt_service"; then
+        service_matches desktop "$tdt_service" || return 1
+        tdt_tmp=$(mktemp "$tdt_service.XXXXXX") || return 1
+        if ! render_update_service journal >"$tdt_tmp" || ! mv -Tf "$tdt_tmp" "$tdt_service"; then
+            rm -f "$tdt_tmp"
+            return 1
+        fi
+    fi
+    systemctl --user daemon-reload >/dev/null 2>&1 &&
+        systemctl --user enable --now solstone-update.timer >/dev/null 2>&1 &&
+        systemctl --user is-enabled --quiet solstone-update.timer &&
+        systemctl --user is-active --quiet solstone-update.timer
+)
+
+# Journal cleanup switches off its own timer if present. Detach it first
+# on a handoff so that even an interrupted removal retains the owner's choice.
+detach_update_timer() (
+    dut_dir="$HOME/.config/systemd/user"
+    dut_timer="$dut_dir/solstone-update.timer"
+    dut_service="$dut_dir/solstone-update.service"
+    [ -d "$dut_dir" ] || return 0
+    exec 9<"$dut_dir"
+    flock -n 9 || return 1
+    [ ! -L "$dut_timer" ] && [ ! -L "$dut_service" ] || return 1
+    if [ ! -e "$dut_timer" ] && [ ! -e "$dut_service" ]; then return 0; fi
+    if ! service_matches desktop "$dut_service"; then
+        [ "$1" = journal ] || return 1
+        service_matches journal "$dut_service" || service_matches legacy "$dut_service" || return 1
+    fi
+    if [ -e "$dut_timer" ]; then
+        timer_matches "$dut_timer" && systemctl --user disable --now solstone-update.timer >/dev/null 2>&1 || return 1
+    fi
+    rm -f "$dut_timer" "$dut_service" && systemctl --user daemon-reload >/dev/null 2>&1
+)
+
+enable_desktop_updates() {
+    eau_app="$OPT_PREFIX/bin/solstone-linux"
+    eau_cmd=solstone-linux
+    [ "$OPT_NO_PATH" -eq 0 ] || eau_cmd=$(shell_quote "$eau_app")
+    PQ_DESKTOP_PENDING=""
+    if eau_verified=$(installed_desktop_verifier); then
+        eau_status=0
+        eau_reply=$("$eau_verified" update --automatic on "--$DESKTOP_AUTO" </dev/null 2>/dev/null) || eau_status=$?
+        case "$eau_status:$DESKTOP_AUTO:$eau_reply" in
+            # A previous release rejects the unknown command with usage
+            # status 2. Do not recommend another command it cannot run.
+            2:fresh:) return 0 ;;
+            '0:fresh:{"status":"on","success":true}')
+                add_notice "@{installer-desktop-automatic-on:d ["$eau_cmd update --automatic off"]}@"
+                return 0 ;;
+            '0:restore:{"status":"on","success":true}'|'0:restore:{"status":"paused","success":true}') return 0 ;;
+        esac
+    fi
+    add_notice "@{installer-desktop-automatic-failed:d ["$eau_cmd update --automatic on"]}@"
+}
+
 # A new tree journal updates itself. The journal writes its own timer, so a
 # journal too old to know the switch refuses it, and nothing is said.
 enable_automatic_updates() {
+    case "$DESKTOP_AUTO" in
+        fresh|restore) enable_desktop_updates; return 0 ;;
+        existing) return 0 ;;
+        transfer)
+            if ! transfer_desktop_timer; then
+                add_notice "@{installer-desktop-transfer-failed:d}@"
+            fi
+            return 0
+            ;;
+    esac
     [ "$HOST_OS" = linux ] && [ "$AUTO_UPDATE_FRESH" -eq 1 ] && [ "$OPT_NO_AUTO_UPDATE" -eq 0 ] \
         && [ "$(component_no_start journal)" -eq 0 ] && [ "$OPT_UPGRADE" -eq 0 ] || return 0
     case " $SUCCEEDED_COMPONENTS " in *" journal "*) ;; *) return 0 ;; esac
@@ -2575,6 +2763,221 @@ pq_commit_durable_trust() {
     fi
 }
 
+# Return the installed desktop verifier only for a complete release tree.
+# During a first journal or cli addition, permit precisely the extra pending
+# section written by the platform installer before the bootstrap runs.
+pq_desktop_verifier() (
+    pdv_data=$1 pdv_prefix=$2 pdv_arch=$3 pdv_origin=$4 pdv_pending=$5 pdv_version=$6
+    pdv_receipt="$pdv_data/install.conf"
+    pdv_uid=$(PATH=/usr/sbin:/usr/bin:/sbin:/bin id -u) || exit 1
+    [ "$pdv_uid" -gt 0 ] || exit 1
+    [ -d "$pdv_data" ] && [ ! -L "$pdv_data" ] && [ -f "$pdv_receipt" ] && [ ! -L "$pdv_receipt" ] || exit 1
+    for pdv_other in /etc/solstone/install.conf "$HOME/.local/solstone-journal/install-receipt" "$pdv_prefix/install-receipt" "$pdv_prefix/current"; do
+        if [ "$RESUME_NATIVE_REMOVAL" -eq 1 ] && [ "$pdv_other" = "$pdv_prefix/install-receipt" ]; then continue; fi
+        [ ! -e "$pdv_other" ] && [ ! -L "$pdv_other" ] || exit 1
+    done
+    [ "$pdv_prefix" != / ] && [ "$(readlink -f -- "$pdv_prefix")" = "$pdv_prefix" ] || exit 1
+    pdv_values=$(LC_ALL=C awk -v prefix="$pdv_prefix" -v arch="$pdv_arch" -v origin="$pdv_origin" -v pending="$pdv_pending" -v version="$pdv_version" -v removing="$OPT_UNINSTALL" '
+        function uint(v) {
+            return v ~ /^(0|[1-9][0-9]*)$/ && (length(v)<20 || (length(v)==20 && ("x" v)<="x18446744073709551615"))
+        }
+        function semver(v, p) {return split(v,p,/[.]/)==3 && uint(p[1]) && uint(p[2]) && uint(p[3])}
+        function coord(v, p,n) {
+            n=split(v,p,/-r/)
+            return semver(p[1]) && (n==1 || (n==2 && uint(p[2]) && p[2]!="0"))
+        }
+        function newer(v,w, p,q,i) {
+            if (split(v,p,/[.]|-r/)==3) p[4]="0"
+            if (split(w,q,/[.]|-r/)==3) q[4]="0"
+            for (i=1; i<=4; i++) {
+                if (length(p[i])!=length(q[i])) return length(p[i])>length(q[i])
+                if (("x" p[i])!=("x" q[i])) return ("x" p[i])>("x" q[i])
+            }
+            return 0
+        }
+        function common(s) {
+            return a[s,"prefix"]==prefix && a[s,"origin"]==origin && a[s,"arch"]==arch &&
+                a[s,"lane"]=="release" && a[s,"route"]=="tree" && coord(a[s,"platform_version"]) &&
+                ((removing && s==j) || (uint(a[s,"installer_revision"]) && a[s,"installer_revision"]+0>=37))
+        }
+        function signed_tree(s) {
+            return common(s) && (a[s,"verification"]=="minisign" || a[s,"verification"]=="minisign+ml-dsa-65")
+        }
+        /^$/ {next}
+        /^\[/ {if (seen[$0]++) bad=1; s=$0; n++; next}
+        {
+            split_at=index($0,"=")
+            key=substr($0,1,split_at-1)
+            if (s=="" || split_at<2 || key !~ /^[a-z0-9_]+$/ || ((s,key) in a)) bad=1
+            a[s,key]=substr($0,split_at+1)
+        }
+        END {
+            h="[solstone]"; d="[component:desktop]"; j="[component:" pending "]"
+            if (bad || n!=(pending=="" ? 2 : 3) || !signed_tree(h) || !signed_tree(d) ||
+                a[h,"schema_version"]!="1" || a[h,"phase"]!="complete" ||
+                a[d,"role"]!="desktop" || a[d,"status"]!="installed" ||
+                a[d,"no_start"] !~ /^[01]$/ || a[d,"no_path"] !~ /^[01]$/) exit 1
+            if (pending!="" && (pending !~ /^(journal|cli)$/ || !common(j) || a[j,"role"]!=pending ||
+                (removing && a[j,"status"]!="installed") ||
+                (!removing && (a[j,"status"]!="pending" || !((j,"prior_version") in a) || a[j,"prior_version"]!="")) ||
+                !semver(a[j,"version"]) || (version!="" && a[j,"version"]!=version))) exit 1
+            v=a[d,"version"]; t=a[d,"current_target"]; r=a[d,"executable_relpath"]; sha=a[d,"executable_sha256"]
+            archive=a[d,"archive_sha256"]
+            if (newer(a[d,"platform_version"],a[h,"platform_version"]) ||
+                length(archive)!=64 || archive !~ /^[0-9a-f]+$/ || t!=v "-" substr(archive,1,12)) exit 1
+            if (!semver(v) || index(t,v "-")!=1 || length(t)!=length(v)+13 || substr(t,length(v)+2) !~ /^[0-9a-f]+$/ ||
+                length(sha)!=64 || sha !~ /^[0-9a-f]+$/ ||
+                a[d,"current"]!=prefix "/opt/solstone/desktop/current" ||
+                a[d,"public_path"]!=prefix "/bin/solstone-linux" ||
+                (r!="solstone-linux" && r!="bin/solstone-linux" && r!="usr/bin/solstone-linux" &&
+                 r!="solstone-linux-" v "-linux-" arch "/bin/solstone-linux")) exit 1
+            print t, r, sha
+        }
+    ' "$pdv_receipt") || exit 1
+    # All three words have passed an ASCII allowlist.
+    pdv_target=${pdv_values%% *}
+    pdv_rel=${pdv_values#* }
+    pdv_rel=${pdv_rel% *}
+    pdv_sha=${pdv_values##* }
+    pdv_root="$pdv_prefix/opt/solstone/desktop"
+    pdv_public="$pdv_prefix/bin/solstone-linux"
+    pdv_bin="$pdv_root/$pdv_target/$pdv_rel"
+    [ "$(readlink -- "$pdv_root/current")" = "$pdv_target" ] &&
+        [ "$(readlink -- "$pdv_public")" = "$pdv_root/current/$pdv_rel" ] &&
+        [ "$(readlink -f -- "$pdv_prefix/bin")" = "$pdv_prefix/bin" ] &&
+        [ "$(readlink -f -- "$pdv_public")" = "$pdv_bin" ] &&
+        [ -f "$pdv_bin" ] && [ -x "$pdv_bin" ] && [ ! -L "$pdv_bin" ] || exit 1
+    pdv_sum=$(sha256sum < "$pdv_bin") || exit 1
+    [ "${pdv_sum%% *}" = "$pdv_sha" ] || exit 1
+    printf '%s\n' "$pdv_bin"
+)
+
+# A signed check can establish a durable trust floor even without replacing
+# the app. Keep its last authenticated archive identity across removal, never
+# an executable. Recovery verifies the exact old bytes before executing them.
+desktop_recovery_missing() {
+    report_exit refusal verifier-missing "@{installer-desktop-recovery:d ["--components desktop"]}@"
+}
+
+desktop_recovery_fields() {
+    drf_file=$1
+    [ -f "$drf_file" ] && [ ! -L "$drf_file" ] || return 1
+    [ "$(stat -c %u "$drf_file")" = "$(id -u)" ] || return 1
+    for drf_section in solstone component:desktop; do
+        [ "$(receipt_value "$drf_file" "$drf_section" origin)" = "$DEFAULT_ORIGIN" ] || return 1
+        [ "$(receipt_value "$drf_file" "$drf_section" lane)" = release ] || return 1
+        [ "$(receipt_value "$drf_file" "$drf_section" arch)" = "$HOST_ARCH" ] || return 1
+        [ "$(receipt_value "$drf_file" "$drf_section" route)" = tree ] || return 1
+        case "$(receipt_value "$drf_file" "$drf_section" verification)" in minisign|minisign+ml-dsa-65) ;; *) return 1 ;; esac
+    done
+    drf_coord=$(receipt_value "$drf_file" component:desktop platform_version) || return 1
+    drf_floor=$(receipt_value "$drf_file" solstone platform_version) || return 1
+    drf_version=$(receipt_value "$drf_file" component:desktop version) || return 1
+    drf_rel=$(receipt_value "$drf_file" component:desktop executable_relpath) || return 1
+    drf_archive=$(receipt_value "$drf_file" component:desktop archive_sha256) || return 1
+    drf_exec=$(receipt_value "$drf_file" component:desktop executable_sha256) || return 1
+    is_catalogue_coordinate "$drf_coord" && is_catalogue_coordinate "$drf_floor" && is_canonical_version "$drf_version" || return 1
+    app_tree_relpath_valid desktop "$drf_version" "$HOST_ARCH" solstone-linux "$drf_rel" || return 1
+    [ "${#drf_archive}" -eq 64 ] && [ "${#drf_exec}" -eq 64 ] || return 1
+    case "$drf_archive$drf_exec" in *[!a-f0-9]*) return 1 ;; esac
+    [ "$(receipt_value "$drf_file" component:desktop current_target)" = "$drf_version-$(printf '%s' "$drf_archive" | cut -c1-12)" ]
+}
+
+save_desktop_identity() (
+    umask 077
+    desktop_recovery_fields "$ipm_tree_rcpt" || exit 1
+    [ -d "$ipm_data_dir/update-auth" ] && [ ! -L "$ipm_data_dir/update-auth" ] || exit 1
+    sdi_tmp=$(mktemp "$ipm_data_dir/update-auth/.desktop.XXXXXX") || exit 1
+    if ! cat "$ipm_tree_rcpt" >"$sdi_tmp" || ! mv -Tf "$sdi_tmp" "$PQ_RECOVERY_FILE"; then
+        rm -f "$sdi_tmp"
+        exit 1
+    fi
+)
+
+# Bind a partial recursive removal to the actual root and selected version.
+# A replacement directory must never inherit an earlier cleanup decision.
+desktop_removal_ids() (
+    dri_root="$OPT_PREFIX/opt/solstone/desktop"
+    dri_target=$(receipt_value "$ipm_tree_rcpt" component:desktop current_target) || exit 1
+    for dri_dir in "$dri_root" "$dri_root/$dri_target"; do
+        [ ! -L "$dri_dir" ] || exit 1
+        [ -e "$dri_dir" ] || break
+        [ -d "$dri_dir" ] || exit 1
+        stat -c '%d:%i:%W' "$dri_dir" || exit 1
+    done
+)
+
+check_desktop_removal() {
+    cdr_file="$ipm_data_dir/desktop-removal"
+    [ -f "$cdr_file" ] && [ ! -L "$cdr_file" ] || return 1
+    desktop_removal_ids >"$SCRATCH_DIR/remaining-ids" || return 1
+    # A completed deletion may have removed either or both directories.
+    head -n "$(wc -l <"$SCRATCH_DIR/remaining-ids")" "$cdr_file" >"$SCRATCH_DIR/expected-ids" &&
+        cmp -s "$SCRATCH_DIR/expected-ids" "$SCRATCH_DIR/remaining-ids"
+}
+
+desktop_recovery_context() {
+    [ "$HOST_OS" = linux ] && [ "$(id -u)" -gt 0 ] && [ "$OPT_LANE" = release ] &&
+        [ "$OPT_ORIGIN" = "$DEFAULT_ORIGIN" ] && [ "$OPT_ROUTE" = tree ] &&
+        [ "$OPT_COMPONENTS" = desktop ] && [ "$ipm_explicit" -eq 0 ] &&
+        [ "$ipm_pkg_rcpt_present" -eq 0 ] && [ "$ipm_pv_rc" -eq 1 ] &&
+        [ -z "$ipm_standalone_jprefix" ] && [ "$ipm_tree_rcpt_unusable" -eq 0 ] &&
+        [ ! -L "$ipm_data_dir" ] && [ ! -L "$ipm_data_dir/update-auth" ] &&
+        [ -f "$ipm_data_dir/update-auth/state.json" ] && [ ! -L "$ipm_data_dir/update-auth/state.json" ] || return 1
+    for drc_path in "$OPT_PREFIX/bin/solstone-linux" "$OPT_PREFIX/current" "$OPT_PREFIX/install-receipt" "$STANDALONE_PREFIX/install-receipt"; do
+        [ ! -e "$drc_path" ] && [ ! -L "$drc_path" ] || return 1
+    done
+    if [ "$OPT_UNINSTALL" -eq 1 ]; then
+        [ -f "$ipm_tree_rcpt" ] && cmp -s "$ipm_tree_rcpt" "$PQ_RECOVERY_FILE" && check_desktop_removal
+    else
+        [ "$OPT_UPGRADE" -eq 0 ] && [ ! -e "$ipm_tree_rcpt" ] && [ ! -L "$ipm_tree_rcpt" ] &&
+            [ ! -e "$OPT_PREFIX/opt/solstone/desktop" ] && [ ! -L "$OPT_PREFIX/opt/solstone/desktop" ]
+    fi
+}
+
+recover_desktop_verifier() {
+    desktop_recovery_context || desktop_recovery_missing
+    desktop_recovery_fields "$PQ_RECOVERY_FILE" || desktop_recovery_missing
+    PQ_RECOVERY_DIGEST=$(digest_file "$PQ_RECOVERY_FILE") || desktop_recovery_missing
+    rdv_name="solstone-linux-$drf_version-linux-$HOST_ARCH.tar.gz"
+    rdv_archive="$SCRATCH_DIR/desktop-recovery.tar.gz"
+    fetch_file_with_redirect_check "$DEFAULT_ORIGIN/solstone/release/$drf_coord/$rdv_name" "$rdv_archive"
+    verify_sha256 "$rdv_archive" "$drf_archive"
+    PQ_RECOVERED="$SCRATCH_DIR/desktop-verifier"
+    tar -xOzf "$rdv_archive" -- "$drf_rel" >"$PQ_RECOVERED" || desktop_recovery_missing
+    verify_sha256 "$PQ_RECOVERED" "$drf_exec"
+    chmod 0700 "$PQ_RECOVERED" || desktop_recovery_missing
+    ipm_hard_detected=1
+}
+
+desktop_verifier_missing() {
+    report_exit refusal verifier-missing "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone-linux"]}@"
+}
+
+# A pending native component can use this identity only to finish the same
+# first installation. A native current or receipt always disqualifies it.
+installed_desktop_verifier() {
+    [ "$HOST_OS" = linux ] && [ "$OPT_ROUTE" = tree ] && [ "$OPT_LANE" = release ] \
+        && [ "$OPT_ORIGIN" = "$DEFAULT_ORIGIN" ] && [ -n "$ipm_data_dir" ] \
+        && [ "$ipm_pkg_rcpt_present" -eq 0 ] && [ "$ipm_pv_rc" -eq 1 ] || return 1
+    pq_desktop_verifier "$ipm_data_dir" "$OPT_PREFIX" "$HOST_ARCH" "$OPT_ORIGIN" "$PQ_DESKTOP_PENDING" ""
+}
+
+# Once the launcher is gone only the exact directory whose cleanup we
+# started can be removed on retry. Bind its identity to the platform receipt.
+native_removal_identity() (
+    [ -d "$OPT_PREFIX/versions" ] && [ ! -L "$OPT_PREFIX/versions" ] || exit 1
+    nri_id=$(stat -c '%d:%i:%W' "$OPT_PREFIX/versions") || exit 1
+    nri_digest=$(digest_file "$ipm_tree_rcpt") || exit 1
+    printf '%s %s\n' "$nri_id" "$nri_digest"
+)
+
+resume_native_removal() {
+    rnr_file="$ipm_data_dir/native-removal"
+    [ "$OPT_UNINSTALL" -eq 1 ] && [ -f "$rnr_file" ] && [ ! -L "$rnr_file" ] || return 1
+    rnr_expected=$(native_removal_identity) && [ "$rnr_expected" = "$(cat "$rnr_file")" ]
+}
+
 init_pq_mode() {
     ipm_explicit=0
     if [ -n "$OPT_PQ_VERIFIER" ] || [ -n "$OPT_PQ_TRUST" ] || [ -n "$OPT_PQ_OFFER" ] || [ -n "$OPT_PQ_STATE_DIR" ]; then
@@ -2778,6 +3181,51 @@ init_pq_mode() {
         ipm_standalone_lane="$PPSP_LANE"
     fi
 
+    PQ_RECOVERY_FILE="$ipm_data_dir/update-auth/desktop-install.conf"
+    if [ -n "$ipm_data_dir" ] && { [ -e "$PQ_RECOVERY_FILE" ] || [ -L "$PQ_RECOVERY_FILE" ]; } \
+        && { [ ! -e "$ipm_tree_rcpt" ] || { [ "$OPT_UNINSTALL" -eq 1 ] && [ ! -L "$OPT_PREFIX/bin/solstone-linux" ]; }; }; then
+        recover_desktop_verifier
+    elif [ "$ipm_explicit" -eq 0 ] && [ "$ipm_hard_detected" -eq 1 ] \
+        && [ "$ipm_tree_records_journal" -eq 1 ] && [ "$ipm_recorded_jprefix" = "$OPT_PREFIX" ] \
+        && [ ! -e "$OPT_PREFIX/current" ] && [ ! -L "$OPT_PREFIX/current" ] \
+        && { { [ ! -e "$OPT_PREFIX/install-receipt" ] && [ ! -L "$OPT_PREFIX/install-receipt" ]; } || resume_native_removal; }; then
+        # The menu and bundles are resolved after catalogue verification.
+        # Admit one pending role now, then require it in the selected tree.
+        if pq_receipt_has_section "$ipm_tree_rcpt" component:journal; then
+            PQ_DESKTOP_PENDING=journal
+        else
+            PQ_DESKTOP_PENDING=cli
+        fi
+        if [ "$OPT_UNINSTALL" -eq 1 ]; then
+            [ "$OPT_COMPONENTS" = "$PQ_DESKTOP_PENDING" ] || desktop_verifier_missing
+            if [ -e "$OPT_PREFIX/versions" ] || [ -L "$OPT_PREFIX/versions" ]; then
+                resume_native_removal || desktop_verifier_missing
+                RESUME_NATIVE_REMOVAL=1
+            fi
+        fi
+        ipm_pv_rc=0
+        pq_find_package_owned_verifier || ipm_pv_rc=$?
+        PQ_DESKTOP=$(installed_desktop_verifier) || desktop_verifier_missing
+    elif [ "$ipm_tree_records_journal" -eq 0 ] && [ "$ipm_pv_rc" -eq 1 ] \
+        && [ "$ipm_pkg_rcpt_present" -eq 0 ] && [ -z "$ipm_standalone_jprefix" ] \
+        && [ -f "$ipm_tree_rcpt" ] && pq_receipt_has_section "$ipm_tree_rcpt" component:desktop \
+        && { [ "$ipm_explicit" -eq 1 ] || [ "$ipm_hard_detected" -eq 1 ]; } \
+        && { [ "$TEST_SEAM" -eq 0 ] || [ "$ipm_explicit" -eq 0 ] || [ "$OPT_ROUTE_EXPLICIT" -eq 1 ]; }; then
+        PQ_DESKTOP=$(installed_desktop_verifier) || desktop_verifier_missing
+        if [ "$ipm_explicit" -eq 1 ]; then
+            if ! { [ "$pa_duplicate" -eq 0 ] && [ "$OPT_PQ_VERIFIER" = "$PQ_DESKTOP" ] && [ "$OPT_UPGRADE" -eq 1 ] \
+                && [ "$OPT_COMPONENTS" = desktop ] && [ "$OPT_ROUTE_EXPLICIT" -eq 1 ] \
+                && [ "$OPT_PREFIX_EXPLICIT" -eq 1 ] && [ "$OPT_NON_INTERACTIVE" -eq 1 ] \
+                && [ "$OPT_JSON" -eq 1 ] && [ "$OPT_NO_PATH" -eq 1 ] && [ -n "$OPT_VERSION" ] \
+                && [ -n "$OPT_PQ_STATE_DIR" ] && [ "$OPT_YES" -eq 0 ] && [ "$OPT_LIST" -eq 0 ] \
+                && [ "$OPT_DRY_RUN" -eq 0 ] && [ "$OPT_CONFIRM_PACKAGE_COMMAND" -eq 0 ] \
+                && [ -z "$OPT_NO_START_COMPONENTS" ] \
+                && [ "$OPT_NO_START" = "$(receipt_value "$ipm_tree_rcpt" component:desktop no_start)" ]; }; then
+                desktop_verifier_missing
+            fi
+        fi
+    fi
+
     if [ "$ipm_explicit" -eq 1 ]; then
         if [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
             report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
@@ -2805,7 +3253,10 @@ init_pq_mode() {
         # Bind explicit --pq-verifier to the verified installed verifier identity.
         ipm_bound_tree_prefix=""
         ipm_bound_tree_lane=""
-        if [ "$ipm_pv_rc" -eq 0 ]; then
+        if [ -n "$PQ_DESKTOP" ]; then
+            [ "$PQ_VERIFIER" = "$PQ_DESKTOP" ] || desktop_verifier_missing
+            ipm_is_pkg_ctx=1
+        elif [ "$ipm_pv_rc" -eq 0 ]; then
             pq_pkg_owns_verifier_path "$PQ_VERIFIER" "$IPMV_ROUTE" \
                 || report_exit "refusal" "verifier-missing" "@{installer-installed-update-verifier-could-not-be-confirmed:d ["solstone"]}@"
         elif [ "$ipm_pv_rc" -eq 3 ]; then
@@ -2904,7 +3355,11 @@ init_pq_mode() {
     if [ "$ipm_hard_detected" -ne 0 ] && [ "$ipm_requires_prod_origin" -eq 1 ] && [ "$OPT_ORIGIN" != "https://updates.solstone.app" ]; then
         report_exit "refusal" "origin-invalid" "@{installer-production-installer-origin-must-be:d ["https://updates.solstone.app"]}@"
     fi
-    if [ -n "$ipm_locked_pkg_verifier" ]; then
+    if [ -n "$PQ_DESKTOP" ]; then
+        PQ_VERIFIER=$PQ_DESKTOP
+    elif [ -n "$PQ_RECOVERED" ]; then
+        PQ_VERIFIER="$PQ_RECOVERED"
+    elif [ -n "$ipm_locked_pkg_verifier" ]; then
         PQ_VERIFIER="$ipm_locked_pkg_verifier"
     else
         PQ_VERIFIER=$(pq_find_installed_verifier "$ipm_recorded_jprefix" "$ipm_standalone_jprefix") \
@@ -4948,6 +5403,15 @@ preflight_journal_downgrade() {
         pjd_desktop_version=$(cat "${manifest_dir}/components/desktop/version")
     fi
 
+    if [ -n "$PQ_RECOVERED" ]; then
+        if coordinate_is_older "$RESOLVED_VERSION" "$drf_floor"; then
+            report_exit refusal downgrade-refused "@{installer-downgrade-refused:d ["$RESOLVED_VERSION", "$drf_floor", "--version"]}@"
+        fi
+        if [ -z "$pjd_desktop_version" ] || semver_is_older "$pjd_desktop_version" "$drf_version"; then
+            report_exit refusal downgrade-refused "@{installer-downgrade-refused:d ["$pjd_desktop_version", "$drf_version", "--version"]}@"
+        fi
+    fi
+
     # Check recorded platform coordinates on existing tree and package receipts.
     pjd_tree_rcpt=$(tree_receipt_path)
     if [ -f "$pjd_tree_rcpt" ] && [ ! -L "$pjd_tree_rcpt" ] && [ -r "$pjd_tree_rcpt" ]; then
@@ -5274,6 +5738,9 @@ tree_component_converged() {
     tc_version=$(cat "${tc_manifest_dir}/components/${tc_component}/version")
     tc_expected_sha=$(cat "${tc_manifest_dir}/components/${tc_component}/arches/${HOST_ARCH}/tree/executable/sha256")
     tc_archive_sha=$(cat "${tc_manifest_dir}/components/${tc_component}/arches/${HOST_ARCH}/tree/sha256")
+    if [ "$tc_component" = desktop ]; then
+        [ "$(receipt_value "$tc_receipt" "$tc_section" archive_sha256 2>/dev/null || true)" = "$tc_archive_sha" ] || return 1
+    fi
     tc_digest12=$(printf "%s" "$tc_archive_sha" | cut -c1-12)
     tc_current_target="${tc_version}-${tc_digest12}"
     tc_exec_name=$(cat "${tc_manifest_dir}/components/${tc_component}/arches/${HOST_ARCH}/tree/executable/name")
@@ -6247,7 +6714,13 @@ SOLSTONE_HELP
 
 parse_args() {
     for arg do [ "$arg" != --json ] || OPT_JSON=1; done
+    pa_seen=""
+    pa_duplicate=0
     while [ "$#" -gt 0 ]; do
+        pa_key=${1%%=*}
+        if [ "$pa_key" = --all ]; then pa_key=--components; fi
+        case " $pa_seen " in *" $pa_key "*) pa_duplicate=1 ;; esac
+        pa_seen="$pa_seen $pa_key"
         case "$1" in
             --components=|--no-start-components=|--lane=|--version=|--route=|--prefix=|--origin=|--pq-verifier=|--pq-trust=|--pq-offer=|--pq-state-dir=)
                 report_exit refusal missing-value "@{installer-needs-a-value-see:d ["${1%=}", "--help"]}@"
@@ -6869,6 +7342,7 @@ run_tree_component() {
             comp_digest12=$(printf "%s" "$comp_archive_sha" | cut -c1-12)
             comp_current_target="${comp_version}-${comp_digest12}"
             comp_dest="${OPT_PREFIX}/opt/solstone/${comp}/${comp_current_target}"
+            comp_identical=0
             if [ ! -e "$comp_root" ] && [ ! -L "$comp_root" ]; then
                 TREE_CREATED_ROOT="$comp_root"
             fi
@@ -6885,6 +7359,7 @@ run_tree_component() {
                     if ! diff -qr --no-dereference -- "$comp_recheck" "$comp_dest" >/dev/null 2>&1; then
                         report_exit refusal digest-mismatch "@{installer-could-not-verify-the-installed-files-against:d ["$comp"]}@"
                     fi
+                    comp_identical=1
                 else
                     mkdir -p "$comp_root" || report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
                     comp_fresh="${comp_root}/.${comp_current_target}.stage.$$"
@@ -6978,10 +7453,19 @@ run_tree_component() {
                 tree_mutation_failure "handler-missing" "@{installer-install-handler-is-missing-for:d ["$comp"]}@"
             fi
             chmod 0755 "$handler_bin" || tree_mutation_failure "handler-failed" "@{installer-could-not-make-the-install-handler-executable:d ["$comp"]}@"
+            # A new verification layer or installer revision can require a full
+            # archive check while leaving every installed byte unchanged.
+            comp_skip_service=$OPT_NO_START
+            if [ "$comp" = desktop ] && [ "$comp_identical" -eq 1 ] \
+                && [ -f "$HOME/.config/systemd/user/solstone-linux.service" ] \
+                && [ "$(readlink "$symlink_target" 2>/dev/null || true)" = "$comp_current/$exec_relpath" ] \
+                && [ "$(receipt_value "$receipt_file" component:desktop no_start 2>/dev/null || true)" = 0 ]; then
+                comp_skip_service=1
+            fi
             set -- --prefix "$OPT_PREFIX" --binary "$exec_path" --route tree --role "$comp"
-            [ "$OPT_NO_START" -eq 0 ] || set -- "$@" --no-start
+            [ "$comp_skip_service" -eq 0 ] || set -- "$@" --no-start
             [ "$OPT_NO_PATH" -eq 0 ] || set -- "$@" --no-path
-            if [ "$OPT_NO_START" -eq 0 ]; then
+            if [ "$comp_skip_service" -eq 0 ]; then
                 printf '%s\n' "$exec_path" > "${SCRATCH_DIR}/handler-rollback/prepared-${comp}" \
                     || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
             fi
@@ -7093,6 +7577,7 @@ run_tree_component() {
                 c_public="${OPT_PREFIX}/bin/${c_exec_name}"
                 c_rel=${c_public:+$(readlink "$c_public")}
                 c_rel=${c_rel#"${c_current}/"}
+                if [ "$comp" = desktop ]; then printf "archive_sha256=%s\n" "$c_archive_sha"; fi
                 printf "executable_sha256=%s\n" "$c_exec_sha"
                 printf "executable_relpath=%s\n" "$c_rel"
                 printf "current=%s\n" "$c_current"
@@ -7498,6 +7983,14 @@ uninstall_tree_component() {
         UNCHANGED_COMPONENTS="${UNCHANGED_COMPONENTS}${UNCHANGED_COMPONENTS:+ }${utc_component}"
         return 0
     fi
+    if [ "$RESUME_NATIVE_REMOVAL" -eq 1 ] && [ "$utc_component" = "$PQ_DESKTOP_PENDING" ]; then
+        resume_native_removal || desktop_verifier_missing
+        TREE_STATE_PRESENT=1
+    fi
+    if [ "$utc_component" = desktop ] && [ -n "$PQ_RECOVERED" ]; then
+        check_desktop_removal || desktop_recovery_missing
+        TREE_STATE_PRESENT=1
+    fi
     if [ "$TREE_STATE_PRESENT" -eq 0 ]; then
         publish_tree_uninstall_receipt "$utc_component"
         REMOVED_COMPONENTS="${REMOVED_COMPONENTS}${REMOVED_COMPONENTS:+ }${utc_component}"
@@ -7509,20 +8002,31 @@ uninstall_tree_component() {
     else
         utc_handlers="${BUNDLED_RUNTIME}/handlers"
     fi
-    case "$utc_component" in
-        journal)
+    # The public pointer is removed only after service cleanup succeeds.
+    # A verified retry past that point may have lost the executable too.
+    case "$utc_component:$PQ_RECOVERED" in
+        desktop:?*) ;;
+        journal:*)
             utc_journal=$(installed_journal_launcher "$TREE_JOURNAL_VERSION" "${JOURNAL_PREFIX:-$OPT_PREFIX}/current/bin")
             if [ -x "$utc_journal" ] && ! run_installed_journal "${utc_journal%/*}" "$TREE_JOURNAL_VERSION" setup --clean-uninstall --yes --installer-transaction >&2; then
                 report_exit "refusal" "handler-failed" "@{installer-journal-clean-uninstall-failed:d}@"
             fi
             ;;
-        desktop|tmux)
+        desktop:*|tmux:*)
             utc_receipt=$(tree_receipt_path)
             utc_target=$(receipt_value "$utc_receipt" "component:${utc_component}" current_target)
             utc_rel=$(receipt_value "$utc_receipt" "component:${utc_component}" executable_relpath)
             utc_binary="${OPT_PREFIX}/opt/solstone/${utc_component}/${utc_target}/${utc_rel}"
             [ -x "$utc_binary" ] \
                 || report_exit "refusal" "handler-missing" "@{installer-selected-binary-is-unavailable-for-service-removal:d ["$utc_component"]}@"
+            if [ "$utc_component" = desktop ]; then
+                if [ -n "$PQ_DESKTOP" ]; then
+                    save_desktop_identity || desktop_recovery_missing
+                fi
+                if [ "$DESKTOP_AUTO" = detach ]; then
+                    detach_update_timer desktop || report_exit refusal handler-failed "@{installer-service-removal-failed-for:d ["desktop"]}@"
+                fi
+            fi
             utc_handler="${utc_handlers}/${utc_component}/v1/uninstall-${utc_component}-service"
             if [ -f "$utc_handler" ]; then
                 chmod 0755 "$utc_handler" || report_exit "refusal" "handler-failed" "@{installer-could-not-make-the-uninstall-handler-executable:d ["$utc_component"]}@"
@@ -7542,9 +8046,28 @@ uninstall_tree_component() {
             if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_FAIL_TREE_UNINSTALL_AFTER_PUBLIC:-}" = "$utc_component" ]; then
                 report_exit "refusal" "remove-failed" "@{installer-injected-tree-uninstall-interruption:d}@"
             fi
+            utc_mark=""
+            case "$DESKTOP_AUTO" in
+                restore|detach-native)
+                    if [ "$PQ_ACTIVE" -eq 1 ] && [ "${JOURNAL_PREFIX:-$OPT_PREFIX}" = "$OPT_PREFIX" ]; then
+                        utc_mark="$ipm_data_dir/native-removal"
+                        if [ "$RESUME_NATIVE_REMOVAL" -eq 0 ]; then
+                            [ -L "$OPT_PREFIX/current" ] || desktop_verifier_missing
+                            [ -f "$OPT_PREFIX/install-receipt" ] || desktop_verifier_missing
+                            utc_tmp=$(mktemp "$utc_mark.XXXXXX") || desktop_verifier_missing
+                            native_removal_identity >"$utc_tmp" || desktop_verifier_missing
+                            mv -Tf "$utc_tmp" "$utc_mark" || desktop_verifier_missing
+                        fi
+                    fi
+                    ;;
+            esac
             rm -f "${JOURNAL_PREFIX:-$OPT_PREFIX}/current" "${JOURNAL_PREFIX:-$OPT_PREFIX}/install-receipt" \
                 || report_exit "refusal" "remove-failed" "@{installer-could-not-remove-journal-ownership-pointers:d}@"
+            if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_FAIL_BEFORE_VERSIONS:-}" = "$utc_component" ]; then
+                report_exit "refusal" "remove-failed" "@{installer-injected-tree-uninstall-interruption:d}@"
+            fi
             rm -rf "${JOURNAL_PREFIX:-$OPT_PREFIX}/versions" || report_exit "refusal" "remove-failed" "@{installer-could-not-remove-journal-payload-versions:d}@"
+            if [ -n "$utc_mark" ]; then rm -f "$utc_mark"; fi
             remove_journal_path_blocks "${JOURNAL_PREFIX:-$OPT_PREFIX}" \
                 || report_exit "refusal" "remove-failed" "@{installer-could-not-remove-the-journal-s-path:d ["PATH"]}@"
             ;;
@@ -7553,6 +8076,11 @@ uninstall_tree_component() {
             utc_public=$(receipt_value "$utc_receipt" "component:${utc_component}" public_path)
             utc_current=$(receipt_value "$utc_receipt" "component:${utc_component}" current)
             utc_root="${OPT_PREFIX}/opt/solstone/${utc_component}"
+            if [ "$utc_component" = desktop ] && [ -n "$PQ_DESKTOP" ]; then
+                utc_ids=$(mktemp "$ipm_data_dir/.desktop-removal.XXXXXX") || desktop_recovery_missing
+                desktop_removal_ids >"$utc_ids" || desktop_recovery_missing
+                    mv -Tf "$utc_ids" "$ipm_data_dir/desktop-removal" || desktop_recovery_missing
+            fi
             rm -f "$utc_public" || report_exit "refusal" "remove-failed" "@{installer-could-not-remove-the-public-pointer:d ["$utc_component"]}@"
             if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_FAIL_TREE_UNINSTALL_AFTER_PUBLIC:-}" = "$utc_component" ]; then
                 report_exit "refusal" "remove-failed" "@{installer-injected-tree-uninstall-interruption:d}@"
@@ -7562,6 +8090,9 @@ uninstall_tree_component() {
             ;;
     esac
     publish_tree_uninstall_receipt "$utc_component"
+    if [ "$utc_component" = desktop ] && [ -n "$ipm_data_dir" ] && { [ -n "$PQ_DESKTOP" ] || [ -n "$PQ_RECOVERED" ]; }; then
+        rm -f "$ipm_data_dir/desktop-removal"
+    fi
     REMOVED_COMPONENTS="${REMOVED_COMPONENTS}${REMOVED_COMPONENTS:+ }${utc_component}"
     SUCCEEDED_COMPONENTS="${SUCCEEDED_COMPONENTS}${SUCCEEDED_COMPONENTS:+ }${utc_component}"
 }
@@ -8139,6 +8670,11 @@ tmux_move_finish() {
 
 run_uninstall() {
     manifest_dir="${SCRATCH_DIR}/manifest"
+    case "$DESKTOP_AUTO" in
+        restore|detach-native|detach-both)
+            detach_update_timer journal || report_exit refusal handler-failed "@{installer-service-removal-failed-for:d ["journal"]}@"
+            ;;
+    esac
     for comp in $TREE_SELECTED_COMPONENTS; do
         uninstall_tree_component "$comp"
     done
@@ -8150,6 +8686,9 @@ run_uninstall() {
         done
     fi
     settle_empty_package_receipt
+    if [ "$DESKTOP_AUTO" = restore ] && [ "$(cat "$pdu_choice" 2>/dev/null || true)" = on ]; then
+        enable_desktop_updates
+    fi
     report_exit "success" "uninstalled" "@{installer-selected-components-uninstalled-successfully:d}@"
 }
 
@@ -8690,6 +9229,13 @@ main() {
         OPT_ROUTE="tree"
     fi
 
+    if [ -n "$PQ_DESKTOP_PENDING" ]; then
+        case " $TREE_SELECTED_COMPONENTS " in
+            *" $PQ_DESKTOP_PENDING "*) ;;
+            *) desktop_verifier_missing ;;
+        esac
+    fi
+
     # 8. Check if target route variants exist in manifest
     for comp in $SELECTED_COMPONENTS; do
         if [ "$comp" = "cli" ]; then
@@ -8812,7 +9358,17 @@ main() {
     init_bundled_runtime
     [ -z "$PACKAGE_SELECTED_COMPONENTS" ] || init_package_helper
     acquire_installer_locks
+    if [ -n "$PQ_RECOVERED" ]; then
+        desktop_recovery_context || desktop_recovery_missing
+        [ "$PQ_RECOVERY_DIGEST" = "$(digest_file "$PQ_RECOVERY_FILE")" ] || desktop_recovery_missing
+    fi
+    if [ -n "$PQ_DESKTOP" ]; then
+        if [ -n "$PACKAGE_SELECTED_COMPONENTS" ] || [ "$PQ_DESKTOP" != "$(installed_desktop_verifier)" ]; then
+            desktop_verifier_missing
+        fi
+    fi
     preflight_journal_downgrade
+    prepare_desktop_updates
     if [ "$OPT_UNINSTALL" -eq 1 ]; then
         run_uninstall
     fi
@@ -8858,6 +9414,9 @@ main() {
         case " $UNCHANGED_COMPONENTS " in *" $comp "*) continue ;; esac
         prune_app_versions "$comp"
     done
+    if [ -n "$PQ_RECOVERED" ]; then
+        rm -f "$PQ_RECOVERY_FILE" || desktop_recovery_missing
+    fi
     enable_automatic_updates
 
     report_exit "success" "${MOVE_ROOT_CODE:-installed}" "${MOVE_ROOT_MESSAGE:-@{installer-all-selected-components-installed-successfully:b}@}"

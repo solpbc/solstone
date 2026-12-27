@@ -82,6 +82,12 @@ sh install.sh --components tmux --uninstall --dry-run --json
 sh install.sh --components tmux --uninstall --non-interactive --json
 ```
 
+from installer revision 37, a new copy of the solstone app installed on its own in your home folder checks once a day and installs available updates automatically. you can use a journal on another computer. to leave updates off, add `--no-auto-update` or `--no-start` when you install.
+
+run `solstone-linux update --automatic status` to see whether automatic updates are on. use `on` or `off` in place of `status` to change it. if you installed just the app in your home folder with an earlier installer revision, run the installer once with `--components desktop --upgrade` before turning updates on.
+
+if you installed with `--no-path`, use `~/.local/bin/solstone-linux` in place of `solstone-linux`. with a custom `--prefix`, use `bin/solstone-linux` under that folder. if the installer couldn't turn on updates or the app paused them after two failed attempts, run `solstone-linux update --automatic on` to resume daily checks. the app checks the signature before installing an update.
+
 from journal 2.0.82, a new journal on the tree route updates itself once a day, and the installer says so when it finishes. with `--no-start` or `--no-auto-update` it stays off, and the journal's status pane asks once. `solstone update --automatic on`, `off` or `status` changes or shows it later. an automatic update never restarts the journal. with `desktop`, the solstone app updates too, and a running app restarts only when it changed. running the installer again leaves a solstone app that didn't change as it was, running or quit.
 
 include the same `--prefix` for a custom tree. repeat `--no-start` and `--no-path` if those policies should continue. removal keeps journal data and does not remove unrelated packages or their dependencies.

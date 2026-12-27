@@ -287,7 +287,7 @@ installer-latest-platform-version-is-invalid = Latest platform version is invali
 installer-latest-version-response-is-malformed = Latest version response is malformed
 installer-leave-service-setup-start-to-you = leave service setup/start to you
 installer-leave-shell-configuration-to-you = leave shell { $arg1 } configuration to you
-installer-linux-a-new-journal-does-not-update = linux: new default-route journal installs do not turn on daily automatic updates
+installer-linux-a-new-journal-does-not-update = linux: leave daily updates off for a new app or journal in your home folder
 installer-linux-requires-or-and = Linux requires { $arg1 } or { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 }, and { $arg6 }.
 installer-list-the-signed-release-catalogue = list the signed release catalogue
 installer-macos-did-not-accept-the-downloaded-app = macos did not accept the downloaded { $arg1 }
@@ -568,3 +568,7 @@ installer-your-journal-updates-itself-once-a-day = your journal updates itself: 
 installer-your-journal-was-updated-where-it-is = { $arg1 }. Your journal was updated where it is, in { $arg2 }, but this installer did not take it over. Once the problem above is fixed, run the same { $arg3 } command again.
 installer-your-package-manager = your package manager
 
+installer-desktop-automatic-on = the solstone app checks for updates once a day and installs them in the background. to turn this off, run { $arg1 }
+installer-desktop-automatic-failed = the installer couldn't confirm that daily updates are on. to turn them on, run { $arg1 }
+installer-desktop-recovery = the installer couldn't confirm the last copy of the app. to reinstall the app first, use { $arg1 }. if that fails, visit support.solstone.app.
+installer-desktop-transfer-failed = the installer couldn't confirm that daily updates are on. run the same install command again to retry.

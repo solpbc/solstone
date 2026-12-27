@@ -2396,6 +2396,14 @@
         "zh-Hans": "85455c39d64024fef25a9fadda836c9d5e372b9ee3cfaec0909d303c175e9fcf"
       }
     },
+    "installer-desktop-automatic-failed": {
+      "source": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+      "translations": {}
+    },
+    "installer-desktop-automatic-on": {
+      "source": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+      "translations": {}
+    },
     "installer-desktop-cargo-lock-digest-is-invalid": {
       "source": "ada63b5ddedbc43aaccf503c858e91de399e406bbc51602e1027cff6c864d697",
       "translations": {
@@ -2576,6 +2584,10 @@
         "zh-Hans": "c852269f0b2ff79a919eae3564a7b1c372f88c9e7b159d517c5bb8c71ecde721"
       }
     },
+    "installer-desktop-recovery": {
+      "source": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+      "translations": {}
+    },
     "installer-desktop-schema-version-must-be-an-integer": {
       "source": "01adff62816d7dce5ae4efa8c5def4959fff92565c6aae96e03d7f8061eb6cd0",
       "translations": {
@@ -2701,6 +2713,10 @@
         "th": "33425edefa5a6454baa08eb033cee523f98253da386b425642237236c8d76e35",
         "zh-Hans": "33425edefa5a6454baa08eb033cee523f98253da386b425642237236c8d76e35"
       }
+    },
+    "installer-desktop-transfer-failed": {
+      "source": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+      "translations": {}
     },
     "installer-disk-image": {
       "source": "fd8f0bc5d13827fed8f89718881e3638e1344e7755dd5a3957d813d0379c0c84",
@@ -5205,7 +5221,7 @@
       }
     },
     "installer-linux-a-new-journal-does-not-update": {
-      "source": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+      "source": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
       "translations": {
         "de": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
         "es-419": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",

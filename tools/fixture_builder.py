@@ -204,6 +204,12 @@ def build_tiny_natives(
             "#!/bin/sh\n"
             "if [ -n \"${SOLSTONE_DESKTOP_UNLOADABLE:-}\" ]; then echo 'error while loading shared libraries: libgstreamer-1.0.so.0' >&2; exit 127; fi\n"
             "case \"${1:-}\" in\n"
+            "  update)\n"
+            '    [ -z "${SOLSTONE_TEST_OLD_APP:-}" ] || exit 2\n'
+            "    [ -n \"${SOLSTONE_TEST_UPDATE_LOG:-}\" ] || exit 2\n"
+            "    printf '%s\\n' \"$*\" >> \"$SOLSTONE_TEST_UPDATE_LOG\"\n"
+            "    printf '%s\\n' '{\"status\":\"on\",\"success\":true}'\n"
+            "    exit \"${SOLSTONE_TEST_UPDATE_EXIT:-0}\" ;;\n"
             "  install-service|uninstall-service)\n"
             f"    [ -z \"${{SOLSTONE_TEST_SERVICE_LOG:-}}\" ] || printf 'desktop {d_runtime_version} %s\\n' \"$1\" >> \"$SOLSTONE_TEST_SERVICE_LOG\"\n"
             f"    case \"${{SOLSTONE_TEST_SERVICE_FAIL:-}}\" in \"desktop:{d_runtime_version}:$1\") exit 9 ;; esac\n"

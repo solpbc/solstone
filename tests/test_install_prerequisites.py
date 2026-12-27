@@ -331,7 +331,9 @@ class TestLinuxComponentMenu(HermeticInstallerTestCase):
         cls.keys.__exit__(None, None, None)
         cls.tmp.cleanup()
 
-    def run_menu(self, answers: list[bytes], extra_env=None, prompt=b"Select components"):
+    def run_menu(self, answers: list[bytes], extra_env=None, prompt=None):
+        if prompt is None:
+            prompt = self._menu_lines("en-US", "x")[-2].encode()
         case_dir = Path(tempfile.mkdtemp(dir=self.work_dir))
         env = os.environ.copy()
         env["XDG_DATA_HOME"] = str(case_dir / "data")

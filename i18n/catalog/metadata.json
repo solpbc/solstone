@@ -1,4 +1,16 @@
 {
+  "installer-desktop-automatic-failed": {
+    "note": "The command retries setting up the timer. Keep the command or option in arg1 intact."
+  },
+  "installer-desktop-automatic-on": {
+    "note": "The command turns off the new daily app timer. Keep the command or option in arg1 intact."
+  },
+  "installer-desktop-recovery": {
+    "note": "The option selects the app alone during reinstall. Keep the command or option in arg1 intact."
+  },
+  "installer-desktop-transfer-failed": {
+    "note": "After a journal or CLI install when switching the existing daily timer failed. Retrying preserves a pause."
+  },
   "installer-move-solstone-for-tmux-into-the-solstone": {
     "kind": "operational-confirmation",
     "note": "Keep the literal answer tokens. This prompt authorizes a local operation."
