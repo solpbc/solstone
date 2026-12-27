@@ -73,6 +73,12 @@ make ci
 PYTHONPATH=src python3 -m solstone_platform.cli --help
 ```
 
+`python3 -m solstone_platform` now returns the same exit status as
+`python3 -m solstone_platform.cli` for every command. both exit with 0 on
+success, 1 on a refusal and 2 on invalid arguments or other handled errors.
+older versions of the short command returned 0 even after printing a refusal
+or a file error.
+
 ### recutting the linux platform catalogue
 
 schema-2 catalogues use the selected journal version and a positive catalogue
@@ -80,6 +86,9 @@ revision. journal `2.0.33` with revision `1` is published at `2.0.33-r1`.
 a desktop release can advance the revision while keeping that journal
 version and its payloads. a new journal version normally starts at revision `1`.
 historical schema-1 catalogues keep their original bare coordinates.
+`prepare-recut` requires `X.Y.Z-rN` for the new catalogue. use `--replace`
+once for each component you want to update (`journal`, `desktop` or both).
+it refuses bare versions and tmux replacements.
 
 deploy installer revision `8` before promoting the first revised catalogue.
 that reader supports both formats; after promotion, keep a capable reader at
@@ -89,7 +98,7 @@ formats without a catalogue suffix.
 when a published linux component should become the platform default, prepare the
 new catalogue directly from its signed release. the
 [preparation path](src/solstone_platform/recut.py) validates the downloaded
-artifacts, requires every unselected component entry to remain exact, and records
+artifacts, keeps the unselected journal or desktop entry unchanged, and records
 the `latest` version and ETag that publication is allowed to replace.
 a desktop release adds its aarch64 set when it publishes
 `solstone-linux-<version>-linux-aarch64.rust-release-manifest.json` beside the
@@ -106,29 +115,50 @@ export SOLSTONE_R2_BUCKET="<bucket>"
 export AWS_ACCESS_KEY_ID="<access-key-id>"
 export AWS_SECRET_ACCESS_KEY="<secret-access-key>"
 
+out=/var/tmp/solstone-release/platform-2.0.33-r1
 PYTHONPATH=src python3 -m solstone_platform.cli prepare-recut \
   --version 2.0.33-r1 \
   --replace journal=2.0.33 \
-  --out /var/tmp/solstone-release/platform-2.0.33-r1
+  --out "$out"
 ```
 
 inspect `platform.json` and `recut-receipt.json`, and compare the candidate's
 `components` object with the signed base named in the receipt before signing.
-signing remains a separate, explicit production step. retain the prepared files,
-receipt and detached signature before publication so an interrupted attempt can
-retry those exact bytes. publish the
-signed candidate with its receipt:
+signing remains a separate, explicit production step. keep the prepared
+directory, detached catalogue signature and signed authorization files so
+you can retry with the same bytes. the journal bootstrap and the installer
+named in the catalogue are two different files. pass both to `publish`.
+
+this example assumes the current trust bundle, offer, security advisory and
+advisory signature already exist. set the four `prev_*` variables to the
+SHA-256 digests of those published files. set `verifier` to the ML-DSA-65
+verifier and `auth` to the directory holding the new signed files.
+include the matching signed policy whenever you create or change the trust
+bundle. add `--pq-transition FILE` for each applicable root transition.
 
 ```bash
 SOLSTONE_PLATFORM_PRODUCTION=ack PYTHONPATH=src python3 -m solstone_platform.cli publish \
-  --manifest /var/tmp/solstone-release/platform-2.0.33-r1/platform.json \
-  --signature /var/tmp/solstone-release/platform-2.0.33-r1/platform.json.minisig \
-  --journal-dir /var/tmp/solstone-release/platform-2.0.33-r1/journal \
-  --desktop-dir /var/tmp/solstone-release/platform-2.0.33-r1/desktop \
-  --bootstrap-file /var/tmp/solstone-release/platform-2.0.33-r1/bootstrap/solstone-journal-2.0.33-install.sh \
-  --expected-latest-receipt /var/tmp/solstone-release/platform-2.0.33-r1/recut-receipt.json \
+  --manifest "$out/platform.json" \
+  --signature "$out/platform.json.minisig" \
+  --journal-dir "$out/journal" --desktop-dir "$out/desktop" \
+  --bootstrap-file "$out/bootstrap/solstone-journal-2.0.33-install.sh" \
+  --installer-file "$out/installer/install.sh" \
+  --expected-latest-receipt "$out/recut-receipt.json" \
+  --require-pq --pq-verifier-bin "${verifier:?}" \
+  --pq-trust "${auth:?}/trust.cbor" --pq-policy "$auth/policy.cose" \
+  --pq-offer "$auth/offer.cose" \
+  --pq-advisory "$auth/advisory.json" --pq-advisory-sig "$auth/advisory.json.minisig" \
+  --pq-expected-prev-trust-sha256 "${prev_trust:?}" \
+  --pq-expected-prev-offer-sha256 "${prev_offer:?}" \
+  --pq-expected-prev-advisory-sha256 "${prev_advisory:?}" \
+  --pq-expected-prev-advisory-sig-sha256 "${prev_advisory_sig:?}" \
   --acknowledge-production
 ```
+
+for a confirmed absent trust bundle or offer, replace its digest option
+with `--pq-expect-trust-absent` or `--pq-expect-offer-absent`, respectively.
+use `--pq-expect-advisory-absent` in place of both advisory digests only
+when the advisory and its signature are both absent.
 
 if `latest` changed to a different release after preparation, publication
 refuses without adopting the new base. prepare a new candidate from the current

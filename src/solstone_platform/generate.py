@@ -13,7 +13,7 @@ from solstone_platform.ingest import (
     ingest_journal,
     ingest_tmux,
 )
-from solstone_platform.pins import PinSet, embedded_pins
+from solstone_platform.pins import MinisignPin, PinSet, embedded_pins
 from solstone_platform.publish import validate_produced_catalogue
 from solstone_platform.refusals import (
     RELEASE_COHERENCE,
@@ -95,15 +95,12 @@ def generate_platform_manifest(
         # Schema 1 mode
         if version is None or not is_valid_semver(version):
             raise Refusal(VERSION_INVALID, f"invalid platform version: '{version}'")
-        manifest_version = version
-        schema_version = 1
     else:
         # Schema 2 mode
         if version is not None:
             raise Refusal(SCHEMA_INVALID, "version must not be specified when catalogue_revision is set")
         if not is_valid_catalogue_revision(catalogue_revision):
             raise Refusal(SCHEMA_INVALID, f"invalid catalogue_revision: {catalogue_revision}")
-        schema_version = 2
 
     if pins is None:
         pins = embedded_pins()
@@ -113,8 +110,7 @@ def generate_platform_manifest(
     else:
         min_installer_rev = load_minimum_installer_revision(repo_root)
 
-    rf = TMUX_RETIREMENT_FLOOR
-    include_tmux = (min_installer_rev < rf)
+    include_tmux = min_installer_rev < TMUX_RETIREMENT_FLOOR
 
     if include_tmux and tmux_dir is None:
         raise Refusal(SCHEMA_INVALID, "tmux_dir is required for catalogues below the retirement floor")
@@ -132,9 +128,31 @@ def generate_platform_manifest(
         pin=pins.desktop,
     )
 
-    if catalogue_revision is not None:
-        manifest_version = journal_comp.version
+    return _assemble_manifest(
+        journal_comp, desktop_comp, repo_root=repo_root, version=version,
+        catalogue_revision=catalogue_revision, lane=lane, created_unix=created_unix,
+        source_commit=source_commit, platform_key_id=platform_key_id,
+        min_installer_rev=min_installer_rev, installer=installer,
+        tmux=(tmux_dir, pins.tmux) if include_tmux and tmux_dir is not None else None,
+    )
 
+
+def _assemble_manifest(
+    journal_comp: IngestedComponent,
+    desktop_comp: IngestedComponent,
+    *,
+    repo_root: Path,
+    version: Optional[str],
+    catalogue_revision: Optional[int],
+    lane: str,
+    created_unix: int,
+    source_commit: str,
+    platform_key_id: str,
+    min_installer_rev: int,
+    installer: Optional[dict[str, Any]],
+    tmux: Optional[tuple[Path, MinisignPin]] = None,
+) -> bytes:
+    """Build and validate the catalogue from verified journal and desktop inputs."""
     journal_contract = load_handler_contract(repo_root, "journal")
     desktop_contract = load_handler_contract(repo_root, "desktop")
 
@@ -143,19 +161,16 @@ def generate_platform_manifest(
         "desktop": build_component_manifest(desktop_comp, desktop_contract),
     }
 
-    if include_tmux:
-        assert tmux_dir is not None
-        tmux_comp = ingest_tmux(
-            native_dir=tmux_dir,
-            pin=pins.tmux,
-        )
+    if tmux is not None:
+        tmux_dir, tmux_pin = tmux
+        tmux_comp = ingest_tmux(native_dir=tmux_dir, pin=tmux_pin)
         tmux_contract = load_handler_contract(repo_root, "tmux")
         components["tmux"] = build_component_manifest(tmux_comp, tmux_contract)
 
     manifest = {
-        "schema_version": schema_version,
+        "schema_version": 1 if catalogue_revision is None else 2,
         "protocol_version": 1,
-        "version": manifest_version,
+        "version": version if catalogue_revision is None else journal_comp.version,
         "lane": lane,
         "created_unix": created_unix,
         "platform_key_id": platform_key_id,

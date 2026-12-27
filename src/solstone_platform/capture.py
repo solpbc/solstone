@@ -39,10 +39,25 @@ def last_private_parent() -> Optional[Path]:
     return _last_private_parent
 
 
+STREAM_CHUNK_BYTES = 4 * 1024 * 1024
 MAX_TOTAL_ENTRIES = 256
 MAX_AGGREGATE_BYTES = 64 * 1024 * 1024 * 1024  # 64 GiB
 MAX_ARTIFACT_BYTES = 16 * 1024 * 1024 * 1024   # 16 GiB
 MAX_METADATA_BYTES = 4 * 1024 * 1024           # 4 MiB
+
+
+def stream_sha256_and_length(path: Path) -> tuple[str, int]:
+    """Compute (sha256_hex, byte_length) of a file without retaining its full bytes in memory."""
+    h = hashlib.sha256()
+    total = 0
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            h.update(chunk)
+            total += len(chunk)
+    return h.hexdigest(), total
 
 
 def _classify_max_size_by_name(name: str) -> int:

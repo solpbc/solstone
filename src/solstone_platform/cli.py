@@ -184,13 +184,13 @@ def main(argv: list[str] | None = None) -> int:
 
     # prepare-recut subcommand
     p_recut = subparsers.add_parser("prepare-recut", help="Prepare a platform release from published components")
-    p_recut.add_argument("--version", required=True, help="new platform catalogue coordinate (X.Y.Z-rN or bare X.Y.Z)")
+    p_recut.add_argument("--version", required=True, help="New catalogue coordinate X.Y.Z-rN, where X.Y.Z is the selected journal version")
     p_recut.add_argument(
         "--replace",
         action="append",
         default=[],
         metavar="COMPONENT=VERSION",
-        help="Replace journal, desktop, or tmux with an exact published version",
+        help="Replace journal or desktop with an exact published version. Repeat once to replace both.",
     )
     p_recut.add_argument("--out", type=Path, required=True, help="Final prepared release directory")
     p_recut.add_argument("--created-unix", type=int, help="Fixed creation epoch for deterministic preparation")

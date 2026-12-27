@@ -5,8 +5,11 @@ from contextlib import redirect_stderr
 import io
 import os
 from pathlib import Path
+import runpy
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from solstone_platform.cli import main, read_passphrase_file
 from solstone_platform.refusals import PASSPHRASE_SOURCE_INVALID, Refusal
@@ -57,6 +60,15 @@ class TestPassphraseFile(unittest.TestCase):
             with self.assertRaises(Refusal) as ctx:
                 read_passphrase_file(path)
             self.assertEqual(ctx.exception.name, PASSPHRASE_SOURCE_INVALID)
+
+
+class TestPackageLauncher(unittest.TestCase):
+    def test_refusal_reaches_the_process_exit(self):
+        argv = ["solstone_platform", "prepare-recut", "--version", "2.0.6-r2",
+                "--replace", "desktop=2.0.38", "--replace", "desktop=2.0.39", "--out", "unused"]
+        with patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as result:
+            runpy.run_module("solstone_platform", run_name="__main__")
+        self.assertEqual(result.exception.code, 1)
 
 
 class TestProductionCliGate(unittest.TestCase):

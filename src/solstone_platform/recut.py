@@ -22,12 +22,12 @@ import urllib.error
 import urllib.request
 
 from solstone_platform.canonical import canonical_json_bytes, parse_json_strict
-from solstone_platform.capture import MAX_AGGREGATE_BYTES, MAX_ARTIFACT_BYTES, MAX_METADATA_BYTES
+from solstone_platform.capture import MAX_AGGREGATE_BYTES, MAX_ARTIFACT_BYTES, MAX_METADATA_BYTES, stream_sha256_and_length
 from solstone_platform.destination import Destination
-from solstone_platform.generate import generate_platform_manifest
-from solstone_platform.ingest import ingest_desktop, ingest_journal, ingest_tmux, verify_minisign_signature
+from solstone_platform.generate import _assemble_manifest
+from solstone_platform.ingest import ingest_desktop, ingest_journal, verify_minisign_signature
 from solstone_platform.pins import embedded_pins, require_production_platform_pin
-from solstone_platform.publish import compare_semver, validate_produced_catalogue
+from solstone_platform.publish import compare_semver
 from solstone_platform.refusals import (
     CAPTURE_SIZE_LIMIT_EXCEEDED,
     HTTP_3XX,
@@ -36,7 +36,6 @@ from solstone_platform.refusals import (
     RELEASE_COHERENCE,
     SCHEMA_INVALID,
     UNSAFE_FILENAME,
-    VERSION_INVALID,
     Refusal,
 )
 from solstone_platform.schema import (
@@ -80,7 +79,7 @@ class _Downloader:
         self.sources: list[dict[str, Any]] = []
 
     def fetch(self, url: str, destination: Path, *, artifact: bool = False, optional: bool = False) -> bytes | None:
-        """Fetch exact bytes; with optional, an HTTP 404 alone returns None and records nothing."""
+        """Record each download and return metadata bytes. Only an optional 404 skips the file."""
         started = time.monotonic()
         limit = MAX_ARTIFACT_BYTES if artifact else MAX_METADATA_BYTES
         request = urllib.request.Request(url, headers={"User-Agent": "solstone-platform-recut/1"})
@@ -135,8 +134,8 @@ class _Downloader:
             raise Refusal(HTTP_TRUNCATED_2XX, f"download length mismatch for {url}: {observed} vs {declared}")
         self.total += observed
         digest = hasher.hexdigest()
-        self.sources.append({"url": url, "path": "", "sha256": digest, "bytes": observed})
-        return destination.read_bytes()
+        self.sources.append({"url": url, "path": str(destination), "sha256": digest, "bytes": observed})
+        return None if artifact else destination.read_bytes()
 
 
 def _git_identity(repo_root: Path) -> str:
@@ -164,13 +163,6 @@ def _git_identity(repo_root: Path) -> str:
     return commit
 
 
-def _write_remote(downloader: _Downloader, url: str, path: Path, *, artifact: bool = False, optional: bool = False) -> bytes | None:
-    data = downloader.fetch(url, path, artifact=artifact, optional=optional)
-    if data is not None:
-        downloader.sources[-1]["path"] = str(path)
-    return data
-
-
 def _download_journal(d: _Downloader, root: Path, version: str, prefix: str) -> Path:
     out = root / "journal"
     bootstrap_name = f"solstone-journal-{version}-install.sh"
@@ -179,8 +171,8 @@ def _download_journal(d: _Downloader, root: Path, version: str, prefix: str) -> 
         arch_dir = out / target
         stem = f"solstone-journal-{version}-{target}"
         manifest_name = f"{stem}.manifest.json"
-        manifest = _write_remote(d, f"{prefix}/{manifest_name}", arch_dir / manifest_name)
-        _write_remote(d, f"{prefix}/{manifest_name}.minisig", arch_dir / f"{manifest_name}.minisig")
+        manifest = d.fetch(f"{prefix}/{manifest_name}", arch_dir / manifest_name)
+        d.fetch(f"{prefix}/{manifest_name}.minisig", arch_dir / f"{manifest_name}.minisig")
         obj = parse_json_strict(manifest)
         files = obj.get("files") if isinstance(obj, dict) else None
         if not isinstance(files, dict):
@@ -189,7 +181,7 @@ def _download_journal(d: _Downloader, root: Path, version: str, prefix: str) -> 
             _safe_name(name)
             if name == bootstrap_name:
                 continue
-            _write_remote(d, f"{prefix}/{name}", arch_dir / name, artifact=name.endswith((".tar.gz", ".deb", ".rpm")))
+            d.fetch(f"{prefix}/{name}", arch_dir / name, artifact=name.endswith((".tar.gz", ".deb", ".rpm")))
     return out
 
 
@@ -201,10 +193,10 @@ def _download_desktop(d: _Downloader, root: Path, version: str, prefix: str, bas
         if not required and not probe:
             continue
         name = f"solstone-linux-{version}-{get_target_mapping(arch).native_target}.rust-release-manifest.json"
-        manifest = _write_remote(d, f"{prefix}/{name}", out / name, optional=not required)
+        manifest = d.fetch(f"{prefix}/{name}", out / name, optional=not required)
         if manifest is None:
             continue
-        _write_remote(d, f"{prefix}/{name}.minisig", out / f"{name}.minisig")
+        d.fetch(f"{prefix}/{name}.minisig", out / f"{name}.minisig")
         obj = parse_json_strict(manifest)
         artifacts = obj.get("artifacts") if isinstance(obj, dict) else None
         if not isinstance(artifacts, list):
@@ -213,29 +205,7 @@ def _download_desktop(d: _Downloader, root: Path, version: str, prefix: str, bas
             if not isinstance(item, dict) or not isinstance(item.get("path"), str):
                 raise Refusal(RELEASE_COHERENCE, "desktop manifest has invalid artifact entry")
             artifact = _safe_name(item["path"])
-            _write_remote(d, f"{prefix}/{artifact}", out / artifact, artifact=True)
-    return out
-
-
-def _download_tmux(d: _Downloader, root: Path, version: str, prefix: str) -> Path:
-    out = root / "tmux"
-    _write_remote(d, f"{prefix}/SHA256SUMS", out / "SHA256SUMS")
-    _write_remote(d, f"{prefix}/SHA256SUMS.minisig", out / "SHA256SUMS.minisig")
-    names: set[str] = set()
-    for arch in ("x86_64", "aarch64"):
-        target = get_target_mapping(arch).musl_target
-        target_name = f"solstone-tmux-{version}-{target}.target.json"
-        raw = _write_remote(d, f"{prefix}/{target_name}", out / target_name)
-        obj = parse_json_strict(raw)
-        artifacts = obj.get("artifacts") if isinstance(obj, dict) else None
-        if not isinstance(artifacts, list):
-            raise Refusal(RELEASE_COHERENCE, f"tmux target {target_name} has no artifacts list")
-        for item in artifacts:
-            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
-                raise Refusal(RELEASE_COHERENCE, "tmux target has invalid artifact entry")
-            names.add(_safe_name(item["name"]))
-    for name in sorted(names):
-        _write_remote(d, f"{prefix}/{name}", out / name, artifact=True)
+            d.fetch(f"{prefix}/{artifact}", out / artifact, artifact=True)
     return out
 
 
@@ -255,7 +225,7 @@ def _prepare_installer_copy(d: _Downloader, stage: Path, repo_root: Path, instal
     that differs from reviewed source is never signed for an unattended run.
     """
     copy_path = stage / "installer" / INSTALLER_COPY_FILENAME
-    served = _write_remote(d, installer_url, copy_path)
+    served = d.fetch(installer_url, copy_path)
     spec = importlib.util.spec_from_file_location("solstone_recut_build_installer", repo_root / "tools" / "build_installer.py")
     if spec is None or spec.loader is None:
         raise Refusal(RELEASE_COHERENCE, "could not load the installer build")
@@ -295,11 +265,11 @@ def _file_inventory(root: Path) -> list[dict[str, Any]]:
         if path.is_symlink() or (not path.is_dir() and not path.is_file()):
             raise Refusal(UNSAFE_FILENAME, f"non-regular prepared path: {path}")
         if path.is_file():
-            data = path.read_bytes()
+            digest, size = stream_sha256_and_length(path)
             result.append({
                 "path": str(path.relative_to(root)),
-                "sha256": hashlib.sha256(data).hexdigest(),
-                "bytes": len(data),
+                "sha256": digest,
+                "bytes": size,
             })
     return result
 
@@ -381,8 +351,6 @@ def prepare_recut(
                 f"desktop version {desktop_ver_to_check} is older than terminal capture desktop minimum {min_desktop_text}",
             )
 
-    retire_tmux = base_has_tmux
-    if retire_tmux:
         stamped_floor = TMUX_RETIREMENT_FLOOR
     else:
         stamped_floor = base_obj["minimum_installer_revision"]
@@ -429,7 +397,7 @@ def prepare_recut(
         ):
             raise Refusal(RELEASE_COHERENCE, "base platform coordinate does not match signed manifest")
 
-        active_components = ["journal", "desktop"] if (retire_tmux or not base_has_tmux) else ["journal", "desktop", "tmux"]
+        active_components = ("journal", "desktop")
         component_versions = {name: base_obj["components"][name]["version"] for name in active_components}
         for name, replacement in replacements.items():
             if compare_semver(replacement, component_versions[name]) <= 0:
@@ -437,7 +405,7 @@ def prepare_recut(
             component_versions[name] = replacement
 
         cand_core_str = f"{cand_triple[0]}.{cand_triple[1]}.{cand_triple[2]}"
-        if cand_rev is not None and component_versions["journal"] != cand_core_str:
+        if component_versions["journal"] != cand_core_str:
             raise Refusal(RELEASE_COHERENCE, f"candidate catalogue coordinate core '{cand_core_str}' does not match journal version '{component_versions['journal']}'")
 
         downloader = _Downloader()
@@ -449,12 +417,6 @@ def prepare_recut(
         # A replacement desktop must carry every arch the base carried; aarch64 is otherwise optional per release.
         desktop_dir = _download_desktop(downloader, stage, component_versions["desktop"], desktop_prefix,
                                         set(base_obj["components"]["desktop"]["arches"]), "desktop" in replacements)
-        if not retire_tmux and base_has_tmux:
-            tmux_prefix = f"{origin}/solstone-tmux/release/{component_versions['tmux']}" if "tmux" in replacements else base_prefix
-            tmux_dir = _download_tmux(downloader, stage, component_versions["tmux"], tmux_prefix)
-        else:
-            tmux_dir = None
-
         bootstrap_name = f"solstone-journal-{component_versions['journal']}-install.sh"
         bootstrap_url = base_obj["components"]["journal"].get("provenance", {}).get("bootstrap", {}).get("url")
         if "journal" in replacements:
@@ -462,15 +424,13 @@ def prepare_recut(
         if not isinstance(bootstrap_url, str) or bootstrap_url != f"{origin}/solstone-journal/release/{component_versions['journal']}/{bootstrap_name}":
             raise Refusal(RELEASE_COHERENCE, "journal bootstrap provenance URL is not canonical")
         bootstrap_path = stage / "bootstrap" / bootstrap_name
-        _write_remote(downloader, bootstrap_url, bootstrap_path)
+        downloader.fetch(bootstrap_url, bootstrap_path)
 
         installer = _prepare_installer_copy(downloader, stage, repo_root, installer_url)
 
         pins = dest.pinset if is_fixture_dest and dest.pinset is not None else embedded_pins()
-        ingest_journal(journal_dir, "release", origin, bootstrap_path, pins.journal)
-        ingest_desktop(desktop_dir, pins.desktop)
-        if tmux_dir:
-            ingest_tmux(tmux_dir, pins.tmux)
+        journal = ingest_journal(journal_dir, "release", origin, bootstrap_path, pins.journal)
+        desktop = ingest_desktop(desktop_dir, pins.desktop)
 
         if created_unix is not None:
             epoch = int(created_unix)
@@ -478,21 +438,16 @@ def prepare_recut(
             epoch = int(existing_receipt["created_unix"])
         else:
             epoch = int(time.time())
-        manifest = generate_platform_manifest(
-            version=version if cand_rev is None else None,
+        manifest = _assemble_manifest(
+            journal, desktop,
+            version=None,
             catalogue_revision=cand_rev,
             lane="release",
             created_unix=epoch,
             source_commit=source_commit,
             platform_key_id=platform_pin.key_id,
             repo_root=repo_root,
-            journal_dir=journal_dir,
-            desktop_dir=desktop_dir,
-            tmux_dir=tmux_dir,
-            journal_origin=origin,
-            bootstrap_file=bootstrap_path,
-            pins=pins,
-            minimum_installer_revision=stamped_floor,
+            min_installer_rev=stamped_floor,
             installer=installer,
         )
         manifest_path = stage / "platform.json"
@@ -515,9 +470,13 @@ def prepare_recut(
         base_manifest_path.unlink()
         base_sig_path.unlink()
         prepared_files = _file_inventory(stage)
+        prepared = {entry["path"]: entry for entry in prepared_files}
         source_records = []
         for item in downloader.sources:
             relative = str(Path(item["path"]).relative_to(stage))
+            entry = prepared.get(relative)
+            if entry is None or entry["sha256"] != item["sha256"] or entry["bytes"] != item["bytes"]:
+                raise Refusal(RELEASE_COHERENCE, f"download changed during preparation: {relative}")
             source_records.append({**item, "path": relative})
         receipt = {
             "schema_version": 1,
@@ -530,7 +489,7 @@ def prepare_recut(
             "sources": sorted(source_records, key=lambda item: (item["url"], item["path"])),
             "prepared_files": prepared_files,
         }
-        if retire_tmux:
+        if base_has_tmux:
             receipt["retired_components"] = ["tmux"]
         receipt_bytes = canonical_json_bytes(receipt)
         (stage / "recut-receipt.json").write_bytes(receipt_bytes)

@@ -22,6 +22,7 @@ import time
 from typing import Any, Optional, Sequence, Union
 
 from solstone_platform.canonical import parse_json_strict
+from solstone_platform.capture import STREAM_CHUNK_BYTES, stream_sha256_and_length
 from solstone_platform.destination import Destination, ResultStatus
 from solstone_platform.ingest import verify_minisign_signature
 from solstone_platform.pins import (
@@ -85,7 +86,6 @@ MAX_TRUST_BUNDLE_BYTES = 1024 * 1024
 MAX_ADVISORY_BYTES = 64 * 1024
 MAX_ADVISORY_SIG_BYTES = 16 * 1024
 MAX_STAGED_TARGET_BYTES = 16 * 1024 * 1024 * 1024
-STREAM_CHUNK_BYTES = 4 * 1024 * 1024
 
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _REFUSED_RE = re.compile(r"^refused:\s*([a-z0-9-]+):\s*(.*)$")
@@ -175,20 +175,6 @@ def _private_temp_dir(prefix: str) -> Path:
     path = Path(tempfile.mkdtemp(prefix=prefix, dir=_release_tmp_parent()))
     os.chmod(path, 0o700)
     return path
-
-
-def stream_sha256_and_length(path: Path) -> tuple[str, int]:
-    """Compute (sha256_hex, byte_length) of a file without retaining its full bytes in memory."""
-    h = hashlib.sha256()
-    total = 0
-    with path.open("rb") as fh:
-        while True:
-            chunk = fh.read(STREAM_CHUNK_BYTES)
-            if not chunk:
-                break
-            h.update(chunk)
-            total += len(chunk)
-    return h.hexdigest(), total
 
 
 def capture_regular_file_stream(

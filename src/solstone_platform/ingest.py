@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from solstone_platform.archive import scan_variant_archive
 from solstone_platform.canonical import parse_json_strict
+from solstone_platform.capture import stream_sha256_and_length
 from solstone_platform.pins import MinisignPin, PinSet, embedded_pins
 from solstone_platform.refusals import (
     DUPLICATE_KEY,
@@ -33,23 +34,6 @@ from solstone_platform.targets import (
     get_target_mapping,
 )
 from solstone_platform.witness import get_witness
-
-
-_INGEST_HASH_CHUNK_BYTES = 4 * 1024 * 1024
-
-
-def _stream_sha256_and_length(path: Path) -> tuple[str, int]:
-    """Compute (sha256_hex, byte_length) without retaining the whole archive in memory."""
-    h = hashlib.sha256()
-    total = 0
-    with path.open("rb") as fh:
-        while True:
-            chunk = fh.read(_INGEST_HASH_CHUNK_BYTES)
-            if not chunk:
-                break
-            h.update(chunk)
-            total += len(chunk)
-    return h.hexdigest(), total
 
 
 def verify_minisign_signature(pubkey_pin: MinisignPin, message_path: Path, signature_path: Path) -> None:
@@ -476,7 +460,7 @@ def ingest_journal(
             if not file_path.is_file():
                 raise Refusal(INCOMPLETE_VARIANTS, f"missing variant archive {filename} for journal {target_arch}")
 
-            computed_file_sha, file_size = _stream_sha256_and_length(file_path)
+            computed_file_sha, file_size = stream_sha256_and_length(file_path)
 
             if filename not in files_map:
                 raise Refusal(RELEASE_COHERENCE, f"manifest does not list member {filename}")
@@ -600,7 +584,7 @@ def ingest_desktop(native_dir: Path, pin: MinisignPin) -> IngestedComponent:
             if not file_path.is_file():
                 raise Refusal(INCOMPLETE_VARIANTS, f"desktop artifact file {filename} not found on disk")
 
-            computed_sha, file_size = _stream_sha256_and_length(file_path)
+            computed_sha, file_size = stream_sha256_and_length(file_path)
             if computed_sha != item["sha256"] or file_size != item["bytes"]:
                 raise Refusal(RELEASE_COHERENCE, f"desktop artifact {filename} digest or length mismatch")
 
@@ -723,7 +707,7 @@ def ingest_tmux(native_dir: Path, pin: MinisignPin) -> IngestedComponent:
             if not file_path.is_file():
                 raise Refusal(INCOMPLETE_VARIANTS, f"tmux artifact {filename} not found on disk")
 
-            computed_sha, file_size = _stream_sha256_and_length(file_path)
+            computed_sha, file_size = stream_sha256_and_length(file_path)
 
             if filename not in checksums or checksums[filename] != computed_sha:
                 raise Refusal(RELEASE_COHERENCE, f"checksum mismatch in SHA256SUMS for tmux artifact {filename}")

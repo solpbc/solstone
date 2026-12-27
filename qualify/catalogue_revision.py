@@ -22,13 +22,14 @@ from unittest.mock import patch
 import urllib.parse
 import urllib.request
 
+from solstone_platform import recut
 from solstone_platform.canonical import canonical_json_bytes, parse_json_strict
 from solstone_platform.destination import PutResult, GetResult, ResultStatus
 from solstone_platform.generate import generate_platform_manifest
 from solstone_platform.pins import PinSet
 from solstone_platform.publish import publish_release
 from solstone_platform.recut import prepare_recut
-from solstone_platform.refusals import Refusal
+from solstone_platform.refusals import RELEASE_COHERENCE, Refusal
 from solstone_platform.schema import catalogue_coordinate, load_platform_manifest_bytes, parse_catalogue_coordinate, TMUX_RETIREMENT_FLOOR
 from solstone_platform.sign import ephemeral_keypair, sign_manifest
 from solstone_platform.testdest import FixtureDestination, StoredObject
@@ -192,6 +193,36 @@ class PublicationQualification(unittest.TestCase):
         self.assertEqual(self.dest.get(LATEST).body, b"2.0.34-r1\n")
         cas = [item for item in self.dest.ledger if item.method == "compare_and_swap"]
         self.assertEqual(len(cas), 3)  # Initial fixture base and two prepared publications.
+
+    def test_preparation_refuses_changed_or_missing_download_before_receipt(self):
+        args = ("2.0.33-r1", {"desktop": self.desktop_min})
+        inventory = recut._file_inventory
+        for remove in (False, True):
+            with self.subTest(remove=remove):
+                def alter_stage(stage):
+                    archive = next((stage / "desktop").glob("*.tar.gz"))
+                    if remove:
+                        archive.unlink()
+                    else:
+                        with archive.open("r+b") as stream:
+                            first = stream.read(1)
+                            stream.seek(0)
+                            stream.write(bytes([first[0] ^ 1]))
+                    return inventory(stage)
+
+                before = set(self.root.iterdir())
+                with patch.object(recut, "_file_inventory", alter_stage):
+                    with self.assertRaises(Refusal) as result:
+                        self.prepare(*args)
+                    self.assertEqual(result.exception.name, RELEASE_COHERENCE)
+                    self.assertIn("desktop/", str(result.exception))
+                self.assertEqual(set(self.root.iterdir()), before)
+
+        original = self.prepare(*args, name="retry")
+        archive = next((original / "desktop").glob("*.tar.gz"))
+        archive.write_bytes(b"changed")
+        self.refuse(self.prepare, RELEASE_COHERENCE, *args, name="retry")
+        self.assertEqual(archive.read_bytes(), b"changed")
 
     def test_tmux_replacement_refused_and_positive_gap_retirement(self):
         self.refuse(self.prepare, "schema-invalid", "2.0.33-r7", {"tmux": "2.0.15"})
