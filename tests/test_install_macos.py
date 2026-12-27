@@ -69,7 +69,7 @@ class MacDownloadServer:
         self.httpd.server_close()
 
 
-class TestInstallMacOS(HermeticInstallerTestCase):
+class MacInstallerCase(HermeticInstallerTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir="/var/tmp")
         self.root = Path(self.tmp.name)
@@ -177,6 +177,8 @@ class TestInstallMacOS(HermeticInstallerTestCase):
     def result(proc):
         return json.loads(proc.stdout.strip())
 
+
+class TestInstallMacOS(MacInstallerCase):
     def test_installs_both_verified_apps_without_cli_runtime(self):
         proc = self.run_installer("--components", "journal,app")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)

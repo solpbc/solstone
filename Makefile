@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 sol pbc
 
-.PHONY: all agent-setup build build-installer build-installer-dev check-installer-catalog check-installer-revision pseudo-locale test qualify qualify-service-rollback qualify-desktop-updates lint format ci
+.PHONY: all agent-setup build build-installer build-installer-dev check-installer-catalog check-installer-revision pseudo-locale test qualify qualify-service-rollback qualify-macos-list qualify-desktop-updates lint format ci
 
 LOCALE ?= es-419
 
@@ -31,6 +31,9 @@ qualify:
 
 qualify-desktop-updates:
 	PYTHONPATH=src:tools:. python3 -m unittest -v qualify.desktop_updates
+
+qualify-macos-list:
+	PYTHONPATH=src:tools:. python3 -m unittest -v qualify.macos_list
 
 qualify-service-rollback:
 	PYTHONPATH=src:tools:. python3 -m unittest -v qualify.service_rollback

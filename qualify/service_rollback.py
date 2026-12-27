@@ -5,10 +5,13 @@
 
 import json
 import os
+from pathlib import Path
+import re
 
 from solstone_platform.sign import ephemeral_keypair
 from tests.install_test_helpers import receipt_section
-from tests.test_install_tree_lifecycle import TreeInstallerCase
+from tests.test_install_tree_lifecycle import REPO_ROOT, TreeInstallerCase
+from tests.test_pq_installer import _build_offer_for_server_root, _write_pq_verifier_double
 
 
 class TestServiceRollback(TreeInstallerCase):
@@ -69,6 +72,109 @@ class TestServiceRollback(TreeInstallerCase):
                             self.assertEqual([os.readlink(path) for path in links], original)
                             self.assertEqual(self.receipt.read_bytes(), receipt)
                             self.assertEqual(config.readlink(), saved)
+
+                config.unlink()
+                saved.rename(config)
+                interrupted = self.run_install(installer, "desktop", start=True, env={
+                    **env, "SOLSTONE_TEST_FAIL_BEFORE_CURRENT": "1",
+                })
+                self.assertEqual(interrupted.returncode, 1)
+                self.assertEqual(json.loads(interrupted.stdout)["root_code"], "test-before-current")
+                calls.extend(["desktop 2.0.4 install-service", "desktop 2.0.4 uninstall-service", install])
+                self.assertEqual(log.read_text().splitlines(), calls)
+                self.assertEqual([os.readlink(path) for path in links], original)
+                self.assertEqual(self.receipt.read_bytes(), receipt)
             finally:
                 base.stop()
                 update.stop()
+
+    def test_desktop_handler_on_receipt_refresh(self):
+        with ephemeral_keypair("desktop refresh") as (sec, pub, pin):
+            server, installer = self.build_release("base", sec, pub, pin, "2.0.0", "2.0.37")
+            self.addCleanup(server.stop)
+
+        # Record the actual argument boundaries, then run the normal handler.
+        handlers = self.work_dir / "handlers"
+        handler = handlers / "desktop/v1/install-desktop"
+        handler.parent.mkdir(parents=True)
+        handler.write_text(
+            '#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGV"\nexec "$HANDLER" "$@"\n'
+        )
+        argv = self.work_dir / "args"
+        log = self.work_dir / "services"
+        env = dict(self.env, SOLSTONE_HANDLER_ROOT=str(handlers), ARGV=str(argv),
+                   HANDLER=str(REPO_ROOT / "handlers/install-app"), SOLSTONE_TEST_SERVICE_LOG=str(log))
+        public = self.prefix / "bin/solstone-linux"
+        unit = Path(env["HOME"]) / ".config/systemd/user/solstone-linux.service"
+        unit.parent.mkdir(parents=True)
+        flags = []
+
+        def run(status, *, skip=False, start=True, no_path=False):
+            argv.unlink(missing_ok=True)
+            log.unlink(missing_ok=True)
+            result = self.run_install(installer, "desktop", flags + (["--no-path"] if no_path else []),
+                                      start=start, env=env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["components"]["desktop"]["status"], status)
+            binary = public if status == "unchanged" else public.resolve(strict=True)
+            expected = ["--prefix", str(self.prefix), "--binary", str(binary), "--route", "tree", "--role", "desktop"]
+            if skip or not start:
+                expected.append("--no-start")
+                self.assertFalse(log.exists())
+            else:
+                self.assertEqual(log.read_text().splitlines(), ["desktop 2.0.37 install-service"])
+            if no_path:
+                expected.append("--no-path")
+            self.assertEqual(argv.read_text().splitlines(), expected)
+            self.assertIn(f"no_start={int(not start)}\n".encode(), receipt_section(self.receipt.read_bytes(), "component:desktop"))
+
+        def age(section):
+            before = self.receipt.read_bytes()
+            part = receipt_section(before, section)
+            older = re.sub(rb"(?m)^installer_revision=\d+$", b"installer_revision=37", part)
+            self.assertNotEqual(part, older)
+            self.receipt.write_bytes(before.replace(part, older))
+            return before
+
+        run("succeeded")
+        unit.touch()
+        # Even with service setup skipped, refresh PATH and the menu entry.
+        source = public.resolve().parents[1] / "share/applications/org.solpbc.solstone.Window.desktop"
+        source.parent.mkdir(parents=True)
+        source.write_text("[Desktop Entry]\nExec=solstone-linux\n")
+        launcher = self.data_home / "applications" / source.name
+        launcher.parent.touch()  # block mkdir, without relying on permissions
+        run("unchanged", skip=True)
+        self.assertTrue(launcher.parent.is_file())
+        launcher.parent.unlink()
+        path_file = self.config_home / "solstone/env"
+        path_file.chmod(0o600)
+        current = age("solstone")
+        run("unchanged", skip=True)
+        self.assertEqual(self.receipt.read_bytes(), current)
+        self.assertEqual(path_file.stat().st_mode & 0o777, 0o644)
+        self.assertIn(str(public), launcher.read_text())
+        source.unlink()
+        source.parent.rmdir()
+        source.parent.parent.rmdir()
+        age("component:desktop")
+        run("succeeded")  # Ordinary overlay still runs service setup.
+
+        trust, offer = _build_offer_for_server_root(server.root_dir, lane="release", coordinate="2.0.0")
+        verifier = _write_pq_verifier_double(self.work_dir / "verifier", log_file=self.work_dir / "calls")
+        tf, of = self.work_dir / "trust", self.work_dir / "offer"
+        tf.write_bytes(trust)
+        of.write_bytes(offer)
+        flags = ["--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of)]
+        run("succeeded", skip=True)
+        current = age("component:desktop")
+        run("succeeded", skip=True)
+        self.assertEqual(self.receipt.read_bytes(), current)
+        unit.unlink()
+        age("component:desktop")
+        run("succeeded")
+        run("unchanged")
+        run("succeeded", start=False, no_path=True)
+        run("unchanged", start=False, no_path=True)
+        unit.touch()
+        run("succeeded")  # The prior no-start choice prevents the extra skip.

@@ -1118,6 +1118,8 @@ macos_report_exit() {
         case " $SUCCEEDED_COMPONENTS " in *" $mac_component "*) mac_component_status="installed" ;; esac
         if [ "$mac_status" = "success" ] && [ "$OPT_DRY_RUN" -eq 1 ]; then
             mac_component_status="planned"
+        elif [ "$mac_status" = "success" ] && [ "$mac_code" = "list" ]; then
+            mac_component_status="listed"
         fi
         mac_block="\"$mac_component\":{\"role\":\"$mac_component\",\"status\":\"$mac_component_status\",\"route\":\"app\",\"phase\":\"$mac_component_status\",\"target_version\":null}"
         if [ "$mac_first" -eq 1 ]; then
@@ -7182,6 +7184,47 @@ verify_tree_executable() {
     chmod 0755 "$exec_path" || report_exit "refusal" "target-write-failed" "@{installer-could-not-make-executable:d ["$comp_exec_name"]}@"
 }
 
+run_tree_install_handler() {
+    tree_app_binary="$1"
+    if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_HANDLER_ROOT:-}" ]; then
+        h_root="$SOLSTONE_HANDLER_ROOT"
+    else
+        h_root="${BUNDLED_RUNTIME}/handlers"
+    fi
+    handler_bin="${h_root}/${comp}/v1/${comp_entrypoint}"
+    [ -f "$handler_bin" ] || tree_mutation_failure "handler-missing" "@{installer-install-handler-is-missing-for:d ["$comp"]}@"
+    chmod 0755 "$handler_bin" || tree_mutation_failure "handler-failed" "@{installer-could-not-make-the-install-handler-executable:d ["$comp"]}@"
+
+    handler_no_start="$OPT_NO_START"
+    if [ "$2" = unchanged ]; then
+        # An unchanged app whose service is in place keeps its run
+        # state: running stays running, quit stays quit, and nothing
+        # restarts it. Its launcher and PATH files are still refreshed.
+        # A missing service is set up again.
+        case "$comp" in desktop) handler_unit=solstone-linux ;; *) handler_unit=solstone-tmux ;; esac
+        [ ! -f "${HOME}/.config/systemd/user/${handler_unit}.service" ] || handler_no_start=1
+    elif [ "$comp" = desktop ] && [ "$comp_identical" -eq 1 ] \
+        && [ -f "$HOME/.config/systemd/user/solstone-linux.service" ] \
+        && [ "$(readlink "$symlink_target" 2>/dev/null || true)" = "$comp_current/$exec_relpath" ] \
+        && [ "$(receipt_value "$receipt_file" component:desktop no_start 2>/dev/null || true)" = 0 ]; then
+        # The archive was checked again, but the running app is identical.
+        handler_no_start=1
+    fi
+
+    set -- --prefix "$OPT_PREFIX" --binary "$tree_app_binary" --route tree --role "$comp"
+    [ "$handler_no_start" -eq 0 ] || set -- "$@" --no-start
+    [ "$OPT_NO_PATH" -eq 0 ] || set -- "$@" --no-path
+    if [ "$handler_no_start" -eq 0 ]; then
+        printf '%s\n' "$tree_app_binary" > "${SCRATCH_DIR}/handler-rollback/prepared-${comp}" \
+            || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
+    fi
+    mark_mutation_started
+    if ! SOLSTONE_SERVICE_ROLLBACK="${SCRATCH_DIR}/handler-rollback" \
+        "$handler_bin" "$@" >&2; then
+        tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
+    fi
+}
+
 run_tree_component() {
     manifest_dir="${SCRATCH_DIR}/manifest"
     for rti_component in $SELECTED_COMPONENTS; do
@@ -7329,32 +7372,7 @@ run_tree_component() {
             record_pointer_state "${comp}.public" "$symlink_target"
             record_prior_service_policy "$comp" "$receipt_file"
             if tree_component_converged "$comp" "$manifest_dir" "$receipt_file"; then
-                if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_HANDLER_ROOT:-}" ]; then
-                    h_root="$SOLSTONE_HANDLER_ROOT"
-                else
-                    h_root="${BUNDLED_RUNTIME}/handlers"
-                fi
-                handler_bin="${h_root}/${comp}/v1/${comp_entrypoint}"
-                [ -f "$handler_bin" ] || tree_mutation_failure "handler-missing" "@{installer-install-handler-is-missing-for:d ["$comp"]}@"
-                chmod 0755 "$handler_bin" || tree_mutation_failure "handler-failed" "@{installer-could-not-make-the-install-handler-executable:d ["$comp"]}@"
-                # An unchanged app whose service is in place keeps its run
-                # state: running stays running, quit stays quit, and nothing
-                # restarts it. Its launcher and PATH files are still refreshed.
-                # A missing service is set up again.
-                cv_no_start="$OPT_NO_START"
-                case "$comp" in desktop) cv_unit=solstone-linux ;; *) cv_unit=solstone-tmux ;; esac
-                [ ! -f "${HOME}/.config/systemd/user/${cv_unit}.service" ] || cv_no_start=1
-                set -- --prefix "$OPT_PREFIX" --binary "$symlink_target" --route tree --role "$comp"
-                [ "$cv_no_start" -eq 0 ] || set -- "$@" --no-start
-                [ "$OPT_NO_PATH" -eq 0 ] || set -- "$@" --no-path
-                if [ "$cv_no_start" -eq 0 ]; then
-                    printf '%s\n' "$symlink_target" > "${SCRATCH_DIR}/handler-rollback/prepared-${comp}" \
-                        || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
-                fi
-                mark_mutation_started
-                SOLSTONE_SERVICE_ROLLBACK="${SCRATCH_DIR}/handler-rollback" \
-                    "$handler_bin" "$@" >&2 \
-                    || tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
+                run_tree_install_handler "$symlink_target" unchanged
                 UNCHANGED_COMPONENTS="${UNCHANGED_COMPONENTS}${UNCHANGED_COMPONENTS:+ }${comp}"
                 continue
             fi
@@ -7449,40 +7467,8 @@ run_tree_component() {
             if [ -e "$symlink_target" ] && [ ! -L "$symlink_target" ]; then
                 report_exit "refusal" "ownership-conflict" "@{installer-public-path-exists-but-is-not-a:d ["$symlink_target"]}@"
             fi
-            # Configure handler-owned state before publishing the new pointer.
-            # The selected native binary owns its service contract. The platform
-            # records enough state to restore the prior policy if a later step fails.
-            if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_HANDLER_ROOT:-}" ]; then
-                h_root="$SOLSTONE_HANDLER_ROOT"
-            else
-                h_root="${BUNDLED_RUNTIME}/handlers"
-            fi
-            handler_bin="${h_root}/${comp}/v1/${comp_entrypoint}"
-            if [ ! -f "$handler_bin" ]; then
-                tree_mutation_failure "handler-missing" "@{installer-install-handler-is-missing-for:d ["$comp"]}@"
-            fi
-            chmod 0755 "$handler_bin" || tree_mutation_failure "handler-failed" "@{installer-could-not-make-the-install-handler-executable:d ["$comp"]}@"
-            # A new verification layer or installer revision can require a full
-            # archive check while leaving every installed byte unchanged.
-            comp_skip_service=$OPT_NO_START
-            if [ "$comp" = desktop ] && [ "$comp_identical" -eq 1 ] \
-                && [ -f "$HOME/.config/systemd/user/solstone-linux.service" ] \
-                && [ "$(readlink "$symlink_target" 2>/dev/null || true)" = "$comp_current/$exec_relpath" ] \
-                && [ "$(receipt_value "$receipt_file" component:desktop no_start 2>/dev/null || true)" = 0 ]; then
-                comp_skip_service=1
-            fi
-            set -- --prefix "$OPT_PREFIX" --binary "$exec_path" --route tree --role "$comp"
-            [ "$comp_skip_service" -eq 0 ] || set -- "$@" --no-start
-            [ "$OPT_NO_PATH" -eq 0 ] || set -- "$@" --no-path
-            if [ "$comp_skip_service" -eq 0 ]; then
-                printf '%s\n' "$exec_path" > "${SCRATCH_DIR}/handler-rollback/prepared-${comp}" \
-                    || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
-            fi
-            mark_mutation_started
-            if ! SOLSTONE_SERVICE_ROLLBACK="${SCRATCH_DIR}/handler-rollback" \
-                "$handler_bin" "$@" >&2; then
-                tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
-            fi
+            # Configure the verified binary before publishing either pointer.
+            run_tree_install_handler "$exec_path" verified
 
             # Publish the component through an atomic current-pointer replacement.
             if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_FAIL_BEFORE_CURRENT:-0}" = "1" ]; then
