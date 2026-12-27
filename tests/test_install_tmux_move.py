@@ -88,7 +88,7 @@ def uninstall_commands(stderr: str) -> list[list[str]]:
     return found
 
 
-class TestInstallTmuxMove(HermeticInstallerTestCase):
+class TmuxMoveCase(HermeticInstallerTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir="/var/tmp")
         self.work_dir = Path(self.tmp.name)
@@ -385,6 +385,8 @@ class TestInstallTmuxMove(HermeticInstallerTestCase):
         stderr = stderr_path.read_text(encoding="utf-8") if stderr_path.exists() else ""
         return exit_code, bytes(tty_output), stdout, stderr
 
+
+class TestInstallTmuxMove(TmuxMoveCase):
     def test_tmux_move_declined_consent_keeps_tmux_and_advances_headers(self):
         with ephemeral_keypair("test declined consent") as (sec, pub, pin):
             server, installer = self.build_release(sec, pub, pin, min_installer_revision=20)

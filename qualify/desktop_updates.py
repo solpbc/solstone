@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 from unittest.mock import patch
@@ -17,6 +18,8 @@ from tests.test_pq_installer import _build_offer_for_server_root
 from solstone_platform.sign import ephemeral_keypair
 from tests import test_install_tree_lifecycle as lifecycle
 from tests.test_install_tree_lifecycle import TreeInstallerCase
+from tests.install_test_helpers import snapshot_paths
+from tests.test_install_tmux_move import TmuxMoveCase
 from tests.test_pq_installer import _write_pq_verifier_double
 from tools.build_installer import build_installer
 
@@ -439,8 +442,97 @@ fi""", 1))
         for old_choice in ("off", None):
             if old_choice is None:
                 choice.unlink()
-            self.receipt.write_text(self.receipt.read_text().replace("installer_revision=37", "installer_revision=36"))
+            self.receipt.write_text(re.sub(r"(?m)^installer_revision=\d+$", "installer_revision=36", self.receipt.read_text()))
             run("journal")
             self.assertFalse(log.exists())
             self.assertEqual(choice.read_text().strip() if choice.exists() else None, old_choice)
             run("journal", "--uninstall")
+
+
+class TestDesktopLoader(TmuxMoveCase):
+    def check_refusal(self, *, move=False, newer=False, pq=False, skipped=False):
+        with ephemeral_keypair("desktop loader") as (sec, pub, pin):
+            server, installer = self.build_release(sec, pub, pin, desktop_version="2.0.37")
+            self.addCleanup(server.stop)
+            upgrade = ["--upgrade", "--yes", "--json"]
+            if move:
+                self.seed_tree_tmux(version="0.1.0", lane="staging")
+                result = self.assert_ran(self.run_installer(installer, *upgrade))
+                self.assertEqual(result["components"]["tmux"]["status"], "moved")
+            else:
+                self.assert_ran(self.run_installer(installer, "--components", "desktop", "--route", "tree", "--json"))
+
+            prefix = Path(self.env["HOME"]) / ".local"
+            root = prefix / "opt/solstone/desktop"
+            public = prefix / "bin/solstone-linux"
+            public.chmod(0o700)
+            neighbor = root / "2.0.36-123456789abc"
+            neighbor.mkdir()
+            (neighbor / "keep").write_bytes(b"previous")
+            coordinate = "2.0.0"
+            if newer:
+                coordinate = "2.0.1"
+                self.add_catalogue(sec, pin, platform_version=coordinate, desktop_version="2.0.38")
+                manifest = json.loads((server.root_dir / "solstone/release/2.0.1/platform.json").read_bytes())
+                digest = manifest["components"]["desktop"]["arches"]["x86_64"]["tree"]["sha256"]
+                dest = root / f"2.0.38-{digest[:12]}"
+                old = dest / "solstone-linux-2.0.38-linux-x86_64/bin/solstone-linux"
+                old.parent.mkdir(parents=True)
+                old.write_bytes(b"prior copy")
+                extra = dest / "extra"
+                extra.write_bytes(b"keep on overlay")
+            if pq:
+                trust, offer = _build_offer_for_server_root(server.root_dir, lane="release", coordinate=coordinate)
+                verifier = _write_pq_verifier_double(self.work_dir / "verifier", log_file=self.work_dir / "calls")
+                tf, of = self.work_dir / "trust", self.work_dir / "offer"
+                tf.write_bytes(trust)
+                of.write_bytes(offer)
+                upgrade.extend(["--pq-verifier", str(verifier), "--pq-trust", str(tf), "--pq-offer", str(of)])
+            if skipped:
+                self.tree_receipt.write_bytes(self.tree_receipt.read_bytes().replace(
+                    b"verification=minisign", b"verification=digest-matched; signatures skipped"
+                ))
+
+            def version():
+                return subprocess.check_output([public, "--version"], env=self.env, text=True).strip()
+
+            self.assertEqual(version(), "2.0.37")
+            log = self.work_dir / "updates"
+            blocked = dict(self.env, SOLSTONE_DESKTOP_UNLOADABLE="1", SOLSTONE_TEST_UPDATE_LOG=str(log))
+            paths = (root, public, self.tree_receipt, self.marker_path, self.service_log, log)
+            if skipped or (pq and not newer):
+                unexpected = root / "current/unverified"
+                unexpected.write_bytes(b"extra")
+                original = snapshot_paths(*paths)
+                mismatch = self.assert_ran(self.run_installer(installer, *upgrade, env=blocked), 1)
+                self.assertEqual(mismatch["root_code"], "digest-mismatch")
+                self.assertEqual(snapshot_paths(*paths), original)
+                unexpected.unlink()
+            before = snapshot_paths(*paths)
+            refusal = self.assert_ran(self.run_installer(installer, *upgrade, env=blocked), 1)
+            self.assertEqual(refusal["root_code"], "runtime-libraries-missing")
+            self.assertEqual(refusal["mutation_state"], "none")
+            self.assertEqual(snapshot_paths(*paths), before)
+            self.assertEqual(version(), "2.0.37")
+            self.assert_ran(self.run_installer(installer, *upgrade))
+            self.assertEqual(version(), "2.0.38" if newer else "2.0.37")
+            if newer:
+                self.assertEqual(extra.exists(), not pq)
+
+    def test_repeat(self):
+        self.check_refusal()
+
+    def test_repeat_after_move(self):
+        self.check_refusal(move=True)
+
+    def test_reverify_skipped(self):
+        self.check_refusal(skipped=True)
+
+    def test_reverify_current(self):
+        self.check_refusal(pq=True)
+
+    def test_overlay(self):
+        self.check_refusal(newer=True)
+
+    def test_replacement(self):
+        self.check_refusal(newer=True, pq=True)

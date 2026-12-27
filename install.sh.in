@@ -148,6 +148,7 @@ PKG_FD=9
 PACKAGE_HELPER_READY=0
 TREE_TXN_ACTIVE=0
 TREE_CREATED_ROOT=""
+TREE_STAGE=""
 NATIVE_COMMITTED=0
 NATIVE_ATTEMPTED=0
 
@@ -205,7 +206,17 @@ current_mutation_state() {
     fi
 }
 
+cleanup_tree_stage() {
+    [ -n "$TREE_STAGE" ] || return 0
+    # A failed directory restore may have left the prior copy here.
+    if [ ! -e "$TREE_STAGE/prior" ] && [ ! -L "$TREE_STAGE/prior" ]; then
+        rm -rf -- "$TREE_STAGE" || return 1
+    fi
+    TREE_STAGE=""
+}
+
 cleanup_scratch() {
+    cleanup_tree_stage
     if [ -n "${ACTIVE_STAGED_PKG:-}" ]; then
         cs_staged="$ACTIVE_STAGED_PKG"
         ACTIVE_STAGED_PKG=""
@@ -7129,7 +7140,6 @@ record_journal_pending() {
 # installed.
 refuse_unloadable_desktop() {
     rud_exec="$1"
-    rud_dest="$2"
     rud_rc=0
     "$rud_exec" --version >/dev/null 2>&1 || rud_rc=$?
     [ "$rud_rc" -eq 127 ] || return 0
@@ -7145,8 +7155,31 @@ refuse_unloadable_desktop() {
     else
         rud_how="@{installer-your-package-manager:d}@"
     fi
-    rm -rf -- "$rud_dest"
     report_exit "refusal" "runtime-libraries-missing" "@{installer-the-solstone-app-can-t-start-on:d ["${rud_missing:+: $rud_missing}", "$rud_how"]}@"
+}
+
+tree_destination_failure() {
+    report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
+}
+
+verify_tree_executable() {
+    exec_path="${1}/bin/${comp_exec_name}"
+    [ ! -f "$exec_path" ] && exec_path="${1}/usr/bin/${comp_exec_name}"
+    [ ! -f "$exec_path" ] && exec_path="${1}/${comp_exec_name}"
+    if [ ! -f "$exec_path" ] && [ "$comp" = desktop ]; then
+        comp_wrapper=${comp_archive_fn%.tar.gz}
+        exec_path="${1}/${comp_wrapper}/bin/${comp_exec_name}"
+    fi
+    if [ ! -f "$exec_path" ]; then
+        report_exit "refusal" "executable-missing" "@{installer-executable-not-found-in-unpacked-tree:d ["$comp_exec_name"]}@"
+    fi
+    exec_relpath=${exec_path#"$1/"}
+    if ! app_tree_relpath_valid "$comp" "$comp_version" "$HOST_ARCH" "$comp_exec_name" "$exec_relpath" \
+        || ! app_tree_path_unlinked "$1" "$exec_relpath"; then
+        report_exit "refusal" "ownership-unknown" "@{installer-executable-for-is-not-owned:d ["$comp"]}@"
+    fi
+    verify_sha256 "$exec_path" "$comp_exec_sha"
+    chmod 0755 "$exec_path" || report_exit "refusal" "target-write-failed" "@{installer-could-not-make-executable:d ["$comp_exec_name"]}@"
 }
 
 run_tree_component() {
@@ -7346,94 +7379,70 @@ run_tree_component() {
             if [ ! -e "$comp_root" ] && [ ! -L "$comp_root" ]; then
                 TREE_CREATED_ROOT="$comp_root"
             fi
-            if [ "$PQ_ACTIVE" -eq 1 ] && { [ -e "$comp_dest" ] || [ -L "$comp_dest" ]; }; then
-                if [ -L "$comp_dest" ]; then
-                    report_exit refusal digest-mismatch "@{installer-could-not-verify-the-installed-files-against:d ["$comp"]}@"
-                fi
-                if [ -L "$comp_current" ] && [ "$(readlink "$comp_current")" = "$comp_current_target" ]; then
-                    comp_recheck="${SCRATCH_DIR}/reverify-${comp}.$$"
-                    rm -rf -- "$comp_recheck"
-                    mkdir -m 0700 "$comp_recheck"
-                    tar -xzf "$archive_path" -C "$comp_recheck" \
-                        || report_exit refusal archive-extract-failed "@{installer-could-not-extract-the-verified-archive:d ["$comp"]}@"
-                    if ! diff -qr --no-dereference -- "$comp_recheck" "$comp_dest" >/dev/null 2>&1; then
+            comp_action=install
+            if [ -e "$comp_dest" ] || [ -L "$comp_dest" ]; then
+                if [ "$PQ_ACTIVE" -eq 1 ]; then
+                    if [ -L "$comp_dest" ]; then
                         report_exit refusal digest-mismatch "@{installer-could-not-verify-the-installed-files-against:d ["$comp"]}@"
                     fi
-                    comp_identical=1
+                    if [ -L "$comp_current" ] && [ "$(readlink "$comp_current")" = "$comp_current_target" ]; then
+                        comp_action=recheck
+                        comp_identical=1
+                    else
+                        comp_action=replace
+                    fi
+                elif [ "$(receipt_value "$receipt_file" "component:$comp" verification 2>/dev/null || true)" = "digest-matched; signatures skipped" ]; then
+                    comp_action=recheck
                 else
-                    mkdir -p "$comp_root" || report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                    comp_fresh="${comp_root}/.${comp_current_target}.stage.$$"
-                    rm -rf -- "$comp_fresh"
-                    mkdir -p "$comp_fresh" || report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                    if ! tar -xzf "$archive_path" -C "$comp_fresh"; then
-                        rm -rf -- "$comp_fresh" 2>/dev/null || true
-                        report_exit "refusal" "archive-extract-failed" "@{installer-could-not-extract-into-its-content-addressed:d ["$comp_archive_fn"]}@"
+                    [ -d "$comp_dest" ] || tree_destination_failure
+                    if [ -L "$comp_dest" ]; then
+                        report_exit "refusal" "ownership-unknown" "@{installer-executable-for-is-not-owned:d ["$comp"]}@"
                     fi
-                    comp_stale="${comp_root}/.${comp_current_target}.stale.$$"
-                    rm -rf -- "$comp_stale" 2>/dev/null || true
-                    if ! mv -T "$comp_dest" "$comp_stale"; then
-                        rm -rf -- "$comp_fresh" 2>/dev/null || true
-                        report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                    fi
-                    if ! mv -T "$comp_fresh" "$comp_dest"; then
-                        mv -T "$comp_stale" "$comp_dest" 2>/dev/null || true
-                        rm -rf -- "$comp_fresh" 2>/dev/null || true
-                        report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                    fi
-                    rm -rf -- "$comp_stale" 2>/dev/null || true
-                fi
-            elif [ "$PQ_ACTIVE" -eq 1 ]; then
-                mkdir -p "$comp_root" || report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                comp_fresh="${comp_root}/.${comp_current_target}.stage.$$"
-                rm -rf -- "$comp_fresh"
-                mkdir -p "$comp_fresh" || report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                if ! tar -xzf "$archive_path" -C "$comp_fresh"; then
-                    rm -rf -- "$comp_fresh" 2>/dev/null || true
-                    report_exit "refusal" "archive-extract-failed" "@{installer-could-not-extract-into-its-content-addressed:d ["$comp_archive_fn"]}@"
-                fi
-                if ! mv -T "$comp_fresh" "$comp_dest"; then
-                    rm -rf -- "$comp_fresh" 2>/dev/null || true
-                    report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                fi
-            elif [ "$(receipt_value "$receipt_file" "component:$comp" verification 2>/dev/null || true)" = "digest-matched; signatures skipped" ] \
-                && { [ -e "$comp_dest" ] || [ -L "$comp_dest" ]; }; then
-                comp_recheck="${SCRATCH_DIR}/reverify-${comp}"
-                mkdir "$comp_recheck"
-                tar -xzf "$archive_path" -C "$comp_recheck" \
-                    || report_exit refusal archive-extract-failed "@{installer-could-not-extract-the-verified-archive:d ["$comp"]}@"
-                if [ -L "$comp_dest" ] || ! diff -qr --no-dereference -- "$comp_recheck" "$comp_dest" >/dev/null 2>&1; then
-                    report_exit refusal digest-mismatch "@{installer-could-not-verify-the-installed-files-against:d ["$comp"]}@"
-                fi
-            else
-                mkdir -p "$comp_dest" || report_exit "refusal" "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_dest"]}@"
-                if ! tar -xzf "$archive_path" -C "$comp_dest"; then
-                    report_exit "refusal" "archive-extract-failed" "@{installer-could-not-extract-into-its-content-addressed:d ["$comp_archive_fn"]}@"
+                    comp_action=overlay
                 fi
             fi
 
-            # Verify executable
-            exec_path="${comp_dest}/bin/${comp_exec_name}"
-            [ ! -f "$exec_path" ] && exec_path="${comp_dest}/usr/bin/${comp_exec_name}"
-            [ ! -f "$exec_path" ] && exec_path="${comp_dest}/${comp_exec_name}"
-            if [ ! -f "$exec_path" ] && [ "$comp" = desktop ]; then
-                comp_wrapper=${comp_archive_fn%.tar.gz}
-                exec_path="${comp_dest}/${comp_wrapper}/bin/${comp_exec_name}"
+            # Check the candidate on the destination filesystem before touching
+            # an existing version, even when it is already current.
+            mkdir -p "$comp_root" || tree_destination_failure
+            TREE_STAGE=$(mktemp -d "$comp_root/.stage.XXXXXXXX") || tree_destination_failure
+            comp_fresh="$TREE_STAGE/new"
+            mkdir "$comp_fresh" || tree_destination_failure
+            if ! tar -xzf "$archive_path" -C "$comp_fresh"; then
+                if [ "$comp_action" = recheck ]; then
+                    report_exit refusal archive-extract-failed "@{installer-could-not-extract-the-verified-archive:d ["$comp"]}@"
+                fi
+                report_exit "refusal" "archive-extract-failed" "@{installer-could-not-extract-into-its-content-addressed:d ["$comp_archive_fn"]}@"
             fi
-            if [ ! -f "$exec_path" ]; then
-                report_exit "refusal" "executable-missing" "@{installer-executable-not-found-in-unpacked-tree:d ["$comp_exec_name"]}@"
+            if [ "$comp_action" = recheck ] && { [ -L "$comp_dest" ] || ! diff -qr --no-dereference -- "$comp_fresh" "$comp_dest" >/dev/null 2>&1; }; then
+                report_exit refusal digest-mismatch "@{installer-could-not-verify-the-installed-files-against:d ["$comp"]}@"
             fi
-            exec_relpath=${exec_path#"${comp_dest}/"}
-            if ! app_tree_relpath_valid "$comp" "$comp_version" "$HOST_ARCH" "$comp_exec_name" "$exec_relpath" \
-                || ! app_tree_path_unlinked "$comp_dest" "$exec_relpath"; then
-                report_exit "refusal" "ownership-unknown" "@{installer-executable-for-is-not-owned:d ["$comp"]}@"
-            fi
-            verify_sha256 "$exec_path" "$comp_exec_sha"
-            chmod 0755 "$exec_path" || report_exit "refusal" "target-write-failed" "@{installer-could-not-make-executable:d ["$comp_exec_name"]}@"
             if [ "$comp" = desktop ]; then
-                refuse_unloadable_desktop "$exec_path" "$comp_dest"
+                verify_tree_executable "$comp_fresh"
+                refuse_unloadable_desktop "$exec_path"
             fi
 
-            exec_relpath=${exec_path#"${comp_dest}/"}
+            case "$comp_action" in
+                install) mv -T "$comp_fresh" "$comp_dest" || tree_destination_failure ;;
+                replace)
+                    mv -T "$comp_dest" "$TREE_STAGE/prior" || tree_destination_failure
+                    if ! mv -T "$comp_fresh" "$comp_dest"; then
+                        mv -T "$TREE_STAGE/prior" "$comp_dest" 2>/dev/null || true
+                        tree_destination_failure
+                    fi
+                    rm -rf -- "$TREE_STAGE/prior"
+                    ;;
+                overlay)
+                    # Free the probe copy before extracting over existing files.
+                    # A running app can still hold the old executable open.
+                    cleanup_tree_stage || tree_destination_failure
+                    tar -xzf "$archive_path" -C "$comp_dest" \
+                        || report_exit "refusal" "archive-extract-failed" "@{installer-could-not-extract-into-its-content-addressed:d ["$comp_archive_fn"]}@"
+                    ;;
+                recheck) : ;;
+            esac
+            cleanup_tree_stage
+            verify_tree_executable "$comp_dest"
             if [ -e "$comp_current" ] && [ ! -L "$comp_current" ]; then
                 report_exit "refusal" "ownership-conflict" "@{installer-current-path-for-exists-but-is-not:d ["$comp"]}@"
             fi

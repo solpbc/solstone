@@ -4,6 +4,7 @@
 
 ### changed
 
+- on linux, running the installer again could remove the solstone app if a library was missing. the installer now leaves the app in place so you can try again after installing the library.
 - on linux, if you install just the solstone app in your home folder, it now checks for updates daily and installs them automatically. to leave updates off, add `--no-auto-update` when you install.
 - on linux, an update that stopped before it reached the app's service could still restart the app. now it leaves the app running.
 - on linux, the installer now shows what kept glow, tiles or the journal window from opening when the app can tell.

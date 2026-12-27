@@ -202,7 +202,7 @@ def build_tiny_natives(
         marker_line = f"# {native_build_marker}\n" if native_build_marker else ""
         desktop_exe = (
             "#!/bin/sh\n"
-            "if [ -n \"${SOLSTONE_DESKTOP_UNLOADABLE:-}\" ]; then echo 'error while loading shared libraries: libgstreamer-1.0.so.0' >&2; exit 127; fi\n"
+            "if [ \"${1:-}\" = --version ] && [ -n \"${SOLSTONE_DESKTOP_UNLOADABLE:-}\" ]; then echo 'error while loading shared libraries: libgstreamer-1.0.so.0' >&2; exit 127; fi\n"
             "case \"${1:-}\" in\n"
             "  update)\n"
             '    [ -z "${SOLSTONE_TEST_OLD_APP:-}" ] || exit 2\n'
