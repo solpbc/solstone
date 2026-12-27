@@ -872,25 +872,25 @@ installer-the-desktop-app-isn-t-available-for-3 = o app para computador não est
 
 installer-the-desktop-app-isn-t-available-for-4 = o app para computador não está disponível para { $arg1 }
 
-installer-the-downloaded-app-has-an-invalid-code-signature = O { $arg1 } baixado tem uma assinatura de código inválida
+installer-the-downloaded-app-has-an-invalid-code-signature = o { $arg1 } baixado tem uma assinatura de código inválida
 
-installer-the-downloaded-app-has-the-wrong-bundle-identifier = O { $arg1 } baixado tem o identificador de pacote errado
+installer-the-downloaded-app-has-the-wrong-bundle-identifier = o { $arg1 } baixado tem o identificador de pacote errado
 
-installer-the-downloaded-app-has-the-wrong-signing-team = O { $arg1 } baixado tem a equipe de assinatura errada
+installer-the-downloaded-app-has-the-wrong-signing-team = o { $arg1 } baixado tem a equipe de assinatura errada
 
-installer-the-downloaded-app-signing-identity-could-not-be-read = Não foi possível ler a identidade de assinatura do { $arg1 } baixado
+installer-the-downloaded-app-signing-identity-could-not-be-read = não foi possível ler a identidade de assinatura do { $arg1 } baixado
 
 installer-the-downloaded-disk-image-has-an-invalid = A imagem de disco { $arg1 } baixada tem uma assinatura inválida
 
 installer-the-files-the-package-installed-are-not = Os arquivos que o pacote { $arg1 } instalou não são os arquivos da versão assinada.
 
-installer-the-installed-app-has-an-invalid-code-signature = O { $arg1 } instalado tem uma assinatura de código inválida
+installer-the-installed-app-has-an-invalid-code-signature = o { $arg1 } instalado tem uma assinatura de código inválida
 
-installer-the-installed-app-has-the-wrong-bundle-identifier = O { $arg1 } instalado tem o identificador de pacote errado
+installer-the-installed-app-has-the-wrong-bundle-identifier = o { $arg1 } instalado tem o identificador de pacote errado
 
-installer-the-installed-app-has-the-wrong-signing-team = O { $arg1 } instalado tem a equipe de assinatura errada
+installer-the-installed-app-has-the-wrong-signing-team = o { $arg1 } instalado tem a equipe de assinatura errada
 
-installer-the-installed-app-signing-identity-could-not-be-read = Não foi possível ler a identidade de assinatura do { $arg1 } instalado
+installer-the-installed-app-signing-identity-could-not-be-read = não foi possível ler a identidade de assinatura do { $arg1 } instalado
 
 installer-the-installer-uses-from-or-downloads-a = O instalador usa o { $arg1 } do { $arg2 } ou baixa uma cópia fixada.
 
