@@ -578,7 +578,7 @@ installer-leave-service-setup-start-to-you = deixa a configuração e o início 
 
 installer-leave-shell-configuration-to-you = deixa a configuração de shell { $arg1 } com você
 
-installer-linux-a-new-journal-does-not-update = linux: instalações novas do journal na rota padrão não ativam atualizações automáticas diárias
+installer-linux-a-new-journal-does-not-update = linux: deixar as atualizações diárias desativadas para um novo app ou diário na sua pasta pessoal
 
 installer-linux-requires-or-and = O Linux exige { $arg1 } ou { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 } e { $arg6 }.
 
@@ -1137,3 +1137,11 @@ installer-your-journal-updates-itself-once-a-day = o seu diário se atualiza: um
 installer-your-journal-was-updated-where-it-is = { $arg1 }. O seu diário foi atualizado onde ele está, em { $arg2 }, mas este instalador não o assumiu. Quando o problema acima estiver corrigido, execute o mesmo comando { $arg3 } de novo.
 
 installer-your-package-manager = seu gerenciador de pacotes
+
+installer-desktop-automatic-failed = o instalador não conseguiu confirmar que as atualizações diárias estão ativadas. para ativá-las, execute { $arg1 }
+
+installer-desktop-automatic-on = o app solstone busca atualizações uma vez por dia e as instala em segundo plano. para desativar isso, execute { $arg1 }
+
+installer-desktop-recovery = o instalador não conseguiu confirmar a última cópia do app. para reinstalar o app primeiro, use { $arg1 }. se isso falhar, visite support.solstone.app.
+
+installer-desktop-transfer-failed = o instalador não conseguiu confirmar que as atualizações diárias estão ativadas. execute o mesmo comando de instalação de novo para tentar novamente.

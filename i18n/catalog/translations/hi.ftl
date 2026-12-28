@@ -560,7 +560,7 @@ installer-leave-service-setup-start-to-you = सेवा का सेटअप
 
 installer-leave-shell-configuration-to-you = शेल { $arg1 } कॉन्फ़िगर करने का काम आप पर छोड़ें
 
-installer-linux-a-new-journal-does-not-update = Linux: डिफ़ॉल्ट रास्ते से नए जर्नल इंस्टॉल होने पर रोज़ाना के अपने आप होने वाले अपडेट चालू नहीं होते
+installer-linux-a-new-journal-does-not-update = Linux: आपके होम फ़ोल्डर में नए ऐप या जर्नल के लिए रोज़ाना के अपडेट बंद रखें
 
 installer-linux-requires-or-and = Linux के लिए { $arg1 } या { $arg2 }, और साथ में { $arg3 }, { $arg4 }, { $arg5 } और { $arg6 } चाहिए।
 
@@ -1116,3 +1116,11 @@ installer-the-installed-app-signing-identity-could-not-be-read = इंस्ट
 installer-uninstall-complete = अनइंस्टॉल पूरा हुआ।
 installer-upgrade-complete = अपग्रेड पूरा हुआ।
 installer-use-the-apps-in-this-shell = इस शेल में ऐप इस्तेमाल करने के लिए: { $arg1 }
+
+installer-desktop-automatic-failed = इंस्टॉलर यह पुष्टि नहीं कर सका कि रोज़ाना के अपडेट चालू हैं। इन्हें चालू करने के लिए चलाएँ: { $arg1 }
+
+installer-desktop-automatic-on = solstone ऐप दिन में एक बार अपडेट की जाँच करता है और उन्हें बैकग्राउंड में इंस्टॉल कर देता है। इसे बंद करने के लिए चलाएँ: { $arg1 }
+
+installer-desktop-recovery = इंस्टॉलर ऐप की पिछली कॉपी की पुष्टि नहीं कर सका। पहले ऐप को फिर इंस्टॉल करने के लिए { $arg1 } इस्तेमाल करें। अगर यह विफल हो जाए, तो support.solstone.app पर जाएँ।
+
+installer-desktop-transfer-failed = इंस्टॉलर यह पुष्टि नहीं कर सका कि रोज़ाना के अपडेट चालू हैं। फिर कोशिश करने के लिए वही इंस्टॉल कमांड दोबारा चलाएँ।

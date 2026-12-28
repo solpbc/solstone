@@ -560,7 +560,7 @@ installer-leave-service-setup-start-to-you = ဝန်ဆောင်မှု �
 
 installer-leave-shell-configuration-to-you = shell { $arg1 } ကို ကိုယ်တိုင် စီစဉ်သတ်မှတ်ရန် ချန်ထားသည်။
 
-installer-linux-a-new-journal-does-not-update = linux : မူလလမ်းကြောင်းဖြင့် ထည့်သွင်းသည့် ဂျာနယ်အသစ်များသည် နေ့စဉ် အလိုအလျောက် အပ်ဒိတ်များကို မဖွင့်ထားပါ။
+installer-linux-a-new-journal-does-not-update = linux: သင့်ပင်မဖိုင်တွဲရှိ အက်ပ်အသစ် သို့မဟုတ် ဂျာနယ်အသစ်အတွက် နေ့စဉ် အပ်ဒိတ်များကို ပိတ်ထား
 
 installer-linux-requires-or-and = Linux အတွက် { $arg1 } သို့မဟုတ် { $arg2 } တစ်ခုခုနှင့် { $arg3 }၊ { $arg4 }၊ { $arg5 }၊ { $arg6 } လိုသည်။
 
@@ -1116,3 +1116,11 @@ installer-the-installed-app-signing-identity-could-not-be-read = ထည့်သ
 installer-uninstall-complete = ဖြုတ်မှု ပြီးဆုံးပါပြီ။
 installer-upgrade-complete = အဆင့်မြှင့်မှု ပြီးဆုံးပါပြီ။
 installer-use-the-apps-in-this-shell = ဤရှဲလ်တွင် အက်ပ်များကို သုံးရန်: { $arg1 }
+
+installer-desktop-automatic-failed = ထည့်သွင်းရေးပရိုဂရမ်သည် နေ့စဉ် အပ်ဒိတ်များ ဖွင့်ထားကြောင်း အတည်ပြုမရပါ။ ဖွင့်ရန် { $arg1 } ကို လုပ်ဆောင်ပါ
+
+installer-desktop-automatic-on = solstone အက်ပ်သည် တစ်နေ့တစ်ကြိမ် အပ်ဒိတ်များကို စစ်ဆေးပြီး နောက်ကွယ်တွင် ထည့်သွင်းသည်။ ပိတ်ရန် { $arg1 } ကို လုပ်ဆောင်ပါ
+
+installer-desktop-recovery = ထည့်သွင်းရေးပရိုဂရမ်သည် အက်ပ်၏ နောက်ဆုံး မိတ္တူကို အတည်ပြုမရပါ။ အက်ပ်ကို အရင် ပြန်လည်ထည့်သွင်းရန် { $arg1 } ကို သုံးပါ။ မအောင်မြင်ပါက support.solstone.app သို့ ဝင်ရောက်ကြည့်ရှုပါ။
+
+installer-desktop-transfer-failed = ထည့်သွင်းရေးပရိုဂရမ်သည် နေ့စဉ် အပ်ဒိတ်များ ဖွင့်ထားကြောင်း အတည်ပြုမရပါ။ ထပ်စမ်းရန် တူညီသည့် ထည့်သွင်းရေး ကွန်မန်းကို ပြန်လုပ်ဆောင်ပါ။

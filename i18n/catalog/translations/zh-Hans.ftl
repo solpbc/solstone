@@ -279,7 +279,7 @@ installer-latest-platform-version-is-invalid = 最新平台版本无效
 installer-latest-version-response-is-malformed = 最新版本响应格式错误
 installer-leave-service-setup-start-to-you = 由你设置并启动服务
 installer-leave-shell-configuration-to-you = 由你配置 shell 的 { $arg1 }
-installer-linux-a-new-journal-does-not-update = linux：新的默认途径 journal 安装不会打开每日自动更新
+installer-linux-a-new-journal-does-not-update = linux：主文件夹中的新应用或 journal 保持每日更新关闭
 installer-linux-requires-or-and = Linux 需要 { $arg1 } 或 { $arg2 }、{ $arg3 }、{ $arg4 }、{ $arg5 } 和 { $arg6 }。
 installer-list-the-signed-release-catalogue = 列出已签名的发布目录
 installer-macos-did-not-accept-the-downloaded-disk = macOS 未接受下载的 { $arg1 } 磁盘映像
@@ -569,3 +569,11 @@ installer-the-installed-app-signing-identity-could-not-be-read = 无法读取已
 installer-uninstall-complete = 卸载完成。
 installer-upgrade-complete = 升级完成。
 installer-use-the-apps-in-this-shell = 要在此 shell 中使用这些应用：{ $arg1 }
+
+installer-desktop-automatic-failed = 安装程序无法确认每日更新已开启。如需开启，运行 { $arg1 }
+
+installer-desktop-automatic-on = solstone 应用每天检查一次更新，并在后台安装。如需关闭，运行 { $arg1 }
+
+installer-desktop-recovery = 安装程序无法确认应用的上一份副本。如需先重新安装应用，使用 { $arg1 }。如果仍然失败，访问 support.solstone.app。
+
+installer-desktop-transfer-failed = 安装程序无法确认每日更新已开启。再次运行相同的安装命令重试。

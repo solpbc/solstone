@@ -279,7 +279,7 @@ installer-latest-platform-version-is-invalid = L'ultima versione della piattafor
 installer-latest-version-response-is-malformed = La risposta che indica l'ultima versione ha un formato non valido
 installer-leave-service-setup-start-to-you = lascia a te la configurazione e l'avvio del servizio
 installer-leave-shell-configuration-to-you = lascia a te la configurazione { $arg1 } della shell
-installer-linux-a-new-journal-does-not-update = linux: le nuove installazioni del diario sulla via predefinita non attivano gli aggiornamenti automatici giornalieri
+installer-linux-a-new-journal-does-not-update = linux: lascia disattivati gli aggiornamenti giornalieri per una nuova app o un nuovo diario nella tua cartella home
 installer-linux-requires-or-and = Linux richiede { $arg1 } o { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 } e { $arg6 }.
 installer-list-the-signed-release-catalogue = mostra il catalogo firmato delle release
 installer-macos-did-not-accept-the-downloaded-disk = macos non ha accettato l'immagine disco { $arg1 } scaricata
@@ -569,3 +569,11 @@ installer-the-installed-app-signing-identity-could-not-be-read = non è stato po
 installer-uninstall-complete = disinstallazione completata.
 installer-upgrade-complete = aggiornamento completato.
 installer-use-the-apps-in-this-shell = per usare le app in questa shell: { $arg1 }
+
+installer-desktop-automatic-failed = il programma di installazione non è riuscito a confermare che gli aggiornamenti giornalieri siano attivi. per attivarli, esegui { $arg1 }
+
+installer-desktop-automatic-on = l'app di solstone cerca aggiornamenti una volta al giorno e li installa in secondo piano. per disattivare questa impostazione, esegui { $arg1 }
+
+installer-desktop-recovery = il programma di installazione non è riuscito a confermare l'ultima copia dell'app. per reinstallare prima l'app, usa { $arg1 }. se non riesce, visita support.solstone.app.
+
+installer-desktop-transfer-failed = il programma di installazione non è riuscito a confermare che gli aggiornamenti giornalieri siano attivi. esegui di nuovo lo stesso comando di installazione per riprovare.

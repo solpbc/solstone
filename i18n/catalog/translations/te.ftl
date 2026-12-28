@@ -278,7 +278,7 @@ installer-latest-platform-version-is-invalid = తాజా ప్లాట్�
 installer-latest-version-response-is-malformed = తాజా వెర్షన్ స్పందన ఆకృతి తప్పు
 installer-leave-service-setup-start-to-you = సేవ సెటప్, స్టార్ట్ మీరే చేసుకోండి
 installer-leave-shell-configuration-to-you = షెల్‌లో { $arg1 } కాన్ఫిగరేషన్ మీరే చేసుకోండి
-installer-linux-a-new-journal-does-not-update = linux: డిఫాల్ట్ మార్గంలో కొత్త జర్నల్ ఇన్‌స్టాలేషన్‌లు రోజువారీ ఆటోమేటిక్ అప్‌డేట్‌లను ఆన్ చేయవు
+installer-linux-a-new-journal-does-not-update = linux: మీ హోమ్ ఫోల్డర్‌లోని కొత్త యాప్ లేదా జర్నల్ కోసం రోజువారీ అప్‌డేట్‌లను ఆఫ్‌లో ఉంచండి
 installer-linux-requires-or-and = Linux కు { $arg1 } లేదా { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 }, మరియు { $arg6 } అవసరం.
 installer-list-the-signed-release-catalogue = సంతకం చేసిన రిలీజ్ కేటలాగ్‌ను చూపించండి
 installer-macos-did-not-accept-the-downloaded-disk = macos డౌన్‌లోడ్ అయిన { $arg1 } డిస్క్ ఇమేజ్‌ను అంగీకరించలేదు
@@ -570,3 +570,11 @@ installer-the-installed-app-signing-identity-could-not-be-read = ఇన్‌స
 installer-uninstall-complete = అన్‌ఇన్‌స్టాల్ పూర్తయింది.
 installer-upgrade-complete = అప్‌గ్రేడ్ పూర్తయింది.
 installer-use-the-apps-in-this-shell = ఈ షెల్‌లో యాప్‌లను వాడటానికి: { $arg1 }
+
+installer-desktop-automatic-failed = రోజువారీ అప్‌డేట్‌లు ఆన్‌లో ఉన్నాయని ఇన్‌స్టాలర్ నిర్ధారించలేకపోయింది. వాటిని ఆన్ చేయడానికి, { $arg1 } రన్ చేయండి
+
+installer-desktop-automatic-on = solstone యాప్ రోజుకు ఒకసారి అప్‌డేట్‌ల కోసం తనిఖీ చేసి, బ్యాక్‌గ్రౌండ్‌లో ఇన్‌స్టాల్ చేస్తుంది. దీన్ని ఆఫ్ చేయడానికి, { $arg1 } రన్ చేయండి
+
+installer-desktop-recovery = యాప్ చివరి కాపీని ఇన్‌స్టాలర్ నిర్ధారించలేకపోయింది. ముందు యాప్‌ను మళ్ళీ ఇన్‌స్టాల్ చేయడానికి, { $arg1 } వాడండి. అది విఫలమైతే, support.solstone.app సందర్శించండి.
+
+installer-desktop-transfer-failed = రోజువారీ అప్‌డేట్‌లు ఆన్‌లో ఉన్నాయని ఇన్‌స్టాలర్ నిర్ధారించలేకపోయింది. మళ్ళీ ప్రయత్నించడానికి అదే ఇన్‌స్టాల్ కమాండ్‌ను తిరిగి రన్ చేయండి.

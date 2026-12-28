@@ -279,7 +279,7 @@ installer-latest-platform-version-is-invalid = เวอร์ชันล่า
 installer-latest-version-response-is-malformed = การตอบกลับสำหรับเวอร์ชันล่าสุดมีรูปแบบไม่ถูกต้อง
 installer-leave-service-setup-start-to-you = ให้คุณตั้งค่าและเริ่มบริการเอง
 installer-leave-shell-configuration-to-you = ให้คุณกำหนดค่า { $arg1 } ของเชลล์เอง
-installer-linux-a-new-journal-does-not-update = linux: journal ที่ติดตั้งใหม่ในเส้นทางเริ่มต้นจะไม่เปิดการอัปเดตอัตโนมัติรายวัน
+installer-linux-a-new-journal-does-not-update = linux: ปิดการอัปเดตรายวันไว้สำหรับแอปหรือ journal ใหม่ในโฟลเดอร์หลักของคุณ
 installer-linux-requires-or-and = Linux ต้องใช้ { $arg1 } หรือ { $arg2 } ร่วมกับ { $arg3 }, { $arg4 }, { $arg5 } และ { $arg6 }
 installer-list-the-signed-release-catalogue = แสดงรายการในแค็ตตาล็อกรุ่นที่ลงลายเซ็นแล้ว
 installer-macos-did-not-accept-the-downloaded-disk = macos ไม่ยอมรับดิสก์อิมเมจ { $arg1 } ที่ดาวน์โหลดมา
@@ -569,3 +569,11 @@ installer-the-installed-app-signing-identity-could-not-be-read = อ่านข
 installer-uninstall-complete = ถอนการติดตั้งเสร็จแล้ว
 installer-upgrade-complete = อัปเกรดเสร็จแล้ว
 installer-use-the-apps-in-this-shell = หากต้องการใช้แอปในเชลล์นี้: { $arg1 }
+
+installer-desktop-automatic-failed = ตัวติดตั้งยืนยันไม่ได้ว่าการอัปเดตรายวันเปิดอยู่ หากต้องการเปิด ให้รัน { $arg1 }
+
+installer-desktop-automatic-on = แอป solstone ตรวจสอบการอัปเดตวันละครั้งและติดตั้งในเบื้องหลัง หากต้องการปิด ให้รัน { $arg1 }
+
+installer-desktop-recovery = ตัวติดตั้งยืนยันสำเนาล่าสุดของแอปไม่ได้ หากต้องการติดตั้งแอปใหม่ก่อน ให้ใช้ { $arg1 } หากยังไม่สำเร็จ ไปที่ support.solstone.app
+
+installer-desktop-transfer-failed = ตัวติดตั้งยืนยันไม่ได้ว่าการอัปเดตรายวันเปิดอยู่ รันคำสั่งติดตั้งเดิมอีกครั้งเพื่อลองใหม่

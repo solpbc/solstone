@@ -287,7 +287,7 @@ installer-latest-platform-version-is-invalid = Versi platform terbaru tidak vali
 installer-latest-version-response-is-malformed = Format respons versi terbaru salah
 installer-leave-service-setup-start-to-you = biarkan Anda menyiapkan/memulai layanan sendiri
 installer-leave-shell-configuration-to-you = biarkan Anda mengonfigurasi { $arg1 } shell sendiri
-installer-linux-a-new-journal-does-not-update = linux: instalasi jurnal baru melalui rute default tidak mengaktifkan pembaruan otomatis harian
+installer-linux-a-new-journal-does-not-update = linux: biarkan pembaruan harian nonaktif untuk aplikasi atau jurnal baru di folder home Anda
 installer-linux-requires-or-and = Linux memerlukan { $arg1 } atau { $arg2 }, { $arg3 }, { $arg4 }, { $arg5 }, dan { $arg6 }.
 installer-list-the-signed-release-catalogue = tampilkan daftar katalog rilis yang ditandatangani
 installer-macos-did-not-accept-the-downloaded-app = macos tidak menerima { $arg1 } yang diunduh
@@ -567,3 +567,11 @@ installer-your-journal-now-updates-with-this-installer = jurnal Anda sekarang di
 installer-your-journal-updates-itself-once-a-day = jurnal Anda memperbarui dirinya sendiri: sekali sehari memeriksa versi baru dan menginstalnya di latar belakang. versi baru mulai berjalan saat jurnal Anda dimulai lagi. untuk menonaktifkan ini: { $arg1 }
 installer-your-journal-was-updated-where-it-is = { $arg1 }. Jurnal Anda sudah diperbarui di tempatnya, di { $arg2 }, tetapi penginstal ini tidak mengambil alihnya. Setelah masalah di atas teratasi, jalankan perintah { $arg3 } yang sama lagi.
 installer-your-package-manager = pengelola paket Anda
+
+installer-desktop-automatic-failed = penginstal tidak dapat memastikan bahwa pembaruan harian aktif. untuk mengaktifkannya, jalankan { $arg1 }
+
+installer-desktop-automatic-on = aplikasi solstone memeriksa pembaruan sekali sehari dan menginstalnya di latar belakang. untuk menonaktifkannya, jalankan { $arg1 }
+
+installer-desktop-recovery = penginstal tidak dapat memastikan salinan terakhir aplikasi. untuk menginstal ulang aplikasi terlebih dahulu, gunakan { $arg1 }. jika gagal, kunjungi support.solstone.app.
+
+installer-desktop-transfer-failed = penginstal tidak dapat memastikan bahwa pembaruan harian aktif. jalankan kembali perintah instal yang sama untuk mencoba lagi.

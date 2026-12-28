@@ -560,7 +560,7 @@ installer-leave-service-setup-start-to-you = te laisser configurer et démarrer 
 
 installer-leave-shell-configuration-to-you = te laisser configurer { $arg1 } pour le shell
 
-installer-linux-a-new-journal-does-not-update = linux : les nouvelles installations du journal sur la voie par défaut n’activent pas les mises à jour automatiques quotidiennes
+installer-linux-a-new-journal-does-not-update = linux : laisser les mises à jour quotidiennes désactivées pour une nouvelle app ou un nouveau journal dans ton répertoire personnel
 
 installer-linux-requires-or-and = Linux requiert { $arg1 } ou { $arg2 }, ainsi que { $arg3 }, { $arg4 }, { $arg5 } et { $arg6 }.
 
@@ -1116,3 +1116,11 @@ installer-the-installed-app-signing-identity-could-not-be-read = impossible de l
 installer-uninstall-complete = désinstallation terminée.
 installer-upgrade-complete = mise à niveau terminée.
 installer-use-the-apps-in-this-shell = pour utiliser les apps dans ce shell : { $arg1 }
+
+installer-desktop-automatic-failed = l’installateur n’a pas pu confirmer que les mises à jour quotidiennes sont activées. pour les activer, exécute { $arg1 }
+
+installer-desktop-automatic-on = l’app solstone recherche des mises à jour une fois par jour et les installe en arrière-plan. pour désactiver cette option, exécute { $arg1 }
+
+installer-desktop-recovery = l’installateur n’a pas pu confirmer la dernière copie de l’app. pour réinstaller d’abord l’app, utilise { $arg1 }. en cas d’échec, consulte support.solstone.app.
+
+installer-desktop-transfer-failed = l’installateur n’a pas pu confirmer que les mises à jour quotidiennes sont activées. relance la même commande d’installation pour réessayer.
