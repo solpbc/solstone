@@ -560,7 +560,7 @@ installer-leave-service-setup-start-to-you = सेवा का सेटअप
 
 installer-leave-shell-configuration-to-you = शेल { $arg1 } कॉन्फ़िगर करने का काम आप पर छोड़ें
 
-installer-linux-a-new-journal-does-not-update = Linux: आपके होम फ़ोल्डर में नए ऐप या जर्नल के लिए रोज़ाना के अपडेट बंद रखें
+installer-linux-a-new-journal-does-not-update = Linux: अपने होम फ़ोल्डर में नए ऐप या जर्नल के लिए रोज़ाना के अपडेट बंद रखें
 
 installer-linux-requires-or-and = Linux के लिए { $arg1 } या { $arg2 }, और साथ में { $arg3 }, { $arg4 }, { $arg5 } और { $arg6 } चाहिए।
 
