@@ -2398,11 +2398,35 @@
     },
     "installer-desktop-automatic-failed": {
       "source": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
-      "translations": {}
+      "translations": {
+        "de": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "es-419": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "fr": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "hi": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "id": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "it": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "my": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "pt-BR": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "te": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "th": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1",
+        "zh-Hans": "de0754deb839462ad9174ea4ce8562b0984c93974c1c484d4ed56c9ce7a06ab1"
+      }
     },
     "installer-desktop-automatic-on": {
       "source": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
-      "translations": {}
+      "translations": {
+        "de": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "es-419": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "fr": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "hi": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "id": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "it": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "my": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "pt-BR": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "te": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "th": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad",
+        "zh-Hans": "f2b5aa8aa862aa0b3e5c803300ec534727d8d12177ab92e7cb2b2e8308851aad"
+      }
     },
     "installer-desktop-cargo-lock-digest-is-invalid": {
       "source": "ada63b5ddedbc43aaccf503c858e91de399e406bbc51602e1027cff6c864d697",
@@ -2586,7 +2610,19 @@
     },
     "installer-desktop-recovery": {
       "source": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
-      "translations": {}
+      "translations": {
+        "de": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "es-419": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "fr": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "hi": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "id": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "it": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "my": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "pt-BR": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "te": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "th": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3",
+        "zh-Hans": "5a7324bb9f45d887c90307184d3ab7e5bb5dec8faee363fa21a8074793a02ff3"
+      }
     },
     "installer-desktop-schema-version-must-be-an-integer": {
       "source": "01adff62816d7dce5ae4efa8c5def4959fff92565c6aae96e03d7f8061eb6cd0",
@@ -2716,7 +2752,19 @@
     },
     "installer-desktop-transfer-failed": {
       "source": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
-      "translations": {}
+      "translations": {
+        "de": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "es-419": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "fr": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "hi": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "id": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "it": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "my": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "pt-BR": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "te": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "th": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7",
+        "zh-Hans": "d42e591f664e13e3763c3235e2c63e90ba1aa9c7a8fd2d4a4444406983d8f8e7"
+      }
     },
     "installer-disk-image": {
       "source": "fd8f0bc5d13827fed8f89718881e3638e1344e7755dd5a3957d813d0379c0c84",
@@ -5223,19 +5271,19 @@
     "installer-linux-a-new-journal-does-not-update": {
       "source": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
       "translations": {
-        "de": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "es-419": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "fr": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "hi": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "id": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "it": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
+        "de": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "es-419": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "fr": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "hi": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "id": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "it": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
         "ja": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
         "ko": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "my": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "pt-BR": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "te": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "th": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d",
-        "zh-Hans": "8c97e32f62cf35585bf8dc062abd158990eb565d9f4b39861928dfc248c7547d"
+        "my": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "pt-BR": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "te": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "th": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f",
+        "zh-Hans": "9076df6a9706365f133ae2b0f5f6c032c794bd1fcdd0dc9e723578bb14f3459f"
       }
     },
     "installer-linux-requires-or-and": {
