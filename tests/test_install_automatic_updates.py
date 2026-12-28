@@ -153,22 +153,26 @@ class TestInstallAutomaticUpdates(HermeticInstallerTestCase):
             try:
                 root = self.prefix / "opt" / "solstone" / "desktop"
                 self.run_install(installer, "desktop", "--no-start")
-                oldest = next(path for path in root.iterdir() if path.name != "current")
+                oldest = next(path for path in root.iterdir() if path.is_dir() and not path.is_symlink())
                 # A version a browser registration still names stays, whatever its age.
                 registration = Path(os.environ["HOME"]) / ".mozilla" / "native-messaging-hosts" / "org.solpbc.solstone.json"
                 registration.parent.mkdir(parents=True)
                 registration.write_text(json.dumps({"path": f"{oldest}/solstone-linux/bin/solstone-linux"}))
                 for n, release in zip((1, 2, 3), releases):
                     self.run_install(self.merge_release(release, base, f"2.0.{n}", pub, pin), "desktop", "--no-start")
-                versions = sorted(path.name.split("-")[0] for path in root.iterdir() if path.name != "current")
+                versions = sorted(path.name.split("-")[0] for path in root.iterdir() if path.is_dir() and not path.is_symlink())
                 self.assertEqual(versions, ["2.0.3", "2.0.4", "2.0.5", "2.0.6"])
 
                 registration.unlink()
                 newest = self.build_release("r4", sec, pub, pin, "2.0.4", "2.0.7")[0]
                 releases.append(newest)
                 self.run_install(self.merge_release(newest, base, "2.0.4", pub, pin), "desktop", "--no-start")
-                versions = sorted(path.name.split("-")[0] for path in root.iterdir() if path.name != "current")
+                versions = sorted(path.name.split("-")[0] for path in root.iterdir() if path.is_dir() and not path.is_symlink())
                 self.assertEqual(versions, ["2.0.5", "2.0.6", "2.0.7"])
+                self.assertEqual(
+                    {path.name for path in root.glob(".*.windows")},
+                    {f".{path.name}.windows" for path in root.iterdir() if path.is_dir() and not path.is_symlink()},
+                )
                 self.assertTrue(os.readlink(root / "current").startswith("2.0.7-"))
             finally:
                 base.stop()

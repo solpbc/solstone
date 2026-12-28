@@ -208,6 +208,8 @@ class TestInstallLifecycle(HermeticInstallerTestCase):
                 current = self.prefix / "opt" / "solstone" / "desktop" / "current"
                 self.assertTrue(current.is_symlink())
                 self.assertIn("[component:desktop]", receipt.read_text(encoding="utf-8"))
+                proof = current.parent / f".{os.readlink(current)}.windows"
+                self.assertTrue(proof.is_file())
                 remaining_root = self.prefix / "opt" / "solstone" / "desktop" / os.readlink(current)
                 remaining_binary = next(path for path in remaining_root.rglob("solstone-linux") if path.is_file())
                 remaining_bytes = remaining_binary.read_bytes()
@@ -230,6 +232,7 @@ class TestInstallLifecycle(HermeticInstallerTestCase):
                     env=env,
                 )
                 self.assertEqual(recovered.returncode, 0, recovered.stderr + recovered.stdout)
+                self.assertFalse(proof.exists())
                 self.assertNotIn("[component:desktop]", receipt.read_text(encoding="utf-8"))
                 self.assertEqual(owner_data.read_bytes(), b"journal-owner-data")
 

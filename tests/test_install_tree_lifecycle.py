@@ -399,6 +399,101 @@ class TestInstallTreeLifecycle(TreeInstallerCase):
                 old_server.stop()
                 new_server.stop()
 
+    @staticmethod
+    def window_inventory(server, version: str) -> bytes:
+        release = server.root_dir / "solstone" / "release" / version
+        signature = (release / "platform.json.minisig").read_bytes()
+        return f"{len(signature)}\n".encode() + signature + (release / "platform.json").read_bytes()
+
+    def test_window_inventory_failure_leaves_the_running_service_alone(self):
+        with ephemeral_keypair("desktop service") as (sec, pub, pin):
+            base, installer = self.build_release("base", sec, pub, pin, "2.0.0", "2.0.3")
+            update, _ = self.build_release("update", sec, pub, pin, "2.0.1", "2.0.4")
+            try:
+                log = self.work_dir / "service.log"
+                env = {**self.env, "SOLSTONE_TEST_SERVICE_LOG": str(log)}
+                first = self.run_install(installer, "desktop", start=True, env=env)
+                self.assertEqual(first.returncode, 0, first.stderr)
+                calls = log.read_text()
+                self.assertIn("desktop 2.0.3 install-service", calls)
+                current = self.prefix / "opt/solstone/desktop/current"
+                original = os.readlink(current)
+                receipt = self.receipt.read_bytes()
+                for version in ("2.0.0", "2.0.1"):
+                    if version == "2.0.1":
+                        installer = self.merge_release(update, base, version, pub, pin)
+                    release = base.root_dir / "solstone/release" / version
+                    desktop = json.loads((release / "platform.json").read_bytes())["components"]["desktop"]
+                    digest = desktop["arches"]["x86_64"]["tree"]["sha256"][:12]
+                    proof = current.parent / f".{desktop['version']}-{digest}.windows"
+                    proof.unlink(missing_ok=True)
+                    if version == "2.0.1":
+                        missing = self.run_install(
+                            installer, "desktop", start=True,
+                            env={**env, "SOLSTONE_HANDLER_ROOT": str(self.work_dir / "absent")},
+                        )
+                        self.assertEqual(json.loads(missing.stdout)["root_code"], "handler-missing")
+                        self.assertFalse(proof.exists())
+                        self.assertEqual(os.readlink(current), original)
+                        self.assertEqual(log.read_text(), calls)
+                    proof.mkdir()
+                    refused = self.run_install(installer, "desktop", start=True, env=env)
+                    self.assertNotEqual(refused.returncode, 0)
+                    self.assertEqual(json.loads(refused.stdout)["root_code"], "target-write-failed")
+                    self.assertEqual(json.loads(refused.stdout)["mutation_state"], "started")
+                    self.assertEqual(log.read_text(), calls)
+                    self.assertEqual(os.readlink(current), original)
+                    self.assertEqual(self.receipt.read_bytes(), receipt)
+                    proof.rmdir()
+                    if version == "2.0.0":
+                        proof.write_bytes(self.window_inventory(base, version))
+
+                # The handler can also refuse before reaching install-service.
+                config = self.config_home / "solstone/env"
+                config.unlink()
+                config.symlink_to(self.work_dir / "absent")
+                refused = self.run_install(installer, "desktop", start=True, env=env)
+                self.assertEqual(json.loads(refused.stdout)["root_code"], "handler-failed")
+                self.assertEqual(log.read_text(), calls)
+                self.assertEqual(os.readlink(current), original)
+                self.assertEqual(self.receipt.read_bytes(), receipt)
+            finally:
+                base.stop()
+                update.stop()
+
+    def test_window_inventory_is_atomic_and_only_published_after_verification(self):
+        with ephemeral_keypair("desktop inventory") as (sec, pub, pin):
+            server, installer = self.build_release("inventory", sec, pub, pin, "2.0.0", "2.0.3")
+            try:
+                root = self.prefix / "opt/solstone/desktop"
+                result = self.run_install(installer, "desktop")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                proof = root / f".{os.readlink(root / 'current')}.windows"
+                expected = self.window_inventory(server, "2.0.0")
+                self.assertEqual(proof.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(proof.read_bytes(), expected)
+                target = self.work_dir / "untouched"
+                target.write_bytes(b"original")
+                proof.unlink()
+                proof.symlink_to(target)
+                preview = self.run_install(installer, "desktop", ["--dry-run"])
+                self.assertEqual(preview.returncode, 0, preview.stderr)
+                self.assertTrue(proof.is_symlink())
+                repair = self.run_install(installer, "desktop")
+                self.assertEqual(repair.returncode, 0, repair.stderr)
+                self.assertFalse(proof.is_symlink())
+                self.assertEqual(target.read_bytes(), b"original")
+                self.assertEqual(proof.read_bytes(), expected)
+                (server.root_dir / "solstone/release/2.0.0/platform.json.minisig").write_bytes(b"invalid")
+                invalid = self.run_install(installer, "desktop")
+                self.assertNotEqual(invalid.returncode, 0)
+                self.assertEqual(proof.read_bytes(), expected)
+                proof.unlink()
+                self.assertNotEqual(self.run_install(installer, "desktop").returncode, 0)
+                self.assertFalse(proof.exists())
+            finally:
+                server.stop()
+
     def test_same_version_noop_current_and_handler_repair(self):
         with ephemeral_keypair("tree lifecycle noop") as (sec, pub, pin):
             server, installer = self.build_release("release", sec, pub, pin, "2.0.0", "2.0.3")
@@ -425,6 +520,9 @@ class TestInstallTreeLifecycle(TreeInstallerCase):
                     for path in self.prefix.rglob("*")
                     if path.is_file() or path.is_symlink()
                 }
+                desktop = self.prefix / "opt/solstone/desktop"
+                proof = desktop / f".{os.readlink(desktop / 'current')}.windows"
+                proof.unlink()
                 server.request_paths.clear()
                 second = self.run_install(installer, "desktop,tmux")
                 self.assertEqual(second.returncode, 0, second.stderr + second.stdout)
@@ -448,8 +546,23 @@ class TestInstallTreeLifecycle(TreeInstallerCase):
                 }
                 platform_only_installer = self.merge_release(platform_only_server, server, "2.0.1", pub, pin)
                 server.request_paths.clear()
+                # A recut signs the same tree again. It is usable even if its
+                # handler fails before publishing the new platform receipt.
+                handlers = self.work_dir / "recut" / "desktop" / "v1"
+                handlers.mkdir(parents=True)
+                handler = handlers / "install-desktop"
+                handler.write_text("#!/bin/sh\nexit 9\n")
+                handler.chmod(0o755)
+                active = os.readlink(desktop / "current")
+                failed = self.run_install(platform_only_installer, "desktop,tmux",
+                                          env={**self.env, "SOLSTONE_HANDLER_ROOT": str(handlers.parents[1])})
+                self.assertEqual(json.loads(failed.stdout)["root_code"], "handler-failed")
+                self.assertEqual(self.receipt.read_bytes(), receipt_before)
+                self.assertEqual(os.readlink(desktop / "current"), active)
+                self.assertEqual(proof.read_bytes(), self.window_inventory(server, "2.0.1"))
                 platform_only = self.run_install(platform_only_installer, "desktop,tmux")
                 self.assertEqual(platform_only.returncode, 0, platform_only.stderr + platform_only.stdout)
+                self.assertEqual(proof.read_bytes(), self.window_inventory(server, "2.0.1"))
                 platform_result = json.loads(platform_only.stdout)
                 self.assertEqual(platform_result["components"]["desktop"]["status"], "unchanged")
                 self.assertEqual(platform_result["components"]["tmux"]["status"], "unchanged")
@@ -602,7 +715,15 @@ class TestInstallTreeLifecycle(TreeInstallerCase):
                     for path in (self.prefix / "opt" / "solstone" / "desktop").rglob("*")
                     if path.is_file() or path.is_symlink()
                 }
-                self.assertEqual(desktop_tree_after, desktop_tree_before)
+                # Only the signed catalogue beside the unchanged desktop advances.
+                root = self.prefix / "opt/solstone/desktop"
+                proof = root / f".{os.readlink(root / 'current')}.windows"
+                key = str(proof.relative_to(self.prefix))
+                self.assertEqual(desktop_tree_before[key], self.window_inventory(old_server, "2.0.0"))
+                self.assertEqual(desktop_tree_after, {
+                    **desktop_tree_before,
+                    key: self.window_inventory(old_server, "2.0.1"),
+                })
                 self.assertFalse(any(path.endswith("solstone-linux-2.0.3-linux-x86_64.tar.gz") for path in old_server.request_paths))
                 self.assertTrue(any(path.endswith("solstone-tmux-2.0.4-x86_64-linux.tar.gz") for path in old_server.request_paths))
                 tmux = self.prefix / "bin" / "solstone-tmux"
@@ -637,10 +758,31 @@ class TestInstallTreeLifecycle(TreeInstallerCase):
                 binary_before = public.read_bytes()
                 new_installer = self.merge_release(new_server, old_server, "2.0.1", pub, pin)
 
+                old_proof = current.parent / f".{current_before}.windows"
+                first_proof = old_proof.read_bytes()
+                release = new_server.root_dir / "solstone/release/2.0.1"
+                desktop = json.loads((release / "platform.json").read_bytes())["components"]["desktop"]
+                digest = desktop["arches"]["x86_64"]["tree"]["sha256"][:12]
+                next_proof = current.parent / f".2.0.3-{digest}.windows"
+                next_proof.mkdir()
+                refused = self.run_install(new_installer, "desktop")
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertEqual(json.loads(refused.stdout)["root_code"], "target-write-failed")
+                self.assertEqual(os.readlink(current), current_before)
+                self.assertEqual(self.receipt.read_bytes(), receipt_before)
+                self.assertEqual(old_proof.read_bytes(), first_proof)
+                next_proof.rmdir()
+
                 failing_handlers = self.work_dir / "failing-handlers" / "desktop" / "v1"
                 failing_handlers.mkdir(parents=True)
                 failing_handler = failing_handlers / "install-desktop"
-                failing_handler.write_text("#!/bin/sh\nexit 9\n", encoding="utf-8")
+                observed = self.work_dir / "during-handler"
+                failing_handler.write_text(
+                    "#!/bin/sh\n"
+                    f"test \"$(readlink {shlex.quote(str(current))})\" = {current_before} && "
+                    f"cp {shlex.quote(str(next_proof))} {shlex.quote(str(observed))}\nexit 9\n",
+                    encoding="utf-8",
+                )
                 failing_handler.chmod(0o755)
                 handler_env = self.env.copy()
                 handler_env["SOLSTONE_HANDLER_ROOT"] = str(self.work_dir / "failing-handlers")
@@ -656,6 +798,8 @@ class TestInstallTreeLifecycle(TreeInstallerCase):
                 self.assertEqual(public.read_bytes(), binary_before)
                 self.assertEqual(self.receipt.read_bytes(), receipt_before)
 
+                self.assertEqual(observed.read_bytes(), self.window_inventory(new_server, "2.0.1"))
+                self.assertEqual(old_proof.read_bytes(), first_proof)
                 fail_env = self.env.copy()
                 fail_env["SOLSTONE_TEST_FAIL_BEFORE_CURRENT"] = "1"
                 failed = subprocess.run(

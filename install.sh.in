@@ -516,7 +516,9 @@ prune_app_versions() {
             continue
         fi
         app_version_dir_in_use "$pav_dir" "$pav_unit" && continue
-        rm -rf -- "$pav_dir" 2>/dev/null || true
+        if rm -rf -- "$pav_dir" 2>/dev/null && [ "$1" = desktop ]; then
+            rm -f -- "$pav_root/.$pav_name.windows" 2>/dev/null || true
+        fi
     done
     IFS=$pav_oldifs
 }
@@ -7184,8 +7186,22 @@ verify_tree_executable() {
     chmod 0755 "$exec_path" || report_exit "refusal" "target-write-failed" "@{installer-could-not-make-executable:d ["$comp_exec_name"]}@"
 }
 
+# Keep the release signature and original catalogue beside the tree. A
+# window can then authenticate the files again offline, even during a switch.
+save_window_inventory() {
+    swi_tmp=$(mktemp "$comp_root/.windows.XXXXXXXXXX") || return 1
+    if swi_size=$(wc -c < "$manifest_sig") \
+        && { printf '%d\n' "$swi_size" && cat "$manifest_sig" "$manifest_file"; } > "$swi_tmp" \
+        && mv -Tf -- "$swi_tmp" "$comp_root/.$1.windows"; then
+        return 0
+    fi
+    rm -f -- "$swi_tmp"
+    return 1
+}
+
 run_tree_install_handler() {
     tree_app_binary="$1"
+    tree_app_target="$3"
     if [ "$TEST_SEAM" -eq 1 ] && [ -n "${SOLSTONE_HANDLER_ROOT:-}" ]; then
         h_root="$SOLSTONE_HANDLER_ROOT"
     else
@@ -7219,6 +7235,10 @@ run_tree_install_handler() {
             || tree_mutation_failure "handler-failed" "@{installer-could-not-stage-service-rollback-for:d ["$comp"]}@"
     fi
     mark_mutation_started
+    if [ "$HOST_OS" = linux ] && [ "$comp" = desktop ]; then
+        save_window_inventory "$tree_app_target" \
+            || tree_mutation_failure "target-write-failed" "@{installer-could-not-create-component-destination:d ["$comp_root"]}@"
+    fi
     if ! SOLSTONE_SERVICE_ROLLBACK="${SCRATCH_DIR}/handler-rollback" \
         "$handler_bin" "$@" >&2; then
         tree_mutation_failure "handler-failed" "@{installer-install-handler-failed-for:d ["$comp"]}@"
@@ -7372,7 +7392,7 @@ run_tree_component() {
             record_pointer_state "${comp}.public" "$symlink_target"
             record_prior_service_policy "$comp" "$receipt_file"
             if tree_component_converged "$comp" "$manifest_dir" "$receipt_file"; then
-                run_tree_install_handler "$symlink_target" unchanged
+                run_tree_install_handler "$symlink_target" unchanged "$tc_current_target"
                 UNCHANGED_COMPONENTS="${UNCHANGED_COMPONENTS}${UNCHANGED_COMPONENTS:+ }${comp}"
                 continue
             fi
@@ -7468,7 +7488,7 @@ run_tree_component() {
                 report_exit "refusal" "ownership-conflict" "@{installer-public-path-exists-but-is-not-a:d ["$symlink_target"]}@"
             fi
             # Configure the verified binary before publishing either pointer.
-            run_tree_install_handler "$exec_path" verified
+            run_tree_install_handler "$exec_path" verified "$comp_current_target"
 
             # Publish the component through an atomic current-pointer replacement.
             if [ "$TEST_SEAM" -eq 1 ] && [ "${SOLSTONE_TEST_FAIL_BEFORE_CURRENT:-0}" = "1" ]; then
