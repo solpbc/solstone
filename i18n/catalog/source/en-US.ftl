@@ -570,5 +570,5 @@ installer-your-package-manager = your package manager
 
 installer-desktop-automatic-on = the solstone app checks for updates once a day and installs them in the background. to turn this off, run { $arg1 }
 installer-desktop-automatic-failed = the installer couldn't confirm that daily updates are on. to turn them on, run { $arg1 }
-installer-desktop-recovery = the installer couldn't confirm the last copy of the app. to reinstall the app first, use { $arg1 }. if that fails, visit support.solstone.app.
+installer-desktop-recovery = the installer couldn't confirm the last installed version of the app. to reinstall the app first, use { $arg1 }. if that fails, visit support.solstone.app.
 installer-desktop-transfer-failed = the installer couldn't confirm that daily updates are on. run the same install command again to retry.
