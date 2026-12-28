@@ -287,7 +287,7 @@ installer-latest-platform-version-is-invalid = プラットフォームの最新
 installer-latest-version-response-is-malformed = 最新バージョンの応答の形式が正しくありません
 installer-leave-service-setup-start-to-you = サービスのセットアップと起動は自分で行う
 installer-leave-shell-configuration-to-you = シェルの{ $arg1 }の設定は自分で行う
-installer-linux-a-new-journal-does-not-update = linux: デフォルトの形式で新しくインストールするジャーナルで、毎日の自動アップデートをオンにしない
+installer-linux-a-new-journal-does-not-update = linux: ホームフォルダに新しくインストールするアプリまたはジャーナルで、毎日のアップデートをオフのままにする
 installer-linux-requires-or-and = Linuxでは、{ $arg1 }または{ $arg2 }と、{ $arg3 }、{ $arg4 }、{ $arg5 }、{ $arg6 }が必要です。
 installer-list-the-signed-release-catalogue = 署名付きリリースのカタログを一覧表示する
 installer-macos-did-not-accept-the-downloaded-app = ダウンロードした{ $arg1 }は、macosに受け入れられませんでした
@@ -567,3 +567,7 @@ installer-your-journal-now-updates-with-this-installer = ジャーナルは、�
 installer-your-journal-updates-itself-once-a-day = ジャーナルは自動でアップデートします。1日に1回、新しいバージョンを確認し、バックグラウンドでインストールします。新しいバージョンは、次にジャーナルが起動したときから使われます。オフにするには、次を実行してください: { $arg1 }
 installer-your-journal-was-updated-where-it-is = { $arg1 }。ジャーナルは{ $arg2 }で、今の場所のままアップデートされましたが、このインストーラーは引き継いでいません。上の問題が解決したら、同じ{ $arg3 }コマンドをもう一度実行してください。
 installer-your-package-manager = パッケージマネージャー
+
+installer-desktop-automatic-failed = インストーラーは、毎日のアップデートがオンになっていることを確認できませんでした。オンにするには、次を実行してください: { $arg1 }
+installer-desktop-automatic-on = solstoneアプリは1日に1回アップデートを確認し、バックグラウンドでインストールします。オフにするには、次を実行してください: { $arg1 }
+installer-desktop-transfer-failed = インストーラーは、毎日のアップデートがオンになっていることを確認できませんでした。再試行するには、同じインストールコマンドをもう一度実行してください。

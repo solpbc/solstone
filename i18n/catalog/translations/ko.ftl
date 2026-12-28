@@ -287,7 +287,7 @@ installer-latest-platform-version-is-invalid = 최신 플랫폼 버전이 올바
 installer-latest-version-response-is-malformed = 최신 버전 응답의 형식이 잘못되었습니다
 installer-leave-service-setup-start-to-you = 서비스 설정/시작을 직접 하도록 남겨 둠
 installer-leave-shell-configuration-to-you = 셸 { $arg1 } 구성을 직접 하도록 남겨 둠
-installer-linux-a-new-journal-does-not-update = linux: 기본 방식으로 새로 설치하는 저널에서 매일 자동 업데이트를 켜지 않음
+installer-linux-a-new-journal-does-not-update = linux: 홈 폴더에 새로 설치하는 앱이나 저널의 일일 업데이트를 꺼진 상태로 둠
 installer-linux-requires-or-and = Linux에는 { $arg1 } 또는 { $arg2 }, 그리고 { $arg3 }, { $arg4 }, { $arg5 }, { $arg6 } 도구가 필요합니다.
 installer-list-the-signed-release-catalogue = 서명된 릴리스 목록 표시
 installer-macos-did-not-accept-the-downloaded-app = 다운로드한 { $arg1 } 번들을 macos가 수락하지 않았습니다
@@ -567,3 +567,7 @@ installer-your-journal-now-updates-with-this-installer = 이제 내 저널은 �
 installer-your-journal-updates-itself-once-a-day = 내 저널은 스스로 업데이트됩니다. 하루에 한 번 새 버전을 확인하고 백그라운드에서 설치합니다. 다음에 내 저널이 시작할 때 새 버전이 시작됩니다. 끄려면: { $arg1 }
 installer-your-journal-was-updated-where-it-is = { $arg1 }. 내 저널이 { $arg2 }에 있는 그 자리에서 업데이트되었지만, 이 설치 프로그램은 저널을 넘겨받지 않았습니다. 위 문제를 해결한 다음 같은 { $arg3 } 명령을 다시 실행하세요.
 installer-your-package-manager = 패키지 관리자 사용
+
+installer-desktop-automatic-failed = 설치 프로그램이 일일 업데이트가 켜져 있는지 확인하지 못했습니다. 켜려면 { $arg1 } 명령을 실행하세요
+installer-desktop-automatic-on = solstone 앱은 하루에 한 번 업데이트를 확인하고 백그라운드에서 설치합니다. 끄려면 { $arg1 } 명령을 실행하세요
+installer-desktop-transfer-failed = 설치 프로그램이 일일 업데이트가 켜져 있는지 확인하지 못했습니다. 다시 시도하려면 같은 설치 명령을 다시 실행하세요.
