@@ -130,6 +130,12 @@ MATCHES = {
     "ko-Kore-KR": "ko",
     "ko_KR.UTF-8": "ko",
     "ko-Latn": "en-US",
+    "mr": "mr",
+    "mr-IN": "mr",
+    "mr-Deva-IN": "mr",
+    "mr_IN.UTF-8": "mr",
+    "mr-Latn": "en-US",
+    "kok-IN": "en-US",
     "vi": "en-US",
 }
 
