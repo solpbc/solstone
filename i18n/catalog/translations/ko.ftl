@@ -571,3 +571,4 @@ installer-your-package-manager = 패키지 관리자 사용
 installer-desktop-automatic-failed = 설치 프로그램이 일일 업데이트가 켜져 있는지 확인하지 못했습니다. 켜려면 { $arg1 } 명령을 실행하세요
 installer-desktop-automatic-on = solstone 앱은 하루에 한 번 업데이트를 확인하고 백그라운드에서 설치합니다. 끄려면 { $arg1 } 명령을 실행하세요
 installer-desktop-transfer-failed = 설치 프로그램이 일일 업데이트가 켜져 있는지 확인하지 못했습니다. 다시 시도하려면 같은 설치 명령을 다시 실행하세요.
+installer-desktop-recovery = 설치 프로그램이 마지막으로 설치된 앱 버전을 확인하지 못했습니다. 먼저 앱을 다시 설치하려면 { $arg1 } 옵션을 사용하세요. 그래도 안 되면 support.solstone.app 사이트를 방문하세요.
