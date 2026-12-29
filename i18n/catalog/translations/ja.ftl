@@ -571,3 +571,5 @@ installer-your-package-manager = パッケージマネージャー
 installer-desktop-automatic-failed = インストーラーは、毎日のアップデートがオンになっていることを確認できませんでした。オンにするには、次を実行してください: { $arg1 }
 installer-desktop-automatic-on = solstoneアプリは1日に1回アップデートを確認し、バックグラウンドでインストールします。オフにするには、次を実行してください: { $arg1 }
 installer-desktop-transfer-failed = インストーラーは、毎日のアップデートがオンになっていることを確認できませんでした。再試行するには、同じインストールコマンドをもう一度実行してください。
+
+installer-desktop-recovery = インストーラーは、最後にインストールされたアプリのバージョンを確認できませんでした。先にアプリを再インストールするには、{ $arg1 }を使ってください。それでもできない場合は、support.solstone.appにアクセスしてください。
