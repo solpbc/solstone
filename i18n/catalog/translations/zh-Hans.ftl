@@ -574,6 +574,6 @@ installer-desktop-automatic-failed = 安装程序无法确认每日更新已开�
 
 installer-desktop-automatic-on = solstone 应用每天检查一次更新，并在后台安装。如需关闭，运行 { $arg1 }
 
-installer-desktop-recovery = 安装程序无法确认应用的上一份副本。如需先重新安装应用，使用 { $arg1 }。如果仍然失败，访问 support.solstone.app。
+installer-desktop-recovery = 安装程序无法确认应用上次安装的版本。如需先重新安装应用，使用 { $arg1 }。如果仍然失败，访问 support.solstone.app。
 
 installer-desktop-transfer-failed = 安装程序无法确认每日更新已开启。再次运行相同的安装命令重试。

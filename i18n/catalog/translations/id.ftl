@@ -572,6 +572,6 @@ installer-desktop-automatic-failed = penginstal tidak dapat memastikan bahwa pem
 
 installer-desktop-automatic-on = aplikasi solstone memeriksa pembaruan sekali sehari dan menginstalnya di latar belakang. untuk menonaktifkannya, jalankan { $arg1 }
 
-installer-desktop-recovery = penginstal tidak dapat memastikan salinan terakhir aplikasi. untuk menginstal ulang aplikasi terlebih dahulu, gunakan { $arg1 }. jika gagal, kunjungi support.solstone.app.
+installer-desktop-recovery = penginstal tidak dapat memastikan versi aplikasi yang terakhir terinstal. untuk menginstal ulang aplikasi terlebih dahulu, gunakan { $arg1 }. jika gagal, kunjungi support.solstone.app.
 
 installer-desktop-transfer-failed = penginstal tidak dapat memastikan bahwa pembaruan harian aktif. jalankan kembali perintah instal yang sama untuk mencoba lagi.

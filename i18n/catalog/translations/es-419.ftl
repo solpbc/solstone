@@ -1121,6 +1121,6 @@ installer-desktop-automatic-failed = el instalador no pudo confirmar que las act
 
 installer-desktop-automatic-on = la app de solstone busca actualizaciones una vez al día y las instala en segundo plano. para desactivarlas, ejecuta { $arg1 }
 
-installer-desktop-recovery = el instalador no pudo confirmar la última copia de la app. para reinstalar la app primero, usa { $arg1 }. si eso falla, visita support.solstone.app.
+installer-desktop-recovery = el instalador no pudo confirmar la última versión instalada de la app. para reinstalar la app primero, usa { $arg1 }. si eso falla, visita support.solstone.app.
 
 installer-desktop-transfer-failed = el instalador no pudo confirmar que las actualizaciones diarias estén activadas. vuelve a ejecutar el mismo comando de instalación para reintentar.

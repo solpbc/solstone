@@ -574,6 +574,6 @@ installer-desktop-automatic-failed = il programma di installazione non è riusci
 
 installer-desktop-automatic-on = l'app di solstone cerca aggiornamenti una volta al giorno e li installa in secondo piano. per disattivare questa impostazione, esegui { $arg1 }
 
-installer-desktop-recovery = il programma di installazione non è riuscito a confermare l'ultima copia dell'app. per reinstallare prima l'app, usa { $arg1 }. se non riesce, visita support.solstone.app.
+installer-desktop-recovery = il programma di installazione non è riuscito a confermare l'ultima versione installata dell'app. per reinstallare prima l'app, usa { $arg1 }. se non riesce, visita support.solstone.app.
 
 installer-desktop-transfer-failed = il programma di installazione non è riuscito a confermare che gli aggiornamenti giornalieri siano attivi. esegui di nuovo lo stesso comando di installazione per riprovare.

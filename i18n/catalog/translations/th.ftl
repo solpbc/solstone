@@ -574,6 +574,6 @@ installer-desktop-automatic-failed = ตัวติดตั้งยืนย�
 
 installer-desktop-automatic-on = แอป solstone ตรวจสอบการอัปเดตวันละครั้งและติดตั้งในเบื้องหลัง หากต้องการปิด ให้รัน { $arg1 }
 
-installer-desktop-recovery = ตัวติดตั้งยืนยันสำเนาล่าสุดของแอปไม่ได้ หากต้องการติดตั้งแอปใหม่ก่อน ให้ใช้ { $arg1 } หากยังไม่สำเร็จ ไปที่ support.solstone.app
+installer-desktop-recovery = ตัวติดตั้งยืนยันเวอร์ชันที่ติดตั้งล่าสุดของแอปไม่ได้ หากต้องการติดตั้งแอปใหม่ก่อน ให้ใช้ { $arg1 } หากยังไม่สำเร็จ ไปที่ support.solstone.app
 
 installer-desktop-transfer-failed = ตัวติดตั้งยืนยันไม่ได้ว่าการอัปเดตรายวันเปิดอยู่ รันคำสั่งติดตั้งเดิมอีกครั้งเพื่อลองใหม่

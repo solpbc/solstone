@@ -1121,6 +1121,6 @@ installer-desktop-automatic-failed = das Installationsprogramm konnte nicht best
 
 installer-desktop-automatic-on = die solstone-App sucht einmal täglich nach Aktualisierungen und installiert sie im Hintergrund. um das auszuschalten, führe { $arg1 } aus
 
-installer-desktop-recovery = das Installationsprogramm konnte die letzte Kopie der App nicht bestätigen. um die App zuerst neu zu installieren, verwende { $arg1 }. falls das fehlschlägt, besuche support.solstone.app.
+installer-desktop-recovery = das Installationsprogramm konnte die zuletzt installierte Version der App nicht bestätigen. um die App zuerst neu zu installieren, verwende { $arg1 }. falls das fehlschlägt, besuche support.solstone.app.
 
 installer-desktop-transfer-failed = das Installationsprogramm konnte nicht bestätigen, dass tägliche Aktualisierungen an sind. führe denselben Installationsbefehl erneut aus, um es noch einmal zu versuchen.
