@@ -4,6 +4,7 @@
 
 ### changed
 
+- the installer now speaks Vietnamese when your terminal is set to Vietnamese.
 - the installer now speaks Marathi when your terminal is set to Marathi.
 - on macos, the installer now marks both apps as `listed` when you run `--list --json`. it used to mark both as `failed` even when it listed them successfully.
 - on linux, running the installer again could remove the solstone app if a library was missing. the installer now leaves the app in place so you can try again after installing the library.

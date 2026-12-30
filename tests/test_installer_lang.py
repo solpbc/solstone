@@ -136,7 +136,12 @@ MATCHES = {
     "mr_IN.UTF-8": "mr",
     "mr-Latn": "en-US",
     "kok-IN": "en-US",
-    "vi": "en-US",
+    "vi": "vi",
+    "vi-VN": "vi",
+    "vi-Latn-VN": "vi",
+    "vi_VN.UTF-8": "vi",
+    "vi-Hani": "en-US",
+    "tr": "en-US",
 }
 
 
