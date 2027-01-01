@@ -3,13 +3,19 @@
 
 """AWS SigV4 S3/R2 destination adapter with strict key confinement and credential isolation."""
 
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from http.client import HTTPException
+import io
+import logging
+import xml.etree.ElementTree as ET
 import datetime
 import hashlib
 import hmac
 import os
 import re
-from typing import Any, Optional
+from typing import Any, BinaryIO, Optional
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -39,6 +45,9 @@ from solstone_platform.refusals import (
 
 R2_REQUEST_TIMEOUT_SECONDS = 900
 R2_READ_CHUNK_BYTES = 32 * 1024 * 1024
+MULTIPART_THRESHOLD = 300 * 1024 * 1024
+PART_SIZE = 32 * 1024 * 1024
+WORKERS = 4
 
 _ALLOWED_LANES = ("release", "staging", "dev")
 _ALLOWED_PQ_PRODUCTS = ("solstone-linux-tree",)
@@ -345,10 +354,29 @@ class R2Destination:
         """Enforce strict canonical key confinement and return key class."""
         return classify_destination_key(key)
 
-    def _admit_request(self, method: str, key: str, headers: dict[str, str]) -> None:
+    def _admit_request(self, method: str, key: str, headers: dict[str, str],
+                       query: Optional[dict[str, str]] = None) -> None:
         """Lowest transport seam admission filter."""
         self.network_sentinel.append((method, key, dict(headers)))
         key_class = self._validate_key_confinement(key)
+
+        if query is not None:
+            if key_class != "immutable":
+                raise Refusal(UNSAFE_FILENAME, "multipart requires an immutable key")
+            if method == "POST" and query == {"uploads": ""}:
+                return
+            if query.get("uploadId", "").strip():
+                if method == "PUT" and set(query) == {"uploadId", "partNumber"}:
+                    if re.fullmatch(r"[1-9][0-9]{0,3}|10000", query["partNumber"]):
+                        return
+                if set(query) == {"uploadId"}:
+                    if method == "DELETE":
+                        return
+                    if method == "POST" and headers.get("If-None-Match") == "*" and not any(
+                        k.lower() == "if-match" for k in headers
+                    ):
+                        return
+            raise Refusal(UNSAFE_FILENAME, "invalid multipart operation")
 
         if method == "GET":
             pass
@@ -382,10 +410,13 @@ class R2Destination:
         key: str,
         body: bytes = b"",
         headers: Optional[dict[str, str]] = None,
+        query: Optional[dict[str, str]] = None,
     ) -> tuple[int, dict[str, str], bytes]:
         req_headers = dict(headers or {})
-        self._admit_request(method, key, req_headers)
+        self._admit_request(method, key, req_headers, query)
         url = self._make_url(key)
+        if query:
+            url += "?" + urllib.parse.urlencode(query, quote_via=urllib.parse.quote)
 
         signed_headers = compute_sigv4_headers(
             method=method,
@@ -629,6 +660,85 @@ class R2Destination:
             return ResultStatus.SERVER_ERROR, None, None, None, ct, cc
         return ResultStatus.INDETERMINATE, None, None, None, ct, cc
 
+    def _multipart(self, key: str, stream: BinaryIO, size: int, sha256: str,
+                   content_type: str, cache: str) -> PutResult:
+        """Upload to a private ID. R2 expires incomplete uploads after seven days."""
+        metadata = {"Content-Type": content_type, "Cache-Control": cache}
+        upload_id = None
+        complete = False
+        try:
+            status, _, body = self._send_request("POST", key, headers=metadata, query={"uploads": ""})
+            if status != 200:
+                raise ValueError(f"initiation HTTP {status}")
+            created = ET.fromstring(body)
+            if created.tag.split("}")[-1] != "InitiateMultipartUploadResult":
+                raise ValueError("invalid initiation response")
+            ident = created.findtext("{*}UploadId")
+            if not ident or not ident.strip():
+                raise ValueError("missing upload ID")
+            upload_id = {"uploadId": ident}
+
+            def send(number: int, data: bytes) -> str:
+                status, headers, _ = self._send_request(
+                    "PUT", key, body=data, query={**upload_id, "partNumber": str(number)}
+                )
+                tag = headers.get("etag", "")
+                if status != 200 or not tag.strip():
+                    raise ValueError(f"part {number} HTTP {status} or missing ETag")
+                return tag
+
+            digest = hashlib.sha256()
+            pending = deque()
+            tags = []
+            with ThreadPoolExecutor(WORKERS) as pool:
+                for number, offset in enumerate(range(0, size, PART_SIZE), 1):
+                    length = min(PART_SIZE, size - offset)
+                    data = stream.read(length)
+                    if len(data) != length:
+                        raise ValueError("short source")
+                    digest.update(data)
+                    pending.append(pool.submit(send, number, data))
+                    if len(pending) == WORKERS:
+                        tags.append(pending.popleft().result())
+                tags.extend(f.result() for f in pending)
+            if stream.read(1) or digest.hexdigest() != sha256:
+                raise ValueError("source changed during upload")
+
+            manifest = ET.Element("CompleteMultipartUpload")
+            for number, tag in enumerate(tags, 1):
+                part = ET.SubElement(manifest, "Part")
+                ET.SubElement(part, "PartNumber").text = str(number)
+                ET.SubElement(part, "ETag").text = tag
+            status, _, body = self._send_request(
+                "POST", key, body=ET.tostring(manifest), query=upload_id,
+                headers={"Content-Type": "application/xml", "If-None-Match": "*"},
+            )
+            if status == 412:
+                return PutResult(status=ResultStatus.PRECONDITION_FAILED)
+            if status != 200:
+                raise ValueError(f"completion HTTP {status}")
+            # A 200 may carry an Error document instead of a receipt.
+            receipt = ET.fromstring(body)
+            tag = receipt.findtext("{*}ETag")
+            if receipt.tag.split("}")[-1] != "CompleteMultipartUploadResult" or not tag or not tag.strip():
+                raise ValueError("unconfirmed completion")
+            complete = True
+            return PutResult(status=ResultStatus.OK, etag=tag)
+        except Refusal as error:
+            if error.name != HTTP_TIMEOUT:
+                raise
+            return PutResult(status=ResultStatus.INDETERMINATE, detail=str(error))
+        except (OSError, HTTPException, ET.ParseError, ValueError) as error:
+            return PutResult(status=ResultStatus.INDETERMINATE, detail=redact_sensitive_text(str(error)))
+        finally:
+            if upload_id and not complete:
+                try:
+                    status, _, _ = self._send_request("DELETE", key, query=upload_id)
+                    if status not in (200, 204, 404):
+                        logging.warning("Multipart abort for %s returned HTTP %d", key, status)
+                except (OSError, HTTPException, Refusal, ValueError):
+                    logging.warning("Multipart abort unconfirmed for %s", key)
+
     def put_if_absent_file(
         self,
         key: str,
@@ -639,6 +749,9 @@ class R2Destination:
         cache_control: str,
     ) -> PutResult:
         """Stream an immutable local file via conditional PUT (If-None-Match: *) without full buffering."""
+        if size_bytes > MULTIPART_THRESHOLD:
+            with open(path, "rb") as stream:
+                return self._multipart(key, stream, size_bytes, sha256_digest, content_type, cache_control)
         req_headers = {
             "Content-Type": content_type,
             "Cache-Control": cache_control,
@@ -711,6 +824,9 @@ class R2Destination:
         content_type: str,
         cache_control: str,
     ) -> PutResult:
+        if len(body) > MULTIPART_THRESHOLD:
+            return self._multipart(key, io.BytesIO(body), len(body), hashlib.sha256(body).hexdigest(),
+                                   content_type, cache_control)
         headers = {
             "Content-Type": content_type,
             "Cache-Control": cache_control,
