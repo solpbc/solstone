@@ -104,7 +104,7 @@ on debian or ubuntu:
 
 ```sh
 sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSLo /etc/apt/keyrings/solstone-archive-keyring.gpg https://updates.solstone.app/linux/keys/solstone-archive-keyring.gpg
+sudo wget -nv -O /etc/apt/keyrings/solstone-archive-keyring.gpg https://updates.solstone.app/linux/keys/solstone-archive-keyring.gpg
 sudo chmod a+r /etc/apt/keyrings/solstone-archive-keyring.gpg
 printf 'Types: deb\nURIs: https://updates.solstone.app/linux/apt\nSuites: release\nComponents: main\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/solstone-archive-keyring.gpg\n' "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/solstone.sources >/dev/null
 sudo apt update && sudo apt install solstone
